@@ -13,28 +13,11 @@ Namely, the SIP data from OneTick and the IEX data that is freely available.
 Further, we plan to integrate this with strategy studio in order to backtest strategies.
 Finally, we also plan to have documentation for all the automation scripts.
 
-We will now describe the above steps in more detail
-Phase 1: (Feb 15 - Mar 15)
-* Get access to OneTick software and go through their training modules available online.
-* Get access to the Fin-Tech Lab.
-* Install Vagrant for automatics VM spin up. See relevant previous projects.
-* Consolidate the documentation and a possible presentation
-* Get access to OneTick Data
-* Access to Strategy studio
-* Look at the CSV file from IEX and One tick
-Phase 2: (Mar 15 - Apr 15)
-* Set up backtesting for the OneTick Data
-* Get IEX data and set up on OneTick DB
-* Similarly set up backtesting for IEX data
-* Consolidate the documentation, presentation and examples.
-Phase 3: (Apr 15- May 15)
-* Exploring efficient approaches for Read/Write from OneTick
-* May be implement some custom strategy
-* Set up OneTick DB for crypto data
+
 
 ## Project Members:
 
-* Venkata Sai Narayana Bavisetty (Sai) : 
+* Venkata Sai Narayana Bavisetty (Sai) :  Sai is a final year Ph.D, student at the University of Illinois. Here is the Linkedin Profile: [Venkata-sai](https://www.linkedin.com/in/venkata-sai-narayana-bavisetty-62814476/) and here is the webpage:[Sai-home-page](https://sai271828.github.io/sai/)
 * Karthik Vasu :
 * Prathamesh Rathod: 
 
