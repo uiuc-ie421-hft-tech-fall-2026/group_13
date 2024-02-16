@@ -17,14 +17,32 @@ Finally, we also plan to have documentation for all the automation scripts.
 
 ## Project Members:
 
-* Venkata Sai Narayana Bavisetty (Sai) :  Sai is a final year Ph.D, student at the University of Illinois. Here is the Linkedin Profile: [Venkata-sai](https://www.linkedin.com/in/venkata-sai-narayana-bavisetty-62814476/) and here is the webpage:[Sai-home-page](https://sai271828.github.io/sai/)
+* Venkata Sai Narayana Bavisetty (Sai) :  Sai is a final year Ph.D. student at the University of Illinois. You can find Sai's LinkedIn profile  [here](https://www.linkedin.com/in/venkata-sai-narayana-bavisetty-62814476/) and the webpage:[here](https://sai271828.github.io/sai/)
+
 * Karthik Vasu :
-* Prathamesh Rathod: 
+
+* Prathamsh Rathod: 
+
+## Setup
+
+Here we will write down how to set up this project. We will mention the softwares needed and any other packages that need to be installed.
 
 ## Description 
 
+This repository is divided into the following folders:
 
-## Setup
+* notebooks : This folder contains notebooks we use before commiting to a python file.
+* docs : This folder contains the documentation for this project. 
+* config : This folder contains the config information.
+* data : This folder contains all the data.
+* utils : This folder contains the most common functions we will utilize.
+
+
+
+
+
+
+
 
 
 
