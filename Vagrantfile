@@ -4,6 +4,7 @@
 Vagrant.configure("2") do |config|
   config.vm.box = "ubuntu/trusty64"
   config.vm.hostname = "onetickDB"
+  config.vm.network "forwarded_port", guest: 40001, host: 40001
 
   config.vm.provider "virtualbox" do |vb|
     vb.memory = "4096"
