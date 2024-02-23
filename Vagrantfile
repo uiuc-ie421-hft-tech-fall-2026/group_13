@@ -2,7 +2,7 @@
 # vi: set ft=ruby :
 
 Vagrant.configure("2") do |config|
-  config.vm.box = "ubuntu/trusty64"
+  config.vm.box = "ubuntu/focal64"
   config.vm.hostname = "onetickDB"
   config.vm.network "forwarded_port", guest: 40001, host: 40001
 
