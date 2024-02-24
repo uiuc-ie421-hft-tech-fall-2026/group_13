@@ -11,6 +11,13 @@ Vagrant.configure("2") do |config|
     vb.cpus = 2
 	vb.customize ["modifyvm", :id, "--macaddress1", "5CA1AB1E0001" ]
   end
+  
+  config.vm.provision "shell", inline: <<-SHELL
+    sudo apt-get update
+    sudo apt-get install -y python3-pip
+	pip install pandas
+	pip install iex-parser
+  SHELL
 
 
 end
