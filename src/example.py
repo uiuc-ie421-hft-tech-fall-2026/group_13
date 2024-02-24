@@ -110,6 +110,11 @@ def run_query( # function which wraps the underlying otq.run() method from the P
 
     if print_query_result_flag:
         print_query_result(query_result)
+        # Delete later
+        #print_query_to_csv(query_result, filename='output.csv')
+
+    
+
     
     print(f'{dt.datetime.now(pytz.timezone(query_timezone))}: run_query: query finished in {toc-tic:.2f} seconds.\n')
     return query_result
@@ -169,6 +174,22 @@ def print_query_result(query_result, print_head_flag=False): # convert query res
                 print(df, '\n') # print dataframe
 
 
+def print_query_to_csv(query_result, filename, print_head_flag=False): # convert query results from dictionary of numpy arrays to Pandas dataframes
+    if not query_result:
+        return
+
+    full_symbol_names_sorted = sorted([full_symbol_name for full_symbol_name in query_result.__iter__()], key=lambda s: s.name) # keys of dictionary are the full symbol names
+
+    for s in full_symbol_names_sorted:
+        df = pd.DataFrame(query_result[s]) # convert query result for given full symbol name into Pandas dataframe
+        if not df.empty:
+            df.to_csv(filename, mode='a', index=False, header=False)
+            print(f"Data for {s} appended to {filename}")
+
+
+
+
+
 def convert_timestamp_string_to_timeval_t(timestamp_string): # to support an input timestamp string with nanosecond granularity, such as '20201111130635.570591501'
     year = timestamp_string[0:4]
     month = timestamp_string[4:6]
@@ -196,14 +217,14 @@ def convert_query_timestamp_str_to_object(query_timestamp_str): # convert timezo
 
 def run_query_examples(): # lots of examples of calls to the run_query() function which implement various use cases. uncomment the one you want to run
 
-    run_query() # default call to run_query() with no parameters
-    #run_query(query=otq.Graph(otq.Passthrough().tick_type('TRD'))) # pass in a query object directly and run the query
+    #run_query() # default call to run_query() with no parameters
+    run_query(query=otq.Graph(otq.Passthrough().tick_type('TRD'))) # pass in a query object directly and run the query
 
     #run_query(query=build_query_passthrough(),             symbols='CME::ES\\H21', query_start_time='20210112103000', query_end_time='20210112103001', query_timezone='America/Chicago') # run a simple example passthrough query
     #run_query(query=build_query_passthrough_with_filter(), symbols='CME::ES\\H21', query_start_time='20210112103000', query_end_time='20210112103001', query_timezone='America/Chicago') # run example query with a simple filter
     #run_query(query=build_query_bars_with_filter(),        symbols='CME::ES\\H21', query_start_time='20210112103000', query_end_time='20210112103500', query_timezone='America/Chicago') # run a simple example query to generate bars
 
-    print(otq.run(otq.Graph(otq.Passthrough().tick_type('TRD')), symbols='DEMO_L1::A', start=dt.datetime(2003,12,1,13,0), end=dt.datetime(2003,12,1,13,1), timezone='America/New_York')) # simplest possible call to otq.run() (without the run_query() wrapper)
+    #print(otq.run(otq.Graph(otq.Passthrough().tick_type('TRD')), symbols='DEMO_L1::A', start=dt.datetime(2003,12,1,13,0), end=dt.datetime(2003,12,1,13,1), timezone='America/New_York')) # simplest possible call to otq.run() (without the run_query() wrapper)
 
     #run_query(query=f'{dir_home}/client_data/otqs/util/onetick_util.otq::passthrough') # run query from an existing OneTick otq file located on client-side
     
