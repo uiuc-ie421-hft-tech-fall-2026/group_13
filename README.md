@@ -19,7 +19,7 @@ Finally, we also plan to have documentation for all the automation scripts.
 
 * Venkata Sai Narayana Bavisetty (Sai) :  Sai is a final year Ph.D. student at the University of Illinois. You can find Sai's LinkedIn profile  [here](https://www.linkedin.com/in/venkata-sai-narayana-bavisetty-62814476/) and the webpage:[here](https://sai271828.github.io/sai/)
 
-* Karthik Vasu : Karthik is a 5th year PhD student at the University of Illinois Urbana Champaign. You can find Karthik on [LinkedIn](https://www.linkedin.com/in/karthikvasu/) and [website](www.karthikvasu.com)
+* Karthik Vasu : Karthik is a 5th year PhD student at the University of Illinois Urbana Champaign. You can find Karthik on [LinkedIn](https://www.linkedin.com/in/karthikvasu/) and [website](https://www.karthikvasu.com)
 
 * Prathmsh Rathod: Prathmesh is a 2nd year Master's student at the University of Illinois. You can find Prathmesh on  [LinkedIn](https://www.linkedin.com/in/prathmesh-rathod/)  
 
