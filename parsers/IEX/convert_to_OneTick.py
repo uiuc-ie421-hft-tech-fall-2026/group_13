@@ -1,6 +1,6 @@
-import pandas as pd
 import sys
 import re
+import gzip
 
 def convert_time_format(time_str):
     split_time = time_str.split('.')
@@ -26,16 +26,24 @@ def check_date_format(date_string):
         return False
     
 def run_convert_to_OneTick(input_file, output_file):
-    df = pd.read_csv(input_file, compression='gzip')
 
-    # Check if the date format is correct
-    if check_date_format(df['COLLECTION_TIME'][0]):
-        # Apply the formatting function to the desired column
-        df['COLLECTION_TIME'] = df['COLLECTION_TIME'].apply(convert_time_format)
-        df.to_csv(output_file, index=False, compression='gzip')
-    else:
-        print("The date format is incorrect")
-        sys.exit(1)
+    with gzip.open(input_file, 'rt') as f_in, gzip.open(output_file, 'wt') as f_out:
+        first_line = True
+        format_check = True
+        for line in f_in:
+            split_line = line.strip().split(',')
+            if first_line:
+                f_out.write(','.join(split_line) + '\n')
+                first_line = False
+            else:
+                if format_check:
+                    if check_date_format(split_line[0]):
+                        format_check = False
+                    else:
+                        print("The date format is incorrect")
+                        sys.exit(1)
+                converted_line = [convert_datetime_drop(split_line[0])]+split_line[1:]
+                f_out.write(','.join(converted_line) + '\n')
 
 if __name__ == "__main__":
     # Check if the input file and output file are provided
