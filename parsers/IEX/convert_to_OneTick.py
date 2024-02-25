@@ -27,7 +27,7 @@ def check_date_format(date_string):
     
 def run_convert_to_OneTick(input_file, output_file):
 
-    with gzip.open(input_file, 'rt') as f_in, gzip.open(output_file, 'wt') as f_out:
+    with gzip.open(input_file, 'rt') as f_in, open(output_file, 'wt') as f_out:
         first_line = True
         format_check = True
         for line in f_in:
