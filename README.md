@@ -27,6 +27,12 @@ Finally, we also plan to have documentation for all the automation scripts.
 
 Here we will write down how to set up this project. We will mention the softwares needed and any other packages that need to be installed.
 
+## Downloading and loading data
+
+### IEX data
+
+Downloading, parsing and loading instructions for IEX data is stored in `parser/IEX`
+
 ## Description 
 
 This repository is divided into the following folders:

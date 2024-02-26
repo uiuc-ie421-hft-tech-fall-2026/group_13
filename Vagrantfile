@@ -16,7 +16,7 @@ Vagrant.configure("2") do |config|
     sudo apt-get update
     sudo apt-get install -y python3-pip
 	pip install pandas
-	pip install iex-parser
+	pip install tqdm
   SHELL
 
 

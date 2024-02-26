@@ -27,7 +27,7 @@ def check_date_format(date_string):
     
 def run_convert_to_OneTick(input_file, output_file):
 
-    with gzip.open(input_file, 'rt') as f_in, open(output_file, 'wt') as f_out:
+    with gzip.open(input_file, 'rt') as f_in, open(output_file, 'w') as f_out:
         first_line = True
         format_check = True
         for line in f_in:
@@ -48,10 +48,24 @@ def run_convert_to_OneTick(input_file, output_file):
 if __name__ == "__main__":
     # Check if the input file and output file are provided
     if len(sys.argv) < 3:
-        print("Usage: python convert_to_OneTick.py <input_file.csv.gz> <output_file.csv.gz>")
+        print("Usage: python convert_to_OneTick.py <input_folder> <output_folder>")
         sys.exit(1)
 
-    input_file = sys.argv[1]
-    output_file = sys.argv[2]
+    input_folder = sys.argv[1]
+    output_folder = sys.argv[2]
 
-    run_convert_to_OneTick(input_file, output_file)
+    import os
+
+    # Get the list of files in the input folder
+    files = os.listdir(input_folder)
+
+    # Iterate over the files
+    for file in files:
+        # Check if the file ends with _trades.csv.gz
+        if file.endswith('_trades.csv.gz'):
+            # Construct the input and output file paths
+            input_file = os.path.join(input_folder, file)
+            output_file = os.path.join(output_folder, file.replace('_trades.csv.gz', '_parsed_trades.csv'))
+
+            # Run the conversion function
+            run_convert_to_OneTick(input_file, output_file)
