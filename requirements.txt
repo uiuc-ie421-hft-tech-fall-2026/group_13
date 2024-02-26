@@ -1,3 +1,0 @@
-import pytz
-import pandas
-sudo apt install pip
