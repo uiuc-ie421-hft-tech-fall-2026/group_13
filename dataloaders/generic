@@ -1,7 +1,6 @@
 date 0 99999999
 
 type[i] T = ( value_eq 2 T )
-field COLL_TIME     nsectime    = ( time ( get 0 ) "%-" UTC )
 field MESSAGE_ID    string[64]     = ( get 1 )
 field TRADE_ID      string[64]  = ( get 6 )
 field PRICE         double      = ( if ( exists 4 ) ( get 4 ) ( nan ) )
