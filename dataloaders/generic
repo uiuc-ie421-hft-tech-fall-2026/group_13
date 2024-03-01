@@ -6,9 +6,10 @@ field TRADE_ID      string[64]  = ( get 6 )
 field PRICE         double      = ( if ( exists 4 ) ( get 4 ) ( nan ) )
 field SIZE          long        = ( get 5 )
 
-#type[i] P = ( value_eq 3 P)
-#field EXCH_TIME msectime = ( time (get 0) "%-" UTC)
-#field BID_PRICE double = (if (exists 6) (get 6) (nan))
-#field BID_SIZE long = (get 5)
+#type[i] ASK_UPDATE = ( value_eq 2 ASK_UPDATE)
+#field MESSAGE_ID    string[64]     = ( get 1 )
+#field TRADE_ID      string[64]  = ( get 6 )
+#field BID_PRICE         double      = ( if ( exists 4 ) ( get 4 ) ( nan ) )
+#field BID_SIZE          long        = ( get 5 )
 
 
