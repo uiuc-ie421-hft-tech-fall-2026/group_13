@@ -1,6 +1,19 @@
-# Dataloader instructions
+# OneTick Dataloader Instructions
 
-1. First copy the code within <db> tags in example_locator.server to the client_data/config/locator.server in your OneTick installation. This tells OneTick where to load the database and it's name.
-2. Now run the command: export ONE_TICK_CONFIG=/vagrant/OMD/client_data/config/one_tick_config.txt
-3. Now run ./ascii_loader_daily.exe -dbname EXAMPLE_20220801 -datadate 20220801 -format /vagrant/dataloaders/format.cfg -files /vagrant/dataloaders/example_data/IEX_20220801_example.csv  . This should be able to load the file to onetick DB (you might need to navigate to the correct folder first).
-4. To retrieve this data, simply run example.py contained in the `src` folder.
+## Creating an Empty Database
+1. Set the installation directory by running: `export INSTALL_DIR=/vagrant/OMD` (Replace with the actual directory where OneTick is installed).
+2. Execute: `$INSTALL_DIR/one_market_data/one_tick/setup/setup.pl`.
+3. Follow the instructions to add a new database.
+
+## Loading Data from a CSV File
+1. Set the OneTick configuration file location: `export ONE_TICK_CONFIG=$INSTALL_DIR/client_data/config/one_tick_config.txt` (Default location).
+2. Run: `$INSTALL_DIR/one_market_data/one_tick/bin/ascii_loader_daily.exe -dbname <your_db_name> -datadate <date> -format <path_to_format_file> -files <path_to_csv_file>`.
+
+## Using Example Data
+If you don't have your own data and want to explore how OneTick works, follow these steps to load the example file:
+
+1. Copy the code within `<db>` tags from `example_locator.server` to `client_data/config/locator.server` in your OneTick installation. This specifies where to load the database and its name.
+2. Set the OneTick configuration: `export ONE_TICK_CONFIG=/vagrant/OMD/client_data/config/one_tick_config.txt`.
+3. Run: `./vagrant/OMD/one_market_data/one_tick/bin/ascii_loader_daily.exe -dbname EXAMPLE_20220801 -datadate 20220801 -format /vagrant/dataloaders/format.cfg -files /vagrant/dataloaders/example_data/IEX_20220801_example.csv`.
+4. This should load the file into the OneTick DB (you might need to navigate to the correct folder first). Happy data loading! 🚀📊
+5. To retrieve this data, simply run example.py contained in the `src` folder.
