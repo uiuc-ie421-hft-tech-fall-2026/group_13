@@ -24,6 +24,10 @@ else
     exit 1
 fi
 
+# Run OneTick setup script
+echo "Running OneTick setup script"
+$INSTALL_DIR/one_market_data/one_tick/setup/setup.pl
+
 # Check for the license zip file
 LICENSE_ZIP="onetickdb.zip"
 if [ -f "${LICENSE_ZIP}" ]; then
