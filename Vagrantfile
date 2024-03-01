@@ -17,6 +17,7 @@ Vagrant.configure("2") do |config|
     sudo apt-get install -y python3-pip
 	pip install pandas
 	pip install tqdm
+  sudo apt-get install unzip
   SHELL
 
 
