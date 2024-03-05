@@ -8,6 +8,7 @@
 ## Loading Data from a CSV File
 1. Set the OneTick configuration file location: `export ONE_TICK_CONFIG=$INSTALL_DIR/client_data/config/one_tick_config.txt` (Default location).
 2. Run: `$INSTALL_DIR/one_market_data/one_tick/bin/ascii_loader_daily.exe -dbname <your_db_name> -datadate <date> -format <path_to_format_file> -files <path_to_csv_file>`.
+3. For instructions on how to write the format file see [OneTick_dataloader_tutorial](https://academy.onetick.com/loading-data-from-text-csv-files/1348864).
 
 ## Using Example Data
 If you don't have your own data and want to explore how OneTick works, follow these steps to load the example file:
