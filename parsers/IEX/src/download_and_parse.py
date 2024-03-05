@@ -1,0 +1,73 @@
+import sys
+from datetime import timedelta
+from datetime import datetime
+from download_iex_pcaps import download_dates
+import glob
+import subprocess
+
+if __name__ == "__main__":
+
+    if len(sys.argv) != 7:
+        raise Exception("Invalid usage! need to specify startdate, enddate, text_tick_dir, and output dir")
+    
+    print("Dumping command line arguments: ")
+    for count, arg in enumerate(sys.argv):
+        print("\t", count, arg)
+    
+    if sys.argv[1] == "--start-date":
+        start_date_str = sys.argv[2]
+        #TODO: add date string validation, ensure in format of YYYY-MM-DD
+    else:
+        raise Exception("invalid arguments; first parameter should be --start-date <START_DATE>")
+    
+    if sys.argv[3] == "--end-date":
+        end_date_str = sys.argv[4]
+        #TODO: add date string validation, ensure in format of YYYY-MM-DD
+    else:
+        raise Exception("invalid arguments; second parameter should be --end-date <END_DATE>")
+    
+    if sys.argv[5] == "--download-dir":
+        download_dir = sys.argv[6]
+        #TODO: add date string validation, ensure in format of YYYY-MM-DD
+    else:
+        raise Exception("invalid arguments (%s); third parameter should be --download-dir <DOWNLOAD_DIR>" % (sys.argv[5]))
+    
+    # Convert start and end date strings to datetime objects
+    start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
+    end_date = datetime.strptime(end_date_str, "%Y-%m-%d")
+
+    # Set the symbols
+    symbols = "AAPL,MSFT,GOOGL,AMZN,FB"
+
+    # Python interpreter to run the script
+    PYTHON_INTERPRETER = "python3"
+
+    # Iterate over each day between start and end date
+    current_date = start_date
+    while current_date <= end_date:
+        # Convert current date to string in format YYYY-MM-DD
+        current_date_str = current_date.strftime("%Y-%m-%d")
+        current_date_str_2 = current_date.strftime("%Y%m%d")
+
+        # Call download_dates function for current date
+        download_dates(download_dir, current_date_str, current_date_str, 'DEEP')
+
+        # Define the file pattern to search for
+        file_pattern = f"data_feeds_{current_date_str_2}_{current_date_str_2}_IEXTP1_DEEP1.0.pcap.gz"
+
+        # Search for files that match the pattern in the download directory
+        matching_files = glob.glob(f"{download_dir}/DEEP/{file_pattern}")
+
+        for file_path in matching_files:
+            # Parse the pcap file
+            command = f"gunzip -d -c {file_path} | tcpdump -r - -w - -s 0 | {PYTHON_INTERPRETER} src/parse_iex_pcap.py /dev/stdin --symbols {symbols} --trade-date {current_date_str} --output-deep-books-too"
+            subprocess.run(command, shell=True)
+
+            # Remove the file
+            print(f"Removing file: {file_path}")
+            command = f"rm -f {file_path}"
+            subprocess.run(command, shell=True)
+        
+        # Increment current date by one day
+        current_date += timedelta(days=1)
+
