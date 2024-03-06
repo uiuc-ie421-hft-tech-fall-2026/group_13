@@ -39,11 +39,17 @@ if __name__ == "__main__":
     start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
     end_date = datetime.strptime(end_date_str, "%Y-%m-%d")
 
+
+
     # Set the symbols
     symbols = "SPY,AAPL,MSFT,AMZN,GOOGL,FB,TSLA,JPM,JNJ,V,NVDA,PG,UNH,MA,HD,PYPL,BAC,DIS,VZ,ADBE,CRM,NFLX,XOM,PFE,MRK,CMCSA,T,INTC,KO,ABT,WMT,CVX,CSCO,NKE,MCD,TMO,ABBV,BMY,ACN,ORCL,TXN,QCOM,LLY,DHR,COST,PM,AMGN,AVGO,LIN,UNP,HON,NEE,LMT,SBUX,LOW,UPS,AMT,GILD,DUK,BLK,NOW,CAT,ISRG,RTX,CHTR,AMD,FIS,FDX,ADI,TMUS,DOW,INTU,SPGI,BIIB,CVS,MO,MMM,ADP,CSX,TGT,PNC,CL,MET,BKNG,GD,SYK,MMC,CME,USB,CI,ICE,SO,PGR,AON,ECL,APD,REGN,MPC,CTAS,EQIX,GM,WBA,VRSK,D,FISV,EOG,CCI,ZTS,NEM,PAYX,DTE,WLTW,IDXX,CERN,CDNS,ANSS,MKC,RMD,SNPS,CPRT,ALXN,SWKS,OXY,MSCI,BLL,CTVA,DXCM,WEC,TROW,WST,CARR,WDAY,VFC,QRVO,WAT,NTRS,IPGP,WAB,WDC,WY,WU,NLOK,WLTW,WMB,WYNN,WRK,WEX,WYNN,XEL,XLNX,XRAY,YUM,ZBRA,ZION,ZTS"
+    with open("download_and_parse.log", "a") as log_file:
+        log_file.write(f"Symbols of interest: {symbols}\n")
 
     # Python interpreter to run the script
     PYTHON_INTERPRETER = "python3"
+
+
 
     # Iterate over each day between start and end date
     current_date = start_date
@@ -51,6 +57,10 @@ if __name__ == "__main__":
         # Convert current date to string in format YYYY-MM-DD
         current_date_str = current_date.strftime("%Y-%m-%d")
         current_date_str_2 = current_date.strftime("%Y%m%d")
+
+        # Write the current date to the log file
+        with open("download_and_parse.log", "a") as log_file:
+            log_file.write(f"Downloading IEX DEEPs data from date: {current_date_str}\n")
 
         # Call download_dates function for current date
         download_dates(download_dir, current_date_str, current_date_str, 'DEEP')
@@ -63,11 +73,33 @@ if __name__ == "__main__":
 
         for file_path in matching_files:
             # Parse the pcap file
+            with open("download_and_parse.log", "a") as log_file:
+                log_file.write(f"Parsing file: {file_path}\n")
             command = f"gunzip -d -c {file_path} | tcpdump -r - -w - -s 0 | {PYTHON_INTERPRETER} src/parse_iex_pcap.py /dev/stdin --symbols {symbols} --trade-date {current_date_str} --output-deep-books-too"
             subprocess.run(command, shell=True)
 
             # Remove the file
             print(f"Removing file: {file_path}")
+            with open("download_and_parse.log", "a") as log_file:
+                log_file.write(f"Removing file: {file_path}\n")
+            command = f"rm -f {file_path}"
+            subprocess.run(command, shell=True)
+
+        # Remove all files in data/book_snapshots/*book_snapshot.csv.gz
+        book_snapshot_files = glob.glob("data/book_snapshots/*book_updates.csv.gz")
+        for file_path in book_snapshot_files:
+            print(f"Removing file: {file_path}")
+            with open("download_and_parse.log", "a") as log_file:
+                log_file.write(f"Removing file: {file_path}\n")
+            command = f"rm -f {file_path}"
+            subprocess.run(command, shell=True)
+
+        # Remove all files ending with .txt.gz in data/text_tick_data
+        text_tick_data_files = glob.glob("data/text_tick_data/*.txt.gz")
+        for file_path in text_tick_data_files:
+            print(f"Removing file: {file_path}")
+            with open("download_and_parse.log", "a") as log_file:
+                log_file.write(f"Removing file: {file_path}\n")
             command = f"rm -f {file_path}"
             subprocess.run(command, shell=True)
         
