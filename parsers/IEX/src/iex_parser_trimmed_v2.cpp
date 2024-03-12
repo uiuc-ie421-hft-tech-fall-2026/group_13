@@ -14,7 +14,7 @@ private:
     std::string filename;
     std::string trades_output_filename;
     std::vector<std::ofstream> open_files_list;
-    bool output_gz;
+    bool output_gz = true;
     int cur_packet_message_count;
     int total_num_messages_processed;
     std::ofstream trades_output_file;
@@ -55,18 +55,17 @@ public:
         // Initialization of variables
         cur_packet_message_count = 0;
         total_num_messages_processed = 0;
-
         // Open trades output file
         if (!trades_output_filename.empty()) {
             if (!output_gz) {
-                std::ofstream trades_output_file(trades_output_filename);
-                open_files_list.push_back(std::move(trades_output_file));
-                trades_output_file << "SOURCE_TIME,SYMBOL,SIZE,PRICE,TRADE_ID,MESSAGE_TYPE\n";
+                trades_output_file.open(trades_output_filename);
+                //open_files_list.push_back(std::move(trades_output_file));
+                trades_output_file << "COLLECTION_TIME,SYMBOL,SIZE,PRICE,TRADE_ID,MESSAGE_TYPE\n";
             } else {
                 trades_output_filename = trades_output_filename + ".gz";
-                std::ofstream trades_output_file(trades_output_filename);
-                open_files_list.push_back(std::move(trades_output_file));
-                trades_output_file << "SOURCE_TIME,SYMBOL,SIZE,PRICE,TRADE_ID,MESSAGE_TYPE\n";
+                trades_output_file.open(trades_output_filename);
+                //open_files_list.push_back(std::move(trades_output_file));
+                trades_output_file << "COLLECTION_TIME,SYMBOL,SIZE,PRICE,TRADE_ID,MESSAGE_TYPE\n";
             }
         }
     }
@@ -101,20 +100,19 @@ public:
     }
 
 
-
     void parse(int max_packets_to_parse) {
-        std::ifstream file(filename, std::ios::binary);
-        // Parsing logic
-    }
-
-    void parse(int max_packets_to_parse) {
-        std::ifstream file(filename, std::ios::binary);
         file.open(filename, std::ios::binary);
+
+        if (!file.is_open()) {
+            std::cerr << "Error: Unable to open file " << filename << std::endl;
+            return;
+        }
         std::time_t start_parse_time = std::time(nullptr);
-        // std::cout << "Starting parsing @ " << std::put_time(std::localtime(&start_parse_time), "%c") << std::endl;
+        std::cout << "Starting parsing @ " << std::put_time(std::localtime(&start_parse_time), "%c") << std::endl;
 
         PcapHeader pcap_header;
-        file.read(reinterpret_cast<char*>(&pcap_header), sizeof(PcapHeader));
+        int pcap_header_len = 4 + 2 + 2 + 4 + 4 + 4 + 4;
+        file.read(reinterpret_cast<char*>(&pcap_header), pcap_header_len);
 
         int num_packets = 0;
 
@@ -135,7 +133,8 @@ public:
                 exit(0);
             }
 
-            if (num_packets % 500000 == 0) {
+            if (num_packets % 10000000 == 0) {
+
                 std::time_t packet_time = static_cast<std::time_t>(time_float);
                 std::cout << "Parsed " << num_packets << " packets: " << std::put_time(std::localtime(&packet_time), "%c") << std::endl;
             }
@@ -145,15 +144,24 @@ public:
 
     double read_packet() {
         int packet_header_len = 4 + 4 + 4 + 4;
+        if (!file.is_open()) {
+            std::cerr << "Error: Unable to open file " << filename << std::endl;
+            return 1;
+        }
 
         char bytes[16];
+        //std::cout << bytes << std::endl;
         file.read(bytes, packet_header_len);
-        
+        //std::cout << bytes << std::endl;
         if (file.eof() || file.gcount() != 16) {
             std::cout << "End of file reached... terminating!" << std::endl;
+            std::time_t stop_parse_time = std::time(nullptr);
+            std::cout << "Stopped parsing @ " << std::put_time(std::localtime(&stop_parse_time), "%c") << std::endl;
             close_all_files();
             exit(EXIT_FAILURE);
         }
+
+        
 
         PcapPacketHeader pcap_packet_header;
         iex_packet_header_struct(std::vector<uint8_t>(bytes, bytes + 16), pcap_packet_header);
@@ -203,7 +211,7 @@ public:
             throw std::runtime_error("Invalid parser state; the length of UDP packet payload should be forty plus the payload_len within IEX header");
         }
 
-        const std::vector<uint8_t> message_bytes(payload.begin() + 40, payload.end());
+        const std::vector<char> message_bytes(payload.begin() + 40, payload.end());
 
         size_t cur_offset = 0;
         cur_packet_message_count = message_count;
@@ -215,13 +223,13 @@ public:
             uint16_t tuple_message_len;
             memcpy(&tuple_message_len, &message_bytes[cur_offset], sizeof(uint16_t));
             size_t message_len = tuple_message_len;
-
-            std::string message_string = parse_iex_message(std::vector<uint8_t>(message_bytes.begin() + cur_offset + 2, message_bytes.begin() + cur_offset + 2 + message_len), packet_capture_time_in_nanoseconds);
+            std::vector<char> message_bytes_sliced(message_bytes.begin() + cur_offset + 2, message_bytes.begin() + cur_offset + 2 + message_len);
+            std::string message_string = parse_iex_message(message_bytes_sliced, packet_capture_time_in_nanoseconds);
 
             cur_offset += 2 + message_len;
 
             if (!message_string.empty()) {
-                trades_output_file.write(message_string.c_str());
+                trades_output_file << message_string;
             }
         }
 
@@ -231,21 +239,75 @@ public:
     }
 
     std::string parse_iex_message(const std::vector<char>& message_payload, long long packet_capture_time_in_nanoseconds) {
-        // Parsing IEX message logic
-        return ""; // Placeholder return value
+        char message_type_byte = message_payload[0];
+        std::string message_type(1, message_type_byte); // Convert from byte to char / string
+
+        if (message_type == "T") {
+            std::string trade_string = parse_trade_report_message(message_payload, packet_capture_time_in_nanoseconds);
+            return trade_string;
+        } else {
+            return ""; // Return an empty string if message_type is not 'T'
+        }
     }
 
 
-    // Start here
+    std::string parse_trade_report_message(const std::vector<char>& payload, long long packet_capture_time_in_nanoseconds) {
+        char sale_condition_flags;
+        unsigned long long timestamp_raw;
+        char symbol_raw[8];
+        unsigned int size;
+        unsigned long long price_raw;
+        unsigned long long trade_id;
 
-    std::vector<std::string> parse_trade_report_message(const std::vector<char>& payload, long long packet_capture_time_in_nanoseconds) {
-        // Parsing trade report message logic
-        return {}; // Placeholder return value
+        // Unpack the data from the payload
+        std::memcpy(&sale_condition_flags, &payload[1], sizeof(char));
+        std::memcpy(&timestamp_raw, &payload[2], sizeof(unsigned long long));
+        std::memcpy(symbol_raw, &payload[10], 8);
+        std::memcpy(&size, &payload[18], sizeof(unsigned int));
+        std::memcpy(&price_raw, &payload[22], sizeof(unsigned long long));
+        std::memcpy(&trade_id, &payload[30], sizeof(unsigned long long));
+
+        // Convert symbol from raw bytes to string
+        std::string symbol(symbol_raw, symbol_raw + 8);
+        symbol = symbol.substr(0, symbol.find('\0')); // Remove trailing null characters
+
+        // Convert timestamp to datetime string
+        std::string collection_time_string = convert_epoch_nanoseconds_to_datetime_string(packet_capture_time_in_nanoseconds);
+
+        // Calculate price
+        double price = static_cast<double>(price_raw) * 1e-4;
+
+        // Create the message string
+        std::string message_string = collection_time_string + "," + symbol + "," + std::to_string(size) + ","
+                                    + std::to_string(price) + "," + std::to_string(trade_id) + ",T\n";
+
+        return message_string;
     }
 
-    static std::string convert_epoch_nanoseconds_to_datetime_string(long long nanoseconds_epoch, bool output_microseconds = false) {
-        // Conversion logic
-        return ""; // Placeholder return value
+    std::string convert_epoch_nanoseconds_to_datetime_string(long long nanoseconds_epoch, bool output_microseconds = false) {
+        long long epoch_seconds = nanoseconds_epoch / 1'000'000'000;
+        long long epoch_partial_seconds = nanoseconds_epoch - (epoch_seconds * 1'000'000'000);
+
+        // Convert epoch seconds to a struct tm
+        std::time_t epoch_time = static_cast<std::time_t>(epoch_seconds);
+        std::tm* time_info = std::gmtime(&epoch_time);
+
+        char timestamp_string[20]; // Format: YYYY-MM-DD HH:MM:SS
+        std::strftime(timestamp_string, sizeof(timestamp_string), "%Y-%m-%d %H:%M:%S", time_info);
+
+        std::string fractional_seconds_string;
+        if (output_microseconds) {
+            fractional_seconds_string = std::to_string(static_cast<int>(std::round(epoch_partial_seconds / 1000.0)));
+        } else {
+            fractional_seconds_string = std::to_string(epoch_partial_seconds);
+        }
+
+        std::stringstream ss;
+        ss << timestamp_string;
+        std::string time_str = ss.str();
+        std::string full_date_time_fractional_seconds_string = time_str + "." + fractional_seconds_string;
+
+        return full_date_time_fractional_seconds_string;
     }
 };
 
@@ -259,6 +321,7 @@ int main(int argc, char* argv[]) {
     std::string trades_output_file_name = "output.csv";
     
     int max_packets_to_parse = 1e9;
+    //int max_packets_to_parse = 3000000;
 
     BasicPcapParser parser(iex_pcap_file_to_parse, trades_output_file_name);
     
