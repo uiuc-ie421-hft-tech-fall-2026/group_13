@@ -14,7 +14,6 @@ private:
     std::string filename;
     std::string trades_output_filename;
     std::vector<std::ofstream> open_files_list;
-    bool output_gz = true;
     int cur_packet_message_count;
     int total_num_messages_processed;
     std::ofstream trades_output_file;
@@ -57,16 +56,11 @@ public:
         total_num_messages_processed = 0;
         // Open trades output file
         if (!trades_output_filename.empty()) {
-            if (!output_gz) {
-                trades_output_file.open(trades_output_filename);
-                //open_files_list.push_back(std::move(trades_output_file));
-                trades_output_file << "COLLECTION_TIME,SYMBOL,SIZE,PRICE,TRADE_ID,MESSAGE_TYPE\n";
-            } else {
-                trades_output_filename = trades_output_filename + ".gz";
-                trades_output_file.open(trades_output_filename);
-                //open_files_list.push_back(std::move(trades_output_file));
-                trades_output_file << "COLLECTION_TIME,SYMBOL,SIZE,PRICE,TRADE_ID,MESSAGE_TYPE\n";
-            }
+            
+            trades_output_file.open(trades_output_filename);
+            //open_files_list.push_back(std::move(trades_output_file));
+            trades_output_file << "COLLECTION_TIME,MESSAGE_ID,MESSAGE_TYPE,SYMBOL,SIZE,PRICE,TRADE_ID,TRADE_FLAGS\n";
+
         }
     }
 
@@ -269,7 +263,7 @@ public:
 
         // Convert symbol from raw bytes to string
         std::string symbol(symbol_raw, symbol_raw + 8);
-        symbol = symbol.substr(0, symbol.find('\0')); // Remove trailing null characters
+        symbol = symbol.substr(0, symbol.find(' ')); // Remove trailing null characters
 
         // Convert timestamp to datetime string
         std::string collection_time_string = convert_epoch_nanoseconds_to_datetime_string(packet_capture_time_in_nanoseconds);
@@ -277,9 +271,13 @@ public:
         // Calculate price
         double price = static_cast<double>(price_raw) * 1e-4;
 
+        int message_id = total_num_messages_processed;
+
+        std::string saleConditionString = convert_trade_sale_condition_to_string(sale_condition_flags);
+
         // Create the message string
-        std::string message_string = collection_time_string + "," + symbol + "," + std::to_string(size) + ","
-                                    + std::to_string(price) + "," + std::to_string(trade_id) + ",T\n";
+        std::string message_string = collection_time_string + "," + std::to_string(message_id) + ",T," + symbol + "," + std::to_string(size) + ","
+                                    + std::to_string(price) + "," + std::to_string(trade_id) + "," + saleConditionString + "\n";
 
         return message_string;
     }
@@ -293,7 +291,7 @@ public:
         std::tm* time_info = std::gmtime(&epoch_time);
 
         char timestamp_string[20]; // Format: YYYY-MM-DD HH:MM:SS
-        std::strftime(timestamp_string, sizeof(timestamp_string), "%Y-%m-%d %H:%M:%S", time_info);
+        std::strftime(timestamp_string, sizeof(timestamp_string), "%Y%m%d%H%M%S", time_info);
 
         std::string fractional_seconds_string;
         if (output_microseconds) {
@@ -309,16 +307,51 @@ public:
 
         return full_date_time_fractional_seconds_string;
     }
+
+    std::string convert_trade_sale_condition_to_string(char sale_condition_flags) {
+        int sale_condition_flags_int = static_cast<int>(sale_condition_flags);
+        std::vector<std::string> sale_condition_strings;
+
+        if (sale_condition_flags_int & 0x80) {
+            sale_condition_strings.push_back("INTERMARKET_SWEEP");
+        }
+        if (sale_condition_flags_int & 0x40) {
+            sale_condition_strings.push_back("EXTENDED_HOURS");
+        } else {
+            sale_condition_strings.push_back("REGULAR_HOURS");
+        }
+        if (sale_condition_flags_int & 0x20) {
+            sale_condition_strings.push_back("ODD_LOT");
+        }
+        if (sale_condition_flags_int & 0x10) {
+            sale_condition_strings.push_back("TRADE_THROUGH_EXEMPT");
+        }
+        if (sale_condition_flags_int & 0x08) {
+            sale_condition_strings.push_back("SINGLE_PRICE_CROSS");
+        }
+
+        // Generate a single string containing all encoded fields within sale_condition_flags, separated by '|'
+        std::string sale_condition_string = "";
+        for (const auto& condition : sale_condition_strings) {
+            sale_condition_string += condition + "|";
+        }
+        // Remove the trailing '|'
+        if (!sale_condition_string.empty()) {
+            sale_condition_string.pop_back();
+        }
+
+        return sale_condition_string;
+    }
 };
 
 int main(int argc, char* argv[]) {
-    if (argc < 2) {
-        std::cerr << "Usage: " << argv[0] << " <input_pcap_file>" << std::endl;
+    if (argc < 3) {
+        std::cerr << "Usage: " << argv[0] << " <input_pcap_file> <output.csv_file>" << std::endl;
         return 1;
     }
 
     std::string iex_pcap_file_to_parse = argv[1];
-    std::string trades_output_file_name = "output.csv";
+    std::string trades_output_file_name = argv[2];
     
     int max_packets_to_parse = 1e9;
     //int max_packets_to_parse = 3000000;
