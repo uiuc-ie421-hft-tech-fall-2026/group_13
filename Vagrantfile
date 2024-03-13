@@ -20,5 +20,11 @@ Vagrant.configure("2") do |config|
   sudo apt-get install unzip
   SHELL
 
+  config.vm.provision "shell", inline: <<-SHELL
+    # Compile hello.cpp and set executable permission
+    g++ /vagrant/parsers/IEX/src/iex_parser_trimmed_v2.cpp -o /vagrant/a.out
+    chmod +x /vagrant/a.out
+  SHELL
+
 
 end

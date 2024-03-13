@@ -3,8 +3,8 @@ date 0 99999999
 type[i] T = ( value_eq 2 T )
 field MESSAGE_ID    string[64]     = ( get 1 )
 field TRADE_ID      string[64]  = ( get 6 )
-field PRICE         double      = ( if ( exists 4 ) ( get 4 ) ( nan ) )
-field SIZE          long        = ( get 5 )
+field PRICE         double      = ( if ( exists 5 ) ( get 5 ) ( nan ) )
+field SIZE          long        = ( get 4 )
 
 type[i] ASK_UPDATE = ( value_eq 2 ASK_UPDATE )
 field MESSAGE_ID    string[64]     = ( get 1 )

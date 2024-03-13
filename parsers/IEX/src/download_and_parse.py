@@ -47,7 +47,7 @@ if __name__ == "__main__":
         log_file.write(f"Symbols of interest: {symbols}\n")
 
     # Python interpreter to run the script
-    PYTHON_INTERPRETER = "python3"
+    PYTHON_INTERPRETER = "pypy3"
 
 
 
@@ -75,10 +75,13 @@ if __name__ == "__main__":
             # Parse the pcap file
             with open("download_and_parse.log", "a") as log_file:
                 log_file.write(f"Parsing file: {file_path}\n")
-            command = f"gunzip -d -c {file_path} | tcpdump -r - -w - -s 0 | {PYTHON_INTERPRETER} src/parse_iex_pcap.py /dev/stdin --symbols {symbols} --trade-date {current_date_str} --output-deep-books-too"
-            subprocess.run(command, shell=True)
+            
+            
+            command2 =f"gunzip -d -c {file_path} | tcpdump -r - -w - -s 0 | /vagrant/a.out /dev/stdin /vagrant/parsers/IEX/data/one_tick_parsed/{current_date_str_2}_trades.csv"
+            subprocess.run(command2, shell=True)
+            
 
-            # Remove the file
+            #Remove the file
             print(f"Removing file: {file_path}")
             with open("download_and_parse.log", "a") as log_file:
                 log_file.write(f"Removing file: {file_path}\n")
