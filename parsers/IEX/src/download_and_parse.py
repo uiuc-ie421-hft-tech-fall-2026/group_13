@@ -83,23 +83,6 @@ if __name__ == "__main__":
             command = f"rm -f {file_path}"
             subprocess.run(command, shell=True)
 
-        # Remove all files in data/book_snapshots/*book_snapshot.csv.gz
-        book_snapshot_files = glob.glob("data/book_snapshots/*book_updates.csv.gz")
-        for file_path in book_snapshot_files:
-            print(f"Removing file: {file_path}")
-            with open("download_and_parse.log", "a") as log_file:
-                log_file.write(f"Removing file: {file_path}\n")
-            command = f"rm -f {file_path}"
-            subprocess.run(command, shell=True)
-
-        # Remove all files ending with .txt.gz in data/text_tick_data
-        text_tick_data_files = glob.glob("data/text_tick_data/*.txt.gz")
-        for file_path in text_tick_data_files:
-            print(f"Removing file: {file_path}")
-            with open("download_and_parse.log", "a") as log_file:
-                log_file.write(f"Removing file: {file_path}\n")
-            command = f"rm -f {file_path}"
-            subprocess.run(command, shell=True)
         
         # Increment current date by one day
         current_date += timedelta(days=1)
