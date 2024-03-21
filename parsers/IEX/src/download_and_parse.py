@@ -46,11 +46,6 @@ if __name__ == "__main__":
     with open("download_and_parse.log", "a") as log_file:
         log_file.write(f"Symbols of interest: {symbols}\n")
 
-    # Python interpreter to run the script
-    PYTHON_INTERPRETER = "pypy3"
-
-
-
     # Iterate over each day between start and end date
     current_date = start_date
     while current_date <= end_date:

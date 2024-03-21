@@ -23,9 +23,7 @@ for file in /vagrant/parsers/IEX/data/one_tick_parsed/*.csv; do
         echo "Loading: $file" 
         $INSTALL_DIR/one_market_data/one_tick/bin/ascii_loader_daily.exe -dbname "$dbname" -format "$format_file" -files "$file"
 
-        # Remove the file
-        echo "Removing: $file" >> download_and_parse.log
-        rm "$file"
+
     fi
 done
 
