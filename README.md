@@ -114,6 +114,7 @@ Downloading, parsing and loading instructions for IEX data is stored in `parser/
 
 The project will culminate in the setup of an Onetick database containing financial data from IEX and potentially cryptocurrency markets. Detailed documentation will guide users on querying and updating the database, ensuring the project's long-term utility and accessibility. This comprehensive resource will serve as a foundational tool for financial data analysis and strategy backtesting within the Fin-tech lab.
 
+<!-->
 ## Description 
 
 This repository is divided into the following folders:
@@ -123,16 +124,6 @@ This repository is divided into the following folders:
 * config : This folder contains the config information.
 * data : This folder contains all the data.
 * utils : This folder contains the most common functions we will utilize.
-
-
-
-
-
-
-
-
-
-
 
 
 
