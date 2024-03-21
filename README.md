@@ -33,6 +33,14 @@ Here we will write down how to set up this project. We will mention the software
 
 Downloading, parsing and loading instructions for IEX data is stored in `parser/IEX`
 
+## Technologies and Tools
+
+- **Software and Libraries:** OneTick, Python, C++, Bash
+- **Virtualization Tools:** Vagrant, VirtualBox
+- **Hardware:** HFT lab Machine 04
+- **CI/CD Tools:** (Specific tools to be decided)
+- **Data Sources:** IEX data, OneTick SIP data
+
 ## Description 
 
 This repository is divided into the following folders:
