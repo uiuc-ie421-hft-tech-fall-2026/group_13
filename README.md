@@ -42,6 +42,29 @@ Downloading, parsing and loading instructions for IEX data is stored in `parser/
 - **CI/CD Tools:** (Specific tools to be decided)
 - **Data Sources:** IEX data, OneTick SIP data
 
+## Project Timeline and Phases
+
+### Phase 1: Feb 15 - Mar 15
+- Get access to OneTick software and complete the training modules available online.
+- Secure access to the Fin-Tech Lab.
+- Install Vagrant for automatic VM spin-up. Refer to relevant previous projects for guidance.
+- Begin consolidation of documentation and prepare an initial presentation.
+- Start parsing SIP and IEX data to feed into OneTick.
+- Obtain access to OneTick data.
+- Gain access to Strategy Studio for backtesting preparation.
+- Review and analyze the CSV files from IEX and OneTick for data integration.
+
+### Phase 2: Mar 15 - Apr 15
+- Set up and test backtesting capabilities using OneTick Data.
+- Acquire and integrate IEX data into the OneTick database.
+- Similarly, prepare and execute backtesting for IEX data within the system.
+- Continue to consolidate the project documentation, adding insights from the current phase, and refine the presentation and examples based on recent developments.
+
+### Phase 3: Apr 15- May 15
+- Explore and identify efficient methods for Read/Write operations within OneTick to enhance performance.
+- Investigate the feasibility of implementing custom trading strategies within the project scope.
+- Extend the OneTick database to include cryptocurrency data, ensuring a broader dataset for analysis and backtesting.
+
 ## Project Goals
 
 ### Minimum Target
@@ -58,11 +81,29 @@ Downloading, parsing and loading instructions for IEX data is stored in `parser/
 - Implementation of custom trading strategies.
 - Inclusion of cryptocurrency data in the database.
 
-## Individual Contributions
+# Team Contributions
 
-- **Sai:** Acting as the team leader and main coordinator, Sai will lead the coding efforts, database management, and documentation, ensuring the project's technical and administrative success.
-- **Karthik:** Karthik will contribute to coding, database queries, and documentation, focusing on the technical aspects of the project.
-- **Prathmesh:** Prathmesh will handle specific OneTick database operations, contributing to the project's data management strategy.
+## Venkata Sai Narayana Bavisetty (Sai) - Team Leader
+- **Responsibilities:** 
+    - Contribute to coding efforts across the project.
+    - Develop and execute queries for the OneTick database.
+    - Lead the creation and maintenance of project documentation.
+    - Engage in data collection (DC) and modeling to support project objectives.
+    - Act as the primary maintainer, coding leader, and coordinator for the project, ensuring seamless communication and integration of work across the team.
+
+## Karthik Vasu
+- **Responsibilities:** 
+    - Contribute to coding efforts, with a focus on robustness and efficiency.
+    - Develop and execute queries for the OneTick database, ensuring accurate and timely data retrieval.
+    - Participate in the creation of project documentation, including technical guides and user manuals.
+    - Engage in data collection and modeling to enhance the project's analytical capabilities.
+
+## Prathmesh Rathod
+- **Responsibilities:** 
+    - Specialize in managing and optimizing the OneTick database, ensuring its performance and reliability for the project's needs.
+    - Contribute to coding efforts, particularly in database interaction and data processing scripts.
+    - Assist in the development and maintenance of project documentation, focusing on database management and operation sections.
+    - Play a key role in data collection and analysis, utilizing the OneTick database's capabilities to support project objectives..
 
 ## External Resources
 
