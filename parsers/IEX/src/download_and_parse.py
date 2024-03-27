@@ -5,7 +5,11 @@ from download_iex_pcaps import download_dates
 import glob
 import subprocess
 from parse_compressed_iex_pcap import parse_compressed_pcap
+from pathlib import Path
+package_path = str(Path('/vagrant').resolve())
+sys.path.append(package_path)
 
+from utils.logger import Log
 if __name__ == "__main__":
 
     if len(sys.argv) != 7:
@@ -38,13 +42,12 @@ if __name__ == "__main__":
     # Convert start and end date strings to datetime objects
     start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
     end_date = datetime.strptime(end_date_str, "%Y-%m-%d")
-
+    logger = Log()
 
 
     # Set the symbols
     symbols = "SPY,AAPL,MSFT,AMZN,GOOGL,FB,TSLA,JPM,JNJ,V,NVDA,PG,UNH,MA,HD,PYPL,BAC,DIS,VZ,ADBE,CRM,NFLX,XOM,PFE,MRK,CMCSA,T,INTC,KO,ABT,WMT,CVX,CSCO,NKE,MCD,TMO,ABBV,BMY,ACN,ORCL,TXN,QCOM,LLY,DHR,COST,PM,AMGN,AVGO,LIN,UNP,HON,NEE,LMT,SBUX,LOW,UPS,AMT,GILD,DUK,BLK,NOW,CAT,ISRG,RTX,CHTR,AMD,FIS,FDX,ADI,TMUS,DOW,INTU,SPGI,BIIB,CVS,MO,MMM,ADP,CSX,TGT,PNC,CL,MET,BKNG,GD,SYK,MMC,CME,USB,CI,ICE,SO,PGR,AON,ECL,APD,REGN,MPC,CTAS,EQIX,GM,WBA,VRSK,D,FISV,EOG,CCI,ZTS,NEM,PAYX,DTE,WLTW,IDXX,CERN,CDNS,ANSS,MKC,RMD,SNPS,CPRT,ALXN,SWKS,OXY,MSCI,BLL,CTVA,DXCM,WEC,TROW,WST,CARR,WDAY,VFC,QRVO,WAT,NTRS,IPGP,WAB,WDC,WY,WU,NLOK,WLTW,WMB,WYNN,WRK,WEX,WYNN,XEL,XLNX,XRAY,YUM,ZBRA,ZION,ZTS"
-    with open("download_and_parse.log", "a") as log_file:
-        log_file.write(f"Symbols of interest: {symbols}\n")
+    logger.write(f"Symbols of interest: {symbols}\n")
 
     # Iterate over each day between start and end date
     current_date = start_date
@@ -54,8 +57,7 @@ if __name__ == "__main__":
         current_date_str_2 = current_date.strftime("%Y%m%d")
 
         # Write the current date to the log file
-        with open("download_and_parse.log", "a") as log_file:
-            log_file.write(f"Downloading IEX DEEPs data from date: {current_date_str}\n")
+        logger.write(f"Downloading IEX DEEPs data from date: {current_date_str}\n")
 
         # Call download_dates function for current date
         download_dates(download_dir, current_date_str, current_date_str, 'DEEP')
@@ -68,8 +70,7 @@ if __name__ == "__main__":
 
         for file_path in matching_files:
             # Parse the pcap file
-            with open("download_and_parse.log", "a") as log_file:
-                log_file.write(f"Parsing file: {file_path}\n")
+            logger.write(f"Parsing file: {file_path}\n")
             
             
             command2 =f"gunzip -d -c {file_path} | tcpdump -r - -w - -s 0 | /vagrant/a.out /dev/stdin /vagrant/parsers/IEX/data/one_tick_parsed/{current_date_str_2}_trades.csv"
@@ -78,8 +79,7 @@ if __name__ == "__main__":
 
             #Remove the file
             print(f"Removing file: {file_path}")
-            with open("download_and_parse.log", "a") as log_file:
-                log_file.write(f"Removing file: {file_path}\n")
+            logger.write(f"Removing file: {file_path}\n")
             command = f"rm -f {file_path}"
             subprocess.run(command, shell=True)
 
