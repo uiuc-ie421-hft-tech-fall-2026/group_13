@@ -1,5 +1,6 @@
 import datetime
 import os
+import sys
 from dotenv import load_dotenv
 
 load_dotenv()  # Load environment variables from .env file
@@ -17,6 +18,9 @@ class Log:
             file.write(f'{timestamp} - {message}\n')
 
 # Example usage
-logger = Log()
-logger.write('This is a log message.')
+#logger = Log()
+#logger.write('This is a log message.')
+if __name__ == "__main__":
+    log = Log()
+    log.write(sys.argv[1])
 
