@@ -59,7 +59,7 @@ public:
             
             trades_output_file.open(trades_output_filename);
             //open_files_list.push_back(std::move(trades_output_file));
-            trades_output_file << "COLLECTION_TIME,MESSAGE_ID,MESSAGE_TYPE,SYMBOL,SIZE,PRICE,TRADE_ID,TRADE_FLAGS\n";
+            //trades_output_file << "COLLECTION_TIME,MESSAGE_ID,MESSAGE_TYPE,SYMBOL,SIZE,PRICE,TRADE_ID,TRADE_FLAGS\n";
 
         }
     }
@@ -110,7 +110,7 @@ public:
 
         int num_packets = 0;
 
-        std::cout << "packet_timestamp,message_timestamp,symbol,size,price" << std::endl;
+        // std::cout << "packet_timestamp,message_timestamp,symbol,size,price" << std::endl;
         while (true) {
             double time_float = read_packet();
             num_packets++;
@@ -239,7 +239,18 @@ public:
         if (message_type == "T") {
             std::string trade_string = parse_trade_report_message(message_payload, packet_capture_time_in_nanoseconds);
             return trade_string;
-        } else {
+        } 
+        else if (message_type == "8") {
+            const std::string bid = "0";
+            std::string message_event_string = parse_price_level_update( packet_capture_time_in_nanoseconds, message_payload, bid);
+            return message_event_string;
+        } 
+        else if (message_type == "5") {
+            const std::string ask = "1";
+            std::string message_event_string = parse_price_level_update( packet_capture_time_in_nanoseconds, message_payload, ask);
+            return message_event_string;
+        } 
+        else {
             return ""; // Return an empty string if message_type is not 'T'
         }
     }
@@ -281,6 +292,65 @@ public:
 
         return message_string;
     }
+
+
+
+    std::string parse_price_level_update(const uint64_t packet_capture_time_in_nanoseconds,
+                                const std::vector<char>& payload,
+                                const std::string& buy_or_sell) {
+        char event_flags;
+        uint64_t timestamp_raw;
+        char symbol_raw[8];
+        uint32_t size;
+        int32_t price_raw;
+
+        std::memcpy(&event_flags, &payload[1], sizeof(char));
+        std::memcpy(&timestamp_raw, &payload[2], sizeof(uint64_t));
+        std::memcpy(symbol_raw, &payload[10], sizeof(symbol_raw));
+        std::memcpy(&size, &payload[18], sizeof(uint32_t));
+        std::memcpy(&price_raw, &payload[22], sizeof(uint32_t));
+
+        int message_id = total_num_messages_processed;
+
+        double price = price_raw * 1e-4;
+        std::string symbol(symbol_raw, 8);
+        symbol = symbol.substr(0, symbol.find(' '));
+
+        // SymbolBook& symbol_book = symbol_to_book_dictionary[symbol];
+
+        std::string collection_time_string = convert_epoch_nanoseconds_to_datetime_string(packet_capture_time_in_nanoseconds);
+        // std::string source_time_string = convert_epoch_nanoseconds_to_datetime_string(send_time);
+        std::string record_type;
+        if (size == 0) {
+            record_type = "Z";
+        } else {
+            record_type = "R";
+        }
+        
+        if (event_flags == '\x01') {
+            //std::string book_update_string = symbol_book.get_price_level_snapshot_string(num_price_levels);
+            std::string event_output_string = collection_time_string + "," + std::to_string(message_id) + "," +
+                                            + "PRL,"  + symbol + "," + std::to_string(price) + "," +std::to_string(size) + "," + buy_or_sell + "," + record_type  + "\n";
+
+            
+            return event_output_string;
+            
+        }
+
+        return "";
+
+    }
+
+
+
+
+
+
+
+
+
+
+
 
     std::string convert_epoch_nanoseconds_to_datetime_string(long long nanoseconds_epoch, bool output_microseconds = false) {
         long long epoch_seconds = nanoseconds_epoch / 1'000'000'000;
