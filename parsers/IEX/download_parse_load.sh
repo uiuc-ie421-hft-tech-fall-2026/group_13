@@ -3,7 +3,7 @@
 #symbols = "SPY,AAPL,MSFT,AMZN,GOOGL,FB,TSLA,JPM,JNJ,V,NVDA,PG,UNH,MA,HD,PYPL,BAC,DIS,VZ,ADBE,CRM,NFLX,XOM,PFE,MRK,CMCSA,T,INTC,KO,ABT,WMT,CVX,CSCO,NKE,MCD,TMO,ABBV,BMY,ACN,ORCL,TXN,QCOM,LLY,DHR,COST,PM,AMGN,AVGO,LIN,UNP,HON,NEE,LMT,SBUX,LOW,UPS,AMT,GILD,DUK,BLK,NOW,CAT,ISRG,RTX,CHTR,AMD,FIS,FDX,ADI,TMUS,DOW,INTU,SPGI,BIIB,CVS,MO,MMM,ADP,CSX,TGT,PNC,CL,MET,BKNG,GD,SYK,MMC,CME,USB,CI,ICE,SO,PGR,AON,ECL,APD,REGN,MPC,CTAS,EQIX,GM,WBA,VRSK,D,FISV,EOG,CCI,ZTS,NEM,PAYX,DTE,WLTW,IDXX,CERN,CDNS,ANSS,MKC,RMD,SNPS,CPRT,ALXN,SWKS,OXY,MSCI,BLL,CTVA,DXCM,WEC,TROW,WST,CARR,WDAY,VFC,QRVO,WAT,NTRS,IPGP,WAB,WDC,WY,WU,NLOK,WLTW,WMB,WYNN,WRK,WEX,WYNN,XEL,XLNX,XRAY,YUM,ZBRA,ZION,ZTS"
 
 /vagrant/utils/logger.sh "Starting download and parsing"
-#python3 /vagrant/parsers/IEX/src/download_and_parse.py --start-date 2023-09-08 --end-date 2023-09-08 --download-dir /vagrant/parsers/IEX/data/iex_downloads
+python3 /vagrant/parsers/IEX/src/download_and_parse.py --start-date 2023-09-08 --end-date 2023-09-08 --download-dir /vagrant/parsers/IEX/data/iex_downloads
 /vagrant/utils/logger.sh "Finished download and parsing" 
 
 

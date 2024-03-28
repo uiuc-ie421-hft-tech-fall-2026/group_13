@@ -5,11 +5,14 @@ from download_iex_pcaps import download_dates
 import glob
 import subprocess
 from parse_compressed_iex_pcap import parse_compressed_pcap
+
+# Add the following lines to use logger.py
 from pathlib import Path
 package_path = str(Path('/vagrant').resolve())
 sys.path.append(package_path)
-
 from utils.logger import Log
+
+
 if __name__ == "__main__":
 
     if len(sys.argv) != 7:
@@ -42,6 +45,9 @@ if __name__ == "__main__":
     # Convert start and end date strings to datetime objects
     start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
     end_date = datetime.strptime(end_date_str, "%Y-%m-%d")
+    
+    
+    #initialize logger
     logger = Log()
 
 

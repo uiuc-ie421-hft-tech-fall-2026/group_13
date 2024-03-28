@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iomanip>
-
+#include "/vagrant/utils/logger.h"
 
 class BasicPcapParser {
 private:
@@ -18,7 +18,7 @@ private:
     int total_num_messages_processed;
     std::ofstream trades_output_file;
     std::ifstream file;
-
+    Log logger;
     struct PcapPacketHeader {
         uint32_t ts_sec;
         uint32_t ts_usec;
@@ -103,7 +103,7 @@ public:
         }
         std::time_t start_parse_time = std::time(nullptr);
         std::cout << "Starting parsing @ " << std::put_time(std::localtime(&start_parse_time), "%c") << std::endl;
-
+        logger.write("Started parsing");
         PcapHeader pcap_header;
         int pcap_header_len = 4 + 2 + 2 + 4 + 4 + 4 + 4;
         file.read(reinterpret_cast<char*>(&pcap_header), pcap_header_len);
