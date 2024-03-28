@@ -12,3 +12,5 @@ field BUY_SELL_FLAG int         = ( get 6 )
 field PRICE         double      = ( if ( exists 4 ) ( get 4 ) ( nan ) )
 field SIZE          long        = ( get 5 )
 field RECORD_TYPE   string[1]        = ( get 7 )
+field TICK_STATUS   int        = 0
+field DELETED_TIME msectime    = 0
