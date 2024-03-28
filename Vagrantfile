@@ -18,6 +18,7 @@ Vagrant.configure("2") do |config|
 	pip install pandas
 	pip install tqdm
   sudo apt-get install unzip
+  pip install python-dotenv
   SHELL
 
   config.vm.provision "shell", inline: <<-SHELL
