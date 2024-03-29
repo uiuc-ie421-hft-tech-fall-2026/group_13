@@ -10,6 +10,7 @@ The script requires specifying the start date, end date, and download directory 
 
     ```bash
     python download_iex_pcaps.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory
+    ```
 
 
 ## `download_and_parse.py`
@@ -20,3 +21,4 @@ The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth
 
     ```bash
     python download_and_parse.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory
+    ```
