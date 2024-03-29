@@ -26,19 +26,19 @@ Ensure all prerequisites are met, including the installation of Python 3 and nec
    ```bash
    python download_and_parse.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory
 
---start-date: The start date for the data download range.
---end-date: The end date for the data download range.
---download-dir: Directory where the downloaded pcap files will be stored.
+- --start-date: The start date for the data download range.
+- --end-date: The end date for the data download range.
+- --download-dir: Directory where the downloaded pcap files will be stored.
 
 2. **Running the Script**
 Open a terminal and navigate to the directory containing the script. Run the script with the required arguments
     ```bash
     python download_and_parse.py --start-date 2021-01-01 --end-date 2021-01-07 --download-dir /path/to/download
 
-## Logs
+- Logs
 The script logs its progress and any important messages to a log file using the `logger.py` utility. Ensure the log file's directory is writable.
 
-## Output
+- Output
 The parsed and cleaned data will be output to CSV files within the specified download directory, organized by date.
 
 ## Functionality Details
