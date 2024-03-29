@@ -51,4 +51,10 @@ logger.write("Example C++ logger usage");
 ```
 The output will include a timestamp followed by the message written to a logfile, whose location is configured in the `.env` file. Please note that this logger is independent of the Python logger, so any updates or changes need to be made separately.
 
+If you are using this in main.cpp, make sure to compile both main.cpp and logger.cpp. For example, 
+
+```terminal
+g++ /vagrant/utils/logger.cpp main.cpp -o output.out
+```
+
 
