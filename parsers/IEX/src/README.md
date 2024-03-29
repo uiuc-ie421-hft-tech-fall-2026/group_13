@@ -8,9 +8,9 @@ download of historical market data (in pcap format) from the Investors Exchange 
 
 The script requires specifying the start date, end date, and download directory through command-line arguments in the following format:
 
-    ```bash
-    python download_iex_pcaps.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory
-    ```
+```bash
+python download_iex_pcaps.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory
+```
 
 
 ## `download_and_parse.py`
@@ -19,6 +19,6 @@ The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth
 
 ### Usage Instructions
 
-    ```bash
-    python download_and_parse.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory
-    ```
+```bash
+python download_and_parse.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory
+```
