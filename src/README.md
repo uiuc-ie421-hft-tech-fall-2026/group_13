@@ -22,35 +22,3 @@ This script can execute predefined queries stored in .otq files or dynamically g
 Run the script directly from your command line:
 ```bash
 python example.py
-
-## Custom Queries
-To perform custom queries, modify the `run_query_examples` function or directly invoke the `run_query` function with your desired parameters. Parameters include the context, query details, symbols to query, time range, and other options specific to your query needs.
-
-## Features
-- **Historical Data Queries**: Fetch historical data within a specified date and time range.
-- **Real-Time Data Streaming**: Stream data in real-time with specified symbols.
-- **Flexible Query Parameters**: Customize queries with various parameters to meet diverse data analysis requirements.
-- **Data Export**: Easily export query results to CSV files for further analysis.
-
-## Contribution
-Feel free to fork this project and submit pull requests for any enhancements or bug fixes. For major changes, please open an issue first to discuss what you would like to change.
-
-## License
-This project is licensed under the MIT License - see the LICENSE.md file for details.
-
-## Contact
-For support or any queries related to this script, please reach out to Tom Finke at OneMarketData.
-
-## Acknowledgments
-- Special thanks to OneMarketData for the OneTick system and their support in creating this script.
-"""
-
-# Writing the updated README.md content to a file
-updated_file_path = '/mnt/data/README_Updated.md'
-with open(updated_file_path, 'w') as file:
-    file.write(readme_content_updated)
-
-updated_file_path
-
-
-# Add usage instructions
