@@ -18,13 +18,11 @@ Ensure that your OneTick and Python environments are correctly configured. This 
 from onetick_library_queries_common import build_query_passthrough
 
 query = build_query_passthrough(tick_type='TRD')
- 
 ```
 This function builds a simple passthrough query for trade ticks (TRD). It demonstrates how to select and manipulate fields within the query.
 
 ### Building Filtered Queries
 ```python
-
 from onetick_library_queries_common import build_query_passthrough_with_filter
 
 query = build_query_passthrough_with_filter(tick_type='TRD', tick_filter='PRICE > 0 and SIZE > 1')
@@ -34,7 +32,6 @@ This example shows how to add a filter to the passthrough query, filtering ticks
 
 ### Building Bars with Filters
 ```python
-
 from onetick_library_queries_common import build_query_bars_with_filter
 
 query = build_query_bars_with_filter(tick_type='TRD', tick_filter='PRICE > 0 and SIZE > 1', bucket_interval=60, bucket_interval_units='SECONDS')
