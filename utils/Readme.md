@@ -28,6 +28,8 @@ The Bash logger script is located at `/vagrant/utils/logger.sh`. To use it, run:
 ```bash
 /vagrant/utils/logger.sh "Example Bash logger usage"
 ```
+The output will include a timestamp followed by the message written to a logfile, whose location is configured in the `.env` file.
+Note that this logger function is shared with the Python logger. Any changes made to the Python logger will also affect this logger.
 
 ### C++ Logger
 
@@ -42,8 +44,11 @@ Then initialilze  a logger
  Log logger;
 ```
 
-example usage:
+To use it, run
+
 ```cpp
 logger.write("Example C++ logger usage");
 ```
+The output will include a timestamp followed by the message written to a logfile, whose location is configured in the `.env` file. Please note that this logger is independent of the Python logger, so any updates or changes need to be made separately.
+
 
