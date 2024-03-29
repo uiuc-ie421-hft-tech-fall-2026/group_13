@@ -1,0 +1,1 @@
+This folder contains some useful functions that will be used in this project.
