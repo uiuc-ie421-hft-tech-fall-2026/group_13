@@ -53,7 +53,7 @@ The output will include a timestamp followed by the message written to a logfile
 
 If you are using this in main.cpp, make sure to compile both main.cpp and logger.cpp. For example, 
 
-```terminal
+```bash
 g++ /vagrant/utils/logger.cpp main.cpp -o output.out
 ```
 
