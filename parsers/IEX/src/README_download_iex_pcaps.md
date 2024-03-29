@@ -1,7 +1,7 @@
-# IEX Market Data Download Utility
+# IEX Market Data Download
 
 ## Overview
-`download_iex_pcaps.py` is a Python utility for automating the download of historical market data (in pcap format) from the Investors Exchange (IEX). It supports downloading data for specific dates, filtering by data feed types (e.g., TOPS, DEEP), and handling the data parsing process.
+`download_iex_pcaps.py` is a Python file for automating the download of historical market data (in pcap format) from the Investors Exchange (IEX). It supports downloading data for specific dates, filtering by data feed types (e.g., TOPS, DEEP), and handling the data parsing process.
 
 ## Features
 - **Custom Date Range**: Downloads data for a specified date range.
@@ -31,3 +31,12 @@ The script requires specifying the start date, end date, and download directory 
 
 ```bash
 python download_iex_pcaps.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory
+```
+- --start-date YYYY-MM-DD: The start date for the data download range.
+- --end-date YYYY-MM-DD: The end date for the data download range.
+- --download-dir: The directory path where the downloaded data files should be stored.
+
+## Additional Information
+- The script currently supports "TOPS" and "DEEP" as valid feed types for target_data_feed.
+- Downloaded files are named according to their feed type and date for easier organization.
+- Ensure the specified download directory exists and is writable before running the script
