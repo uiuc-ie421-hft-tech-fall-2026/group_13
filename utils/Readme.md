@@ -14,7 +14,7 @@ To use the Python logger, add the following lines:
 from pathlib import Path
 package_path = str(Path('/vagrant').resolve())
 sys.path.append(package_path)
-from utils.logger import Log
+from utils.logger import Log'''
 
 Replace `/vagrant` with your project folder path if you are not using Vagrant.
 
