@@ -4,7 +4,6 @@ from datetime import datetime
 from download_iex_pcaps import download_dates
 import glob
 import subprocess
-from parse_compressed_iex_pcap import parse_compressed_pcap
 
 # Add the following lines to use logger.py
 from pathlib import Path
