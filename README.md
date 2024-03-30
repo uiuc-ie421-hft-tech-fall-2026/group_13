@@ -21,7 +21,7 @@ Finally, we also plan to have documentation for all the automation scripts.
 
 * Karthik Vasu : Karthik is a 5th year PhD student at the University of Illinois Urbana Champaign. You can find Karthik on [LinkedIn](https://www.linkedin.com/in/karthikvasu/) and [website](https://www.karthikvasu.com)
 
-* Prathmsh Rathod: Prathmesh is a 2nd year Master's student at the University of Illinois. You can find Prathmesh on  [LinkedIn](https://www.linkedin.com/in/prathmesh-rathod/)  
+* Prathmesh Rathod: Prathmesh is a 2nd year Master's student at the University of Illinois. You can find Prathmesh on  [LinkedIn](https://www.linkedin.com/in/prathmesh-rathod/)  
 
 ## Setup
 
