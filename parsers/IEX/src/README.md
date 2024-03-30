@@ -1,8 +1,8 @@
 
 
-## `download_iex_pcaps.py`
+## 1. `download_iex_pcaps.py`
 
-download of historical market data (in pcap format) from the Investors Exchange (IEX). It supports downloading data for specific dates, filtering by data feed types (e.g., TOPS, DEEP), and handling the data parsing process.
+Download of historical market data (in pcap format) from the Investors Exchange (IEX). It supports downloading data for specific dates, filtering by data feed types (e.g., TOPS, DEEP), and handling the data parsing process.
 
 ### Usage
 
@@ -13,7 +13,7 @@ python download_iex_pcaps.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --dow
 ```
 
 
-## `download_and_parse.py`
+## 2. `download_and_parse.py`
 
 The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth of Book) data for a specified range of dates and symbols, parses the downloaded pcap files, and cleans the data for further analysis. This tool is particularly useful for financial analysts and data scientists working with market depth data from the Investors Exchange (IEX).
 
