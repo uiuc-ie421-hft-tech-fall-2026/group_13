@@ -78,7 +78,7 @@ if __name__ == "__main__":
             logger.write(f"Parsing file: {file_path}\n")
             
             
-            command2 =f"gunzip -d -c {file_path} | tcpdump -r - -w - -s 0 | /vagrant/a.out /dev/stdin /vagrant/parsers/IEX/data/one_tick_parsed/{current_date_str_2}_trades.csv"
+            command2 =f"gunzip -d -c {file_path} | tcpdump -r - -w - -s 0 | /vagrant/parsers/IEX/src/iex_parser.out /dev/stdin /vagrant/parsers/IEX/data/one_tick_parsed/{current_date_str_2}_trades.csv"
             subprocess.run(command2, shell=True)
             
 
@@ -86,7 +86,7 @@ if __name__ == "__main__":
             print(f"Removing file: {file_path}")
             logger.write(f"Removing file: {file_path}\n")
             command = f"rm -f {file_path}"
-            subprocess.run(command, shell=True)
+            #subprocess.run(command, shell=True)
 
         
         # Increment current date by one day
