@@ -225,8 +225,8 @@ def run_query_examples(): # lots of examples of calls to the run_query() functio
     #run_query(query=build_query_passthrough_with_filter(), symbols='CME::ES\\H21', query_start_time='20210112103000', query_end_time='20210112103001', query_timezone='America/Chicago') # run example query with a simple filter
     #run_query(query=build_query_bars_with_filter(),        symbols='CME::ES\\H21', query_start_time='20210112103000', query_end_time='20210112103500', query_timezone='America/Chicago') # run a simple example query to generate bars
 
-    run_query(query=otq.Graph(otq.Passthrough().tick_type('T')), symbols='EXAMPLE_20220801::AAPL') # simplest possible call to otq.run() (without the run_query() wrapper)
-    run_query(query=otq.Graph(otq.Passthrough().tick_type('T')), symbols='EXAMPLE_20220801::SPY') # simplest possible call to otq.run() (without the run_query() wrapper)
+    run_query(query=otq.Graph(otq.Passthrough().tick_type('T')), symbols='IEX_TRADES::AAPL') # simplest possible call to otq.run() (without the run_query() wrapper)
+    #run_query(query=otq.Graph(otq.Passthrough().tick_type('T')), symbols='EXAMPLE_20220801::SPY') # simplest possible call to otq.run() (without the run_query() wrapper)
     #run_query(query=f'{dir_home}/client_data/otqs/util/onetick_util.otq::passthrough') # run query from an existing OneTick otq file located on client-side
     
     #run_query( # run query from an existing OneTick otq file located on client-side, with query parameters

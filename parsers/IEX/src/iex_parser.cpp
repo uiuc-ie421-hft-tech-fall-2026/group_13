@@ -10,6 +10,8 @@
 #include <string>
 #include "/vagrant/utils/logger.h"
 
+using namespace std;
+
 class BasicPcapParser {
 private:
     std::string filename;
@@ -20,6 +22,12 @@ private:
     std::ofstream trades_output_file;
     std::string output_filename;
     std::ofstream output_file;
+    std::vector<std::ofstream> output_files;
+    std::string messages[26];
+    ofstream output_filenames;
+
+    
+    
     std::string message_buffer = "";
     std::ifstream file;
     Log logger;
@@ -115,20 +123,44 @@ public:
         int num_packets = 0;
 
         // std::cout << "packet_timestamp,message_timestamp,symbol,size,price" << std::endl;
-        int count = 0;
+        int count = 1;
+        //output_file.open(trades_output_filename);
+
+        output_filenames.open(trades_output_filename+".txt");
+        ofstream file;
+        for (int i = 0; i < 26; i++) {
+
+            file.open(trades_output_filename + "_" + intToZeroPaddedString(i) + ".csv");
+            output_filenames << trades_output_filename + "_" + intToZeroPaddedString(i) + ".csv" << endl;
+
+            output_files.push_back(std::move(file));
+
+            
+        }
+        
+    output_filenames.close();
+
         while (true) {
             double time_float = read_packet();
             num_packets++;
 
+            
+
             if ((max_packets_to_parse != -1 && num_packets > max_packets_to_parse) || time_float == -1) {
-
-                output_filename = getFirstPart(trades_output_filename, ".csv")+ "_" + std::to_string(count) + ".csv";
+                
+                //output_filename = getFirstPart(trades_output_filename, ".csv")+ "_" + intToZeroPaddedString(count) + ".csv";
                 //output_filename = trades_output_filename + "_" + std::to_string(num_packets / 10000000) + ".csv" ;
-                output_file.open(output_filename);
-                output_file << message_buffer;
-                output_file.close();
+                //output_file.open(output_filename);
+                //output_file << message_buffer;
+                //output_file.close();
 
-                message_buffer = "";
+                for (int i = 0; i < 26; i++) {
+                    output_files[i] << messages[i];
+                    output_files[i].close();
+                    messages[i] = "";
+                }
+
+                //message_buffer = "";
 
                 if (time_float != -1) {
                 
@@ -140,20 +172,25 @@ public:
                     std::cout << "Parsed " << num_packets << " packets in " << parsing_time << " seconds" << std::endl;
                     std::cout << "Closing all output files" << std::endl;
                     close_all_files();
-                    exit(0);
                 }
+                exit(0);
             }
 
             if (num_packets % 10000000 == 0) {
                 
-                output_filename = getFirstPart(trades_output_filename, ".csv")+ "_" + std::to_string(count) + ".csv";
-                count++;
+                //output_filename = getFirstPart(trades_output_filename, ".csv")+ "_" + intToZeroPaddedString(count) + ".csv";
+                //count++;
                 //output_filename = trades_output_filename + "_" + std::to_string(num_packets / 10000000) + ".csv" ;
-                output_file.open(output_filename);
-                output_file << message_buffer;
-                output_file.close();
+                //output_file.open(output_filename);
+                //output_file << message_buffer;
+                //output_file.close();
 
-                message_buffer = "";
+                //message_buffer = "";
+
+                for (int i = 0; i < 26; i++) {
+                    output_files[i] << messages[i];
+                    messages[i] = "";
+                }
 
                 std::time_t packet_time = static_cast<std::time_t>(time_float);
                 std::cout << "Parsed " << num_packets << " packets: " << std::put_time(std::localtime(&packet_time), "%c") << std::endl;
@@ -318,7 +355,10 @@ public:
         std::string message_string = collection_time_string + "," + std::to_string(message_id) + ",T," + symbol + "," + std::to_string(size) + ","
                                     + std::to_string(price) + "," + std::to_string(trade_id) + "," + saleConditionString + "\n";
 
-        return message_string;
+        int alpha_index = getAlphabetOrderIndex(symbol);
+        messages[alpha_index] += message_string;
+
+        return "";
     }
 
 
@@ -355,17 +395,22 @@ public:
             record_type = "R";
         }
         
-        if (event_flags == '\x01') {
+        //if (event_flags == '\x01') {
             //std::string book_update_string = symbol_book.get_price_level_snapshot_string(num_price_levels);
-            std::string event_output_string = collection_time_string + "," + std::to_string(message_id) + "," +
-                                            + "PRL,"  + symbol + "," + std::to_string(price) + "," +std::to_string(size) + "," + buy_or_sell + "," + record_type  + "\n";
+        std::string event_output_string = collection_time_string + "," + std::to_string(message_id) + "," +
+                                        + "PRL,"  + symbol + "," + std::to_string(price) + "," +std::to_string(size) + "," + buy_or_sell + "," + record_type  + ","+event_flags+"\n";
 
-            
-            return event_output_string;
-            
-        }
+        
+        int alpha_index = getAlphabetOrderIndex(symbol);
+
+        messages[alpha_index] += event_output_string;
+
 
         return "";
+            
+        //}
+
+        //return "";
 
     }
 
@@ -449,6 +494,25 @@ public:
         }
         return str.substr(0, pos);
     }
+
+    std::string intToZeroPaddedString(int num) {
+        // Convert integer to zero-padded string
+        std::ostringstream oss;
+        oss << std::setw(2) << std::setfill('0') << num;
+        return oss.str();
+    }
+
+    int getAlphabetOrderIndex(const std::string& str) {
+        if (!str.empty()) {
+            char firstLetter = str[0];
+            if (std::isalpha(firstLetter)) {
+                char lowercaseLetter = std::tolower(firstLetter);
+                int index = lowercaseLetter - 'a' ;
+                return index;
+            }
+        }
+        return -1; // Return -1 if the string is empty or the first character is not a letter
+    }
 };
 
 
@@ -462,8 +526,8 @@ int main(int argc, char* argv[]) {
     std::string iex_pcap_file_to_parse = argv[1];
     std::string trades_output_file_name = argv[2];
     
-    //int max_packets_to_parse = 1e9;
-    int max_packets_to_parse = 30000000;
+    int max_packets_to_parse = 1e9;
+    //int max_packets_to_parse = 10000000;
 
     BasicPcapParser parser(iex_pcap_file_to_parse, trades_output_file_name);
     

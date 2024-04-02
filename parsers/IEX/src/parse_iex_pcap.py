@@ -594,7 +594,7 @@ if __name__ == "__main__":
     stocks_to_output = "SH,TCEHY,NPSNY,DELL,VMW,CYB"
     stocks_to_output = "BRK.A,BRK.B,AAPL,BAC,KO,AXP,KHC,MCO,USB,DVA,WFC,GM,CHTR,BK,VRSN,ABBV,SNOW,V,BMY,MRK,LSXMK,AMZN,MA,STNE"
     stocks_to_output = "SPY,IVV,VOO,VXX,QQQ,TLT,LQD,HYG,USO,SPXL,DDG,FINZ,OILD,PSQ,PST,SDS,MSFT,AAPL,AMZN,FB,GOOGL,GOOG,DIA,BA,UNH,AAPL,GS,HD,MCD,V,MMM,UTX,DIS,CAT,JNJ,TRV,JPM,IBM,PG,AXP,WMT,CVX,NKE,MRK,XOM,VZ,WBA,INTC,KO,DOW,CSCO,PFE,SH,TCEHY,NPSNY,DELL,VMW,CYB,BRK.A,BRK.B,AAPL,BAC,KO,AXP,KHC,MCO,USB,DVA,WFC,GM,CHTR,BK,VRSN,ABBV,SNOW,V,BMY,MRK,LSXMK,AMZN,MA,STNE"
-    stocks_to_output = "SPY,AAPL"
+    stocks_to_output = "SPY"
     #stocks_to_output = None
     
     
@@ -608,7 +608,7 @@ if __name__ == "__main__":
         if stocks_to_output is "ALL":
             stocks_to_output = None
     
-    #stocks_to_output = "SPY,AAPL"
+    # stocks_to_output = "SPY"
     
     if len(sys.argv) > 4:
         if sys.argv[4] != "--trade-date":
