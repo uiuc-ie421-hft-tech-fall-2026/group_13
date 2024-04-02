@@ -16,12 +16,12 @@ format_file="/vagrant/dataloaders/format.cfg"
 /vagrant/utils/logger.sh "Using database: $dbname" 
 /vagrant/utils/logger.sh "Using format file: $format_file" 
 # Loop through each CSV file in the directory
-for file in /vagrant/parsers/IEX/data/one_tick_parsed/*.csv; do
+for file in /vagrant/parsers/IEX/data/one_tick_parsed/*.txt; do
     # Check if the file exists
     if [ -f "$file" ]; then
         # Run the ascii_loader.exe on the file
         /vagrant/utils/logger.sh "Loading: $file" 
-        $INSTALL_DIR/one_market_data/one_tick/bin/ascii_loader_daily.exe -dbname "$dbname" -append -format "$format_file" -files "$file" -threading_model queued:2
+        $INSTALL_DIR/one_market_data/one_tick/bin/ascii_loader_daily.exe -dbname "$dbname" -append -format "$format_file" -files "@$file" -threading_model queued:2
 
 
     fi
