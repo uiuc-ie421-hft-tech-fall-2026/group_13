@@ -1,10 +1,8 @@
 #!/vagrant/.env BASH_PATH
 
-#symbols = "SPY,AAPL,MSFT,AMZN,GOOGL,FB,TSLA,JPM,JNJ,V,NVDA,PG,UNH,MA,HD,PYPL,BAC,DIS,VZ,ADBE,CRM,NFLX,XOM,PFE,MRK,CMCSA,T,INTC,KO,ABT,WMT,CVX,CSCO,NKE,MCD,TMO,ABBV,BMY,ACN,ORCL,TXN,QCOM,LLY,DHR,COST,PM,AMGN,AVGO,LIN,UNP,HON,NEE,LMT,SBUX,LOW,UPS,AMT,GILD,DUK,BLK,NOW,CAT,ISRG,RTX,CHTR,AMD,FIS,FDX,ADI,TMUS,DOW,INTU,SPGI,BIIB,CVS,MO,MMM,ADP,CSX,TGT,PNC,CL,MET,BKNG,GD,SYK,MMC,CME,USB,CI,ICE,SO,PGR,AON,ECL,APD,REGN,MPC,CTAS,EQIX,GM,WBA,VRSK,D,FISV,EOG,CCI,ZTS,NEM,PAYX,DTE,WLTW,IDXX,CERN,CDNS,ANSS,MKC,RMD,SNPS,CPRT,ALXN,SWKS,OXY,MSCI,BLL,CTVA,DXCM,WEC,TROW,WST,CARR,WDAY,VFC,QRVO,WAT,NTRS,IPGP,WAB,WDC,WY,WU,NLOK,WLTW,WMB,WYNN,WRK,WEX,WYNN,XEL,XLNX,XRAY,YUM,ZBRA,ZION,ZTS"
-
-# /vagrant/utils/logger.sh "Starting download and parsing"
-# python3 /vagrant/parsers/IEX/src/download_and_parse.py --start-date 2023-09-14 --end-date 2023-09-14 --download-dir /vagrant/parsers/IEX/data/iex_downloads
-# /vagrant/utils/logger.sh "Finished download and parsing" 
+/vagrant/utils/logger.sh "Starting download and parsing"
+python3 /vagrant/parsers/IEX/src/download_and_parse.py --start-date 2023-09-14 --end-date 2023-09-14 --download-dir /vagrant/parsers/IEX/data/iex_downloads
+/vagrant/utils/logger.sh "Finished download and parsing" 
 
 
 export INSTALL_DIR=/vagrant/OMD
@@ -16,12 +14,12 @@ format_file="/vagrant/dataloaders/format.cfg"
 /vagrant/utils/logger.sh "Using database: $dbname" 
 /vagrant/utils/logger.sh "Using format file: $format_file" 
 # Loop through each CSV file in the directory
-for file in /vagrant/parsers/IEX/data/one_tick_parsed/*.csv; do
+for file in /vagrant/parsers/IEX/data/one_tick_parsed/*.txt; do
     # Check if the file exists
     if [ -f "$file" ]; then
         # Run the ascii_loader.exe on the file
         /vagrant/utils/logger.sh "Loading: $file" 
-        $INSTALL_DIR/one_market_data/one_tick/bin/ascii_loader_daily.exe -dbname "$dbname" -append -format "$format_file" -files "$file" -threading_model queued:2
+        $INSTALL_DIR/one_market_data/one_tick/bin/ascii_loader_daily.exe -dbname "$dbname" -append -format "$format_file" -files "@$file" -threading_model queued:2
 
 
     fi
