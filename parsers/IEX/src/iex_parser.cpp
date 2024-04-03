@@ -282,7 +282,7 @@ public:
             memcpy(&tuple_message_len, &message_bytes[cur_offset], sizeof(uint16_t));
             size_t message_len = tuple_message_len;
             std::vector<char> message_bytes_sliced(message_bytes.begin() + cur_offset + 2, message_bytes.begin() + cur_offset + 2 + message_len);
-            std::string message_string = parse_iex_message(message_bytes_sliced, packet_capture_time_in_nanoseconds);
+            std::string message_string = parse_iex_message(message_bytes_sliced, packet_capture_time_in_nanoseconds,send_time);
 
             cur_offset += 2 + message_len;
 
@@ -297,22 +297,22 @@ public:
         }
     }
 
-    std::string parse_iex_message(const std::vector<char>& message_payload, long long packet_capture_time_in_nanoseconds) {
+    std::string parse_iex_message(const std::vector<char>& message_payload, long long packet_capture_time_in_nanoseconds,long long send_time) {
         char message_type_byte = message_payload[0];
         std::string message_type(1, message_type_byte); // Convert from byte to char / string
 
         if (message_type == "T") {
-            std::string trade_string = parse_trade_report_message(message_payload, packet_capture_time_in_nanoseconds);
+            std::string trade_string = parse_trade_report_message(message_payload, packet_capture_time_in_nanoseconds,send_time);
             return trade_string;
         } 
         else if (message_type == "8") {
             const std::string bid = "0";
-            std::string message_event_string = parse_price_level_update( packet_capture_time_in_nanoseconds, message_payload, bid);
+            std::string message_event_string = parse_price_level_update( packet_capture_time_in_nanoseconds, send_time ,message_payload, bid);
             return message_event_string;
         } 
         else if (message_type == "5") {
             const std::string ask = "1";
-            std::string message_event_string = parse_price_level_update( packet_capture_time_in_nanoseconds, message_payload, ask);
+            std::string message_event_string = parse_price_level_update( packet_capture_time_in_nanoseconds, send_time, message_payload, ask);
             return message_event_string;
         } 
         else {
@@ -321,7 +321,7 @@ public:
     }
 
 
-    std::string parse_trade_report_message(const std::vector<char>& payload, long long packet_capture_time_in_nanoseconds) {
+    std::string parse_trade_report_message(const std::vector<char>& payload, long long packet_capture_time_in_nanoseconds,long long send_time) {
         char sale_condition_flags;
         unsigned long long timestamp_raw;
         char symbol_raw[8];
@@ -343,6 +343,7 @@ public:
 
         // Convert timestamp to datetime string
         std::string collection_time_string = convert_epoch_nanoseconds_to_datetime_string(packet_capture_time_in_nanoseconds);
+        std::string source_time_string = convert_epoch_nanoseconds_to_datetime_string(send_time);
 
         // Calculate price
         double price = static_cast<double>(price_raw) * 1e-4;
@@ -352,7 +353,7 @@ public:
         std::string saleConditionString = convert_trade_sale_condition_to_string(sale_condition_flags);
 
         // Create the message string
-        std::string message_string = collection_time_string + "," + std::to_string(message_id) + ",T," + symbol + "," + std::to_string(size) + ","
+        std::string message_string = collection_time_string + "," + source_time_string + "," + std::to_string(message_id) + ",T," + symbol + "," + std::to_string(size) + ","
                                     + std::to_string(price) + "," + std::to_string(trade_id) + "," + saleConditionString + "\n";
 
         int alpha_index = getAlphabetOrderIndex(symbol);
@@ -364,6 +365,7 @@ public:
 
 
     std::string parse_price_level_update(const uint64_t packet_capture_time_in_nanoseconds,
+                                long long send_time,
                                 const std::vector<char>& payload,
                                 const std::string& buy_or_sell) {
         char event_flags;
@@ -387,7 +389,7 @@ public:
         // SymbolBook& symbol_book = symbol_to_book_dictionary[symbol];
 
         std::string collection_time_string = convert_epoch_nanoseconds_to_datetime_string(packet_capture_time_in_nanoseconds);
-        // std::string source_time_string = convert_epoch_nanoseconds_to_datetime_string(send_time);
+        std::string source_time_string = convert_epoch_nanoseconds_to_datetime_string(send_time);
         std::string record_type;
         if (size == 0) {
             record_type = "Z";
@@ -397,7 +399,7 @@ public:
         
         //if (event_flags == '\x01') {
             //std::string book_update_string = symbol_book.get_price_level_snapshot_string(num_price_levels);
-        std::string event_output_string = collection_time_string + "," + std::to_string(message_id) + "," +
+        std::string event_output_string = collection_time_string + "," + source_time_string + "," + std::to_string(message_id) + "," +
                                         + "PRL,"  + symbol + "," + std::to_string(price) + "," +std::to_string(size) + "," + buy_or_sell + "," + record_type  + ","+event_flags+"\n";
 
         
