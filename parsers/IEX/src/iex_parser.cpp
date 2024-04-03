@@ -319,7 +319,7 @@ public:
         std::string saleConditionString = convert_trade_sale_condition_to_string(sale_condition_flags);
 
         // Create the message string
-        std::string message_string = collection_time_string + "," + source_time_string + "," + std::to_string(message_id) + ",T," + symbol + "," + std::to_string(size) + ","
+        std::string message_string = std::to_string(packet_capture_time_in_nanoseconds) + "," + std::to_string(send_time) + "," + std::to_string(message_id) + ",T," + symbol + "," + std::to_string(size) + ","
                                     + std::to_string(price) + "," + std::to_string(trade_id) + "," + saleConditionString + "\n";
 
         int alpha_index = getAlphabetOrderIndex(symbol);
@@ -363,7 +363,7 @@ public:
         
         //if (event_flags == '\x01') {
             //std::string book_update_string = symbol_book.get_price_level_snapshot_string(num_price_levels);
-        std::string event_output_string = collection_time_string + "," + source_time_string + "," + std::to_string(message_id) + "," +
+        std::string event_output_string = std::to_string(packet_capture_time_in_nanoseconds) + "," + std::to_string(send_time) + "," + std::to_string(message_id) + "," +
                                         + "PRL,"  + symbol + "," + std::to_string(price) + "," +std::to_string(size) + "," + buy_or_sell + "," + record_type  + ","+event_flags+"\n";
 
         
