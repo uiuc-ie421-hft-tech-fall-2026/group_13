@@ -361,15 +361,36 @@ public:
             record_type = "R";
         }
         
-        //if (event_flags == '\x01') {
+        if (event_flags == '\x01') {
             //std::string book_update_string = symbol_book.get_price_level_snapshot_string(num_price_levels);
-        std::string event_output_string = std::to_string(packet_capture_time_in_nanoseconds) + "," + std::to_string(send_time) + "," + std::to_string(message_id) + "," +
-                                        + "PRL,"  + symbol + "," + std::to_string(price) + "," +std::to_string(size) + "," + buy_or_sell + "," + record_type  + ","+event_flags+"\n";
+            
+            string flag = "1";
+            std::string event_output_string = std::to_string(packet_capture_time_in_nanoseconds) + "," + std::to_string(send_time) + "," + std::to_string(message_id) + "," +
+                                        + "PRL,"  + symbol + "," + std::to_string(price) + "," +std::to_string(size) + "," + buy_or_sell + "," + record_type  + ","+flag+"\n";
+            int alpha_index = getAlphabetOrderIndex(symbol);
+            messages[alpha_index] += event_output_string;
+            
+        }
+        else if (event_flags == '\x00')
+        {
+            
+            string flag="0";
+            std::string event_output_string = std::to_string(packet_capture_time_in_nanoseconds) + "," + std::to_string(send_time) + "," + std::to_string(message_id) + "," +
+                                        + "PRL,"  + symbol + "," + std::to_string(price) + "," +std::to_string(size) + "," + buy_or_sell + "," + record_type  + ","+flag+"\n";
+            int alpha_index = getAlphabetOrderIndex(symbol);
+            messages[alpha_index] += event_output_string;
+            
+        }
+        else
+        {
+            cout << "Error: Invalid event flag encountered in price level update message" << endl;
+            
+            logger.write("Error: Invalid event flag encountered in price level update message");
+        }
+        
+        
 
         
-        int alpha_index = getAlphabetOrderIndex(symbol);
-
-        messages[alpha_index] += event_output_string;
 
 
             
