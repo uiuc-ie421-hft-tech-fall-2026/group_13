@@ -1,24 +1,26 @@
 #!/vagrant/.env BASH_PATH
+source /vagrant/.env
 
-/vagrant/utils/logger.sh "Starting download and parsing"
-python3 /vagrant/parsers/IEX/src/download_and_parse.py --start-date 2023-09-14 --end-date 2023-09-14 --download-dir /vagrant/parsers/IEX/data/iex_downloads
-/vagrant/utils/logger.sh "Finished download and parsing" 
+# BASH_LOGGER is the path to the logger.sh script
+$BASH_LOGGER "Starting download and parsing"
+python3 /vagrant/parsers/IEX/src/download_and_parse.py --start-date 2023-09-14 --end-date 2023-09-14 --download-dir /vagrant/parsers/IEX/data
+$BASH_LOGGER "Finished download and parsing" 
 
 
 export INSTALL_DIR=/vagrant/OMD
 export ONE_TICK_CONFIG=$INSTALL_DIR/client_data/config/one_tick_config.txt
 
-dbname="IEX_TRADES"
+dbname="IEX_DATA"
 format_file="/vagrant/dataloaders/format.cfg"
-/vagrant/utils/logger.sh "Loading data into OneTick" 
-/vagrant/utils/logger.sh "Using database: $dbname" 
-/vagrant/utils/logger.sh "Using format file: $format_file" 
+$BASH_LOGGER "Loading data into OneTick" 
+$BASH_LOGGER "Using database: $dbname" 
+$BASH_LOGGER "Using format file: $format_file" 
 # Loop through each CSV file in the directory
 for file in /vagrant/parsers/IEX/data/one_tick_parsed/*.txt; do
     # Check if the file exists
     if [ -f "$file" ]; then
         # Run the ascii_loader.exe on the file
-        /vagrant/utils/logger.sh "Loading: $file" 
+        $BASH_LOGGER "Loading: $file" 
         $INSTALL_DIR/one_market_data/one_tick/bin/ascii_loader_daily.exe -dbname "$dbname" -append -format "$format_file" -files "@$file" -threading_model queued:2
 
 
@@ -27,5 +29,5 @@ done
 
 
 
-/vagrant/utils/logger.sh "Finished loading data into OneTick" 
-/vagrant/utils/logger.sh "Done"
+$BASH_LOGGER "Finished loading data into OneTick" 
+$BASH_LOGGER "Done"
