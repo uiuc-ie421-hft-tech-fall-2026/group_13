@@ -5,11 +5,12 @@ from download_iex_pcaps import download_dates
 import glob
 import subprocess
 import os
-
-# Add the following lines to use logger.py
 from pathlib import Path
-package_path = str(Path('/vagrant').resolve())
-sys.path.append(package_path)
+from dotenv import load_dotenv
+# Load environment variables from .env file
+load_dotenv()
+# Add the following lines to use logger.py
+sys.path.append(str(Path(os.getenv('UTILS_DIR_PATH', '/vagrant'))))
 from utils.logger import Log
 
 
@@ -59,8 +60,7 @@ if __name__ == "__main__":
     for count, arg in enumerate(sys.argv):
         print("\t", count, arg)
 
-
-    install_dir = "/vagrant/OMD"
+    install_dir = os.getenv("INSTALL_DIR")
     config_dir = os.path.join(install_dir,"client_data","config","one_tick_config.txt")
 
     
