@@ -1,14 +1,17 @@
 import sys
+import os
 from datetime import timedelta
 from datetime import datetime
 from download_iex_pcaps import download_dates
 import glob
 import subprocess
+from pathlib import Path
+from dotenv import load_dotenv
+# Load environment variables from .env file
+load_dotenv()
 
 # Add the following lines to use logger.py
-from pathlib import Path
-package_path = str(Path('/vagrant').resolve())
-sys.path.append(package_path)
+sys.path.append(str(Path(os.getenv('UTILS_DIR_PATH', '/vagrant'))))
 from utils.logger import Log
 
 
