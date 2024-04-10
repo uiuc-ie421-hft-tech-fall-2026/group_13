@@ -1,12 +1,12 @@
 import sys
 import os
-from datetime import timedelta
-from datetime import datetime
+from datetime import timedelta, datetime
 from download_iex_pcaps import download_dates
 import glob
 import subprocess
 from pathlib import Path
 from dotenv import load_dotenv
+
 # Load environment variables from .env file
 load_dotenv()
 
@@ -14,48 +14,35 @@ load_dotenv()
 sys.path.append(str(Path(os.getenv('UTILS_DIR_PATH', '/vagrant'))))
 from utils.logger import Log
 
-
 if __name__ == "__main__":
-
     if len(sys.argv) != 7:
-        raise Exception("Invalid usage! need to specify startdate, enddate, and output dir")
+        raise Exception("Invalid usage! Need to specify startdate, enddate, and output dir")
     
-    print("Dumping command line arguments: ")
+    print("Dumping command line arguments:")
     for count, arg in enumerate(sys.argv):
         print("\t", count, arg)
     
     if sys.argv[1] == "--start-date":
         start_date_str = sys.argv[2]
     else:
-        raise Exception("invalid arguments; first parameter should be --start-date <START_DATE>")
+        raise Exception("Invalid arguments; first parameter should be --start-date <START_DATE>")
     
     if sys.argv[3] == "--end-date":
         end_date_str = sys.argv[4]
     else:
-        raise Exception("invalid arguments; second parameter should be --end-date <END_DATE>")
+        raise Exception("Invalid arguments; second parameter should be --end-date <END_DATE>")
     
     if sys.argv[5] == "--download-dir":
         download_dir = sys.argv[6]
     else:
-        raise Exception("invalid arguments (%s); third parameter should be --download-dir <DOWNLOAD_DIR>" % (sys.argv[5]))
-    
-    #if sys.argv[7] == "--symbols":
-    #    symbols = sys.argv[8]
-    #else:
-    #    raise Exception("invalid arguments; first parameter should be --start-date <START_DATE>")
+        raise Exception("Invalid arguments (%s); third parameter should be --download-dir <DOWNLOAD_DIR>" % (sys.argv[5]))
     
     # Convert start and end date strings to datetime objects
     start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
     end_date = datetime.strptime(end_date_str, "%Y-%m-%d")
     
-    
-    #initialize logger
+    # Initialize logger
     logger = Log()
-
-
-    # Set the symbols
-    # symbols = "SPY,AAPL,MSFT,AMZN,GOOGL,FB,TSLA,JPM,JNJ,V,NVDA,PG,UNH,MA,HD,PYPL,BAC,DIS,VZ,ADBE,CRM,NFLX,XOM,PFE,MRK,CMCSA,T,INTC,KO,ABT,WMT,CVX,CSCO,NKE,MCD,TMO,ABBV,BMY,ACN,ORCL,TXN,QCOM,LLY,DHR,COST,PM,AMGN,AVGO,LIN,UNP,HON,NEE,LMT,SBUX,LOW,UPS,AMT,GILD,DUK,BLK,NOW,CAT,ISRG,RTX,CHTR,AMD,FIS,FDX,ADI,TMUS,DOW,INTU,SPGI,BIIB,CVS,MO,MMM,ADP,CSX,TGT,PNC,CL,MET,BKNG,GD,SYK,MMC,CME,USB,CI,ICE,SO,PGR,AON,ECL,APD,REGN,MPC,CTAS,EQIX,GM,WBA,VRSK,D,FISV,EOG,CCI,ZTS,NEM,PAYX,DTE,WLTW,IDXX,CERN,CDNS,ANSS,MKC,RMD,SNPS,CPRT,ALXN,SWKS,OXY,MSCI,BLL,CTVA,DXCM,WEC,TROW,WST,CARR,WDAY,VFC,QRVO,WAT,NTRS,IPGP,WAB,WDC,WY,WU,NLOK,WLTW,WMB,WYNN,WRK,WEX,WYNN,XEL,XLNX,XRAY,YUM,ZBRA,ZION,ZTS"
-    # logger.write(f"Symbols of interest: {symbols}\n")
 
     # Iterate over each day between start and end date
     current_date = start_date
@@ -79,19 +66,16 @@ if __name__ == "__main__":
         for file_path in matching_files:
             # Parse the pcap file
             logger.write(f"Parsing file: {file_path}\n")
-            
-            
-            command2 =f"gunzip -d -c {file_path} | tcpdump -r - -w - -s 0 | /vagrant/parsers/IEX/src/iex_parser.out /dev/stdin /vagrant/parsers/IEX/data/one_tick_parsed/{current_date_str_2}"
+            IEX_PARSER = os.getenv('IEX_PARSER', '/vagrant/parsers/IEX/src/iex_parser.out')
+            ONE_TICK_PARSED= os.getenv('ONE_TICK_PARSED', '/vagrant/parsers/IEX/data/one_tick_parsed')
+            command2 =f"gunzip -d -c {file_path} | tcpdump -r - -w - -s 0 | {IEX_PARSER} /dev/stdin {ONE_TICK_PARSED}/{current_date_str_2}"
             subprocess.run(command2, shell=True)
-            
 
-            #Remove the file
+            # Remove the file
             print(f"Removing file: {file_path}")
             logger.write(f"Removing file: {file_path}\n")
             command = f"rm -f {file_path}"
-            #subprocess.run(command, shell=True)
+            subprocess.run(command, shell=True)
 
-        
         # Increment current date by one day
         current_date += timedelta(days=1)
-
