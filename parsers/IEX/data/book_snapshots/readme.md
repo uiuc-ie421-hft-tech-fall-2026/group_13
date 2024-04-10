@@ -1,1 +1,0 @@
-Place to store trades.csv.gz files
