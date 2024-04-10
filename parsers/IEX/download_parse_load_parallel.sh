@@ -15,6 +15,7 @@ export ONE_TICK_CONFIG=$ONE_TICK_CONFIG
 
 dbname="IEX_TRADES"
 format_file=$FORMAT_FILE
+
 $BASH_LOGGER "Loading data into OneTick" 
 $BASH_LOGGER "Using database: $dbname" 
 $BASH_LOGGER "Using format file: $format_file" 
