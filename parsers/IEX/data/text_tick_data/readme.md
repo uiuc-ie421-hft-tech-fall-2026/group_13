@@ -1,1 +1,0 @@
-Place to store the parsed trades by symbol
