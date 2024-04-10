@@ -4,17 +4,17 @@ source /vagrant/.env
 # BASH_LOGGER is the path to the logger.sh script
 
 $BASH_LOGGER "Starting download and parsing"
-python3 /vagrant/parsers/IEX/src/download_and_parse.py --start-date 2023-09-14 --end-date 2023-09-14 --download-dir /vagrant/parsers/IEX/data/iex_downloads &
-python3 /vagrant/parsers/IEX/src/download_and_parse.py --start-date 2023-09-15 --end-date 2023-09-15 --download-dir /vagrant/parsers/IEX/data/iex_downloads &
+python3 /vagrant/parsers/IEX/src/download_and_parse.py --start-date 2023-09-14 --end-date 2023-09-14 --download-dir $IEX_DOWNLOADS &
+python3 /vagrant/parsers/IEX/src/download_and_parse.py --start-date 2023-09-15 --end-date 2023-09-15 --download-dir $IEX_DOWNLOADS &
 wait
 $BASH_LOGGER "Finished download and parsing" 
 
 
-export INSTALL_DIR=/vagrant/OMD
-export ONE_TICK_CONFIG=$INSTALL_DIR/client_data/config/one_tick_config.txt
+export INSTALL_DIR=$INSTALL_DIR
+export ONE_TICK_CONFIG=$ONE_TICK_CONFIG
 
 dbname="IEX_TRADES"
-format_file="/vagrant/dataloaders/format.cfg"
+format_file=$FORMAT_FILE
 $BASH_LOGGER "Loading data into OneTick" 
 $BASH_LOGGER "Using database: $dbname" 
 $BASH_LOGGER "Using format file: $format_file" 
