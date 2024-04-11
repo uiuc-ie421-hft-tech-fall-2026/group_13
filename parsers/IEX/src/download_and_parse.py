@@ -4,6 +4,7 @@ from datetime import timedelta, datetime
 from download_iex_pcaps import download_dates
 import glob
 import subprocess
+import argparse
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -15,27 +16,23 @@ sys.path.append(str(Path(os.getenv('UTILS_DIR_PATH', '/vagrant'))))
 from utils.logger import Log
 
 if __name__ == "__main__":
-    if len(sys.argv) != 7:
-        raise Exception("Invalid usage! Need to specify startdate, enddate, and output dir")
     
+
+    parser = argparse.ArgumentParser(description="Process start date, end date, and output directory")
+    parser.add_argument("--start-date", required=True, help="Start date")
+    parser.add_argument("--end-date", required=True, help="End date")
+    parser.add_argument("--download-dir", required=True, help="Download directory")
+    args = parser.parse_args()
+
+    start_date_str = args.start_date
+    end_date_str = args.end_date
+    download_dir = args.download_dir
+
     print("Dumping command line arguments:")
-    for count, arg in enumerate(sys.argv):
-        print("\t", count, arg)
-    
-    if sys.argv[1] == "--start-date":
-        start_date_str = sys.argv[2]
-    else:
-        raise Exception("Invalid arguments; first parameter should be --start-date <START_DATE>")
-    
-    if sys.argv[3] == "--end-date":
-        end_date_str = sys.argv[4]
-    else:
-        raise Exception("Invalid arguments; second parameter should be --end-date <END_DATE>")
-    
-    if sys.argv[5] == "--download-dir":
-        download_dir = sys.argv[6]
-    else:
-        raise Exception("Invalid arguments (%s); third parameter should be --download-dir <DOWNLOAD_DIR>" % (sys.argv[5]))
+    print("\t--start-date", start_date_str)
+    print("\t--end-date", end_date_str)
+    print("\t--download-dir", download_dir)
+
     
     # Convert start and end date strings to datetime objects
     start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
