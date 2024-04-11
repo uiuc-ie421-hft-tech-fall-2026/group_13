@@ -12,10 +12,15 @@ This directory contains a variety of bash, Python, and C++ files designed for pr
 
 
 
-# Source folder
+### Source Directory
 
-The src folder contains the python and C++ files the bash files use.
-For a quick summary see [src_Readme](\group_03_project\parsers\IEX\src\README.md).
+The `src` directory houses the Python and C++ files utilized by the bash scripts. For a brief overview, refer to [src_Readme](\group_03_project\parsers\IEX\src\README.md).
+
+### Data Directory
+
+The `data` directory contains two subdirectories: [iex_downloads](\group_03_project\parsers\IEX\data\iex_downloads) and [one_tick_parsed](\group_03_project\parsers\IEX\data\one_tick_parsed). `iex_downloads` serves as the default location for raw IEX data, while `one_tick_parsed` is the default directory for parsed data.
+
+
 
 
 
