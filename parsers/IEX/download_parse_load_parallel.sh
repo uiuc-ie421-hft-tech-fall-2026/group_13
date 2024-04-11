@@ -27,18 +27,10 @@ export ONE_TICK_CONFIG=$ONE_TICK_CONFIG
 dbname="IEX_TRADES"
 format_file=$FORMAT_FILE
 
-$BASH_LOGGER "Loading data into OneTick"
-$BASH_LOGGER "Using database: $dbname"
-$BASH_LOGGER "Using format file: $format_file"
-# Loop through each CSV file in the directory
-for file in $ONE_TICK_PARSED/*.csv; do
-    # Check if the file exists
-    if [ -f "$file" ]; then
-        # Run the ascii_loader.exe on the file
-        $BASH_LOGGER "Loading: $file"
-        $ASCII_LOADER -dbname "$dbname" -format "$format_file" -files "$file" -threading_model queued:2
-    fi
-done
+# Set start and end dates
+start_date="2023-10-02"
+end_date="2023-10-03"
+python3 $LOAD --start-date "$start_date" --end-date "$end_date" --parsed-dir $ONE_TICK_PARSED --dbname "$dbname" --format-file "$format_file" --threading-model queued:2
 
 $BASH_LOGGER "Finished loading data into OneTick"
 $BASH_LOGGER "Done"
