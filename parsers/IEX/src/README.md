@@ -4,19 +4,20 @@ This repository contains various C++ and Python files needed to download and par
 
 ## `download_and_parse.py`
 
-The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth of Book) data for a specified range of dates and symbols, parses the downloaded pcap files, and cleans the data for further analysis. This tool is particularly useful for financial analysts and data scientists working with market depth data from the Investors Exchange (IEX). The download portion relies on the `download_dates` function, which is part of the `download_iex_pcaps.py` file.
+The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth of Book) data for a specified range of dates and symbols, parses the downloaded pcap files, and cleans the data for further analysis. The download portion relies on the `download_dates` function, which is part of the `download_iex_pcaps.py` file.
 
 ### Usage Instructions
 
 ```bash
 python3 download_and_parse.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory
-
+```
 
 - --start-date: The start date for the data download range.
 - --end-date: The end date for the data download range.
 - --download-dir: Directory where the downloaded pcap files will be stored.
 
 The `download_dates` function from `download_iex_pcaps` is **used to download pcap files**. 
+To simply use this function run the following line in your python file:
 ```python
 download_dates(download_dir, current_date_str, current_date_str, 'DEEP')
 ```
@@ -24,7 +25,7 @@ download_dates(download_dir, current_date_str, current_date_str, 'DEEP')
 # IEX Pcap Parser
 
 ## Summary
-The `iex_parser.cpp` program is crafted for parsing pcap files that carry market data from the Investors Exchange (IEX). At present, it handles trade reports and price level updates. This is a fast C++ parser and performs signifciantly faster than python parsers.
+The `iex_parser.cpp` program is crafted for parsing the DEEP pcap files from the Investors Exchange (IEX). At present, it handles trade reports and price level updates. This is a fast C++ parser and performs signifciantly faster than python parsers.
 
 ## Compilation
 To compile the program, ensure you have a C++ compiler installed (e.g., g++). Execute the following command:
@@ -32,7 +33,7 @@ To compile the program, ensure you have a C++ compiler installed (e.g., g++). Ex
 ```bash
 g++ /vagrant/utils/logger.cpp /vagrant/parsers/IEX/src/iex_parser.cpp -o /vagrant/parsers/IEX/src/iex_parser.out
 ```
-
+This is dependent on the `logger.cpp` file. If you do not wish to use logger, simply remove all the logging line and compile just the parser.
 ## How to Use
 To utilize the parser, furnish the input pcap file and the output CSV file as command-line arguments:
 
@@ -44,4 +45,4 @@ To utilize the parser, furnish the input pcap file and the output CSV file as co
 - output.csv: The path to the CSV file where parsed data will be saved.
 
 ## Output
-The output CSV file contains parsed trade reports and price level updates. These are stored in CSV files based on the symbol. This is done primarily to maintain manageably sized individual parsed CSV files.
+The output CSV file contains parsed trade reports and price level updates. These are stored in CSV files based on the first letter of the symbol. This is done primarily to maintain manageably sized individual parsed CSV files.
