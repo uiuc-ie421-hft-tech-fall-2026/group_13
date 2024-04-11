@@ -12,13 +12,12 @@ This directory contains a variety of bash, Python, and C++ files designed for pr
 
 
 
-# SRC
+# Source folder
 
 The src folder contains the python and C++ files the bash files use.
-Here is a basic summary and use case for the following finctions:
+For a quick summary see [src_Readme](\group_03_project\parsers\IEX\src\README.md).
 
 
 
 
 
-The Python IEX Parser was downloaded from [this project](https://gitlab.engr.illinois.edu/shared_code/iexdownloaderparser). However, the faster CPP parser was written by this team.
