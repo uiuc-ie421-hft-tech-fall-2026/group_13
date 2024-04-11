@@ -1,21 +1,8 @@
 This contains the various C++ and Python files need to donwload and parse the IEX data.
 
-## 1. `download_iex_pcaps.py`
-
-Download of historical market data (in pcap format) from the Investors Exchange (IEX). It supports downloading data for specific dates, filtering by data feed types (e.g., TOPS, DEEP).
-
-### Usage
-
-The script requires specifying the start date, end date, and download directory through command-line arguments in the following format:
-
-```bash
-python download_iex_pcaps.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory
-```
-
-
 ## 2. `download_and_parse.py`
 
-The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth of Book) data for a specified range of dates and symbols, parses the downloaded pcap files, and cleans the data for further analysis. This tool is particularly useful for financial analysts and data scientists working with market depth data from the Investors Exchange (IEX).
+The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth of Book) data for a specified range of dates and symbols, parses the downloaded pcap files, and cleans the data for further analysis. This tool is particularly useful for financial analysts and data scientists working with market depth data from the Investors Exchange (IEX). The download portion relies on `download_dates` function which is part of the `download_iex_pcaps.py` file.
 
 ### Usage Instructions
 
@@ -26,77 +13,29 @@ python download_and_parse.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --dow
 - --end-date: The end date for the data download range.
 - --download-dir: Directory where the downloaded pcap files will be stored.
 
-## Functionality Details
-- The script **starts** by validating command-line arguments.
-- It **logs** every action, from downloading data for each day in the specified range to parsing the downloaded pcap files. This ensures transparency and ease of troubleshooting.
-- The `download_dates` function from `download_iex_pcaps` is **used to download pcap files**. This function is critical for fetching the required data from IEX.
-- Downloaded pcap files are **parsed to CSV** using a custom parsing command involving `tcpdump` and a parser executable. This transformation is key to making the data usable for analysis.
-- **After parsing**, original pcap files are **removed** to conserve space. This step is crucial for managing disk usage, especially when dealing with large datasets.
-
-
-# IEX Market Data Download
-
-## Overview
-`download_iex_pcaps.py` is a Python file for automating the download of historical market data (in pcap format) from the Investors Exchange (IEX). It supports downloading data for specific dates, filtering by data feed types (e.g., TOPS, DEEP), and handling the data parsing process.
-
-## Features
-- **Custom Date Range**: Downloads data for a specified date range.
-- **Feed Type Selection**: Allows selection between different IEX data feeds, such as TOPS and DEEP.
-- **Automated Parsing**: Can parse downloaded pcap files and clean up after processing.
-- **Progress Tracking**: Utilizes progress bars for file downloads.
-
-## Prerequisites
-- Python 3.x installed on your machine.
-- `requests` library for making HTTP requests.
-- `tqdm` library for displaying download progress bars.
-- Internet access to reach IEX's data endpoints.
-- Sufficient disk space for the downloaded and processed files.
-
-## Installation
-1. Ensure Python 3.x is installed.
-2. Install required Python libraries:
-
-    ```bash
-    pip install requests tqdm
-    ```
-
-3. Download the `download_iex_pcaps.py` script to your preferred directory.
-
-## Usage
-The script requires specifying the start date, end date, and download directory through command-line arguments in the following format:
-
-```bash
-python download_iex_pcaps.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory
+## Dependencies
+- The `download_dates` function from `download_iex_pcaps` is **used to download pcap files**. 
+```python
+download_dates(download_dir, current_date_str, current_date_str, 'DEEP')
 ```
-- --start-date YYYY-MM-DD: The start date for the data download range.
-- --end-date YYYY-MM-DD: The end date for the data download range.
-- --download-dir: The directory path where the downloaded data files should be stored.
-
-## Additional Information
-- The script currently supports "TOPS" and "DEEP" as valid feed types for target_data_feed.
-- Downloaded files are named according to their feed type and date for easier organization.
-- Ensure the specified download directory exists and is writable before running the script
+**After parsing**, original pcap files are **removed** to conserve space. 
 
 # IEX Pcap Parser
 
 ## Overview
-The `iex_parser_trimmed_v2.cpp` program is designed to parse pcap files containing market data from the Investors Exchange (IEX). It extracts and processes specific message types, such as trade reports and price level updates, from the pcap file and outputs the processed data to a CSV file.
+The `iex_parser.cpp` program is designed to parse pcap files containing market data from the Investors Exchange (IEX). Currently it supports the message types trade reports and price level updates.
 
-## How It Works
-- Parses pcap files to extract IEX packets.
-- Processes trade report messages and price level updates.
-- Outputs parsed data to a specified CSV file.
 
 ## Compilation
 - To compile the program, ensure you have a C++ compiler installed (e.g., g++ or clang). Navigate to the directory containing the `.cpp` file and run the following command
 
 ```bash
-g++ -o iex_parser iex_parser_trimmed_v2.cpp -std=c++11
+g++ /vagrant/utils/logger.cpp /vagrant/parsers/IEX/src/iex_parser.cpp -o /vagrant/parsers/IEX/src/iex_parser.out
 ```
 ## How to use
 - To use the parser, you need to provide the input pcap file and the output CSV file as command-line arguments: 
 ```bash
-    ./iex_parser input.pcap output.csv
+    ./iex_parser,out input.pcap output.csv
 ```
 - input.pcap: The path to the pcap file containing IEX market data.
 - output.csv: The path to the CSV file where parsed data will be saved.

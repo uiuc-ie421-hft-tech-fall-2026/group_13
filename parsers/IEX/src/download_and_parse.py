@@ -7,6 +7,7 @@ import subprocess
 import argparse
 from pathlib import Path
 from dotenv import load_dotenv
+from datetime import datetime
 
 # Load environment variables from .env file
 load_dotenv()
@@ -15,12 +16,20 @@ load_dotenv()
 sys.path.append(str(Path(os.getenv('UTILS_DIR_PATH', '/vagrant'))))
 from utils.logger import Log
 
+
+
 if __name__ == "__main__":
+    def valid_date(s):
+        try:
+            datetime.strptime(s, "%Y-%m-%d")
+        except ValueError:
+            raise argparse.ArgumentTypeError("Invalid date format. Use YYYY-MM-DD.")
+        return s
     
 
     parser = argparse.ArgumentParser(description="Process start date, end date, and output directory")
-    parser.add_argument("--start-date", required=True, help="Start date")
-    parser.add_argument("--end-date", required=True, help="End date")
+    parser.add_argument("--start-date", required=True, type=valid_date, help="Start date (format: YYYY-MM-DD)")
+    parser.add_argument("--end-date", required=True, type=valid_date, help="End date (format: YYYY-MM-DD)")
     parser.add_argument("--download-dir", required=True, help="Download directory")
     args = parser.parse_args()
 
