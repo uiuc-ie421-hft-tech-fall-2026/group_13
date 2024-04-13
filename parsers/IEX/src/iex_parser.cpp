@@ -27,7 +27,7 @@ private:
     
     
     string message_buffer = "";
-    ifstream file;
+    ifstream input_file;
     Log logger;
     struct PcapPacketHeader {
         uint32_t ts_sec;
@@ -89,9 +89,9 @@ public:
 
 
     void parse(int max_packets_to_parse) {
-        file.open(filename, std::ios::binary);
+        input_file.open(filename, std::ios::binary);
 
-        if (!file.is_open()) {
+        if (!input_file.is_open()) {
             cerr << "Error: Unable to open file " << filename << endl;
             return;
         }
@@ -100,7 +100,7 @@ public:
         logger.write("Started parsing");
         
         // Skip the pcap global header which is 24 bytes long
-        file.ignore(24);
+        input_file.ignore(24);
         
         int num_packets = 0;
 
@@ -168,16 +168,16 @@ public:
 
     double read_packet() {
         int packet_header_len = 4 + 4 + 4 + 4;
-        if (!file.is_open()) {
+        if (!input_file.is_open()) {
             cerr << "Error: Unable to open file " << filename << endl;
             return 1;
         }
 
         char bytes[16];
 
-        file.read(bytes, packet_header_len);
+        input_file.read(bytes, packet_header_len);
 
-        if (file.eof() || file.gcount() != 16) {
+        if (input_file.eof() || input_file.gcount() != 16) {
             cout << "End of file reached... terminating!" << endl;
             time_t stop_parse_time = time(nullptr);
             cout << "Stopped parsing @ " << put_time(localtime(&stop_parse_time), "%c") << endl;
@@ -201,7 +201,7 @@ public:
         uint64_t packet_capture_time_in_nanoseconds = (ts_sec * 1e9) + (ts_usec * 1e3);
 
         vector<char> packet_payload_bytes(incl_len);
-        file.read(packet_payload_bytes.data(), incl_len);
+        input_file.read(packet_payload_bytes.data(), incl_len);
 
         int offset_into_iex_payload = 14 + 20 + 8;
         vector<char> iex_payload(packet_payload_bytes.begin() + offset_into_iex_payload, packet_payload_bytes.end());
