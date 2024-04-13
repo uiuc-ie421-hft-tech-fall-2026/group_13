@@ -15,12 +15,12 @@ using namespace std;
 class BasicPcapParser {
 private:
     string filename;
-    string trades_output_filename;
-    vector<ofstream> open_files_list;
+    string output_filename;
+    
     int cur_packet_message_count;
     int total_num_messages_processed;
     ofstream trades_output_file;
-    vector<std::ofstream> output_files;
+    vector<ofstream> output_files;
     string messages[26];
     ofstream output_filenames;
 
@@ -52,7 +52,7 @@ private:
 
 
 public:
-    BasicPcapParser(std::string filename, std::string trades_output_filename) : filename(filename), trades_output_filename(trades_output_filename) {
+    BasicPcapParser(std::string filename, std::string output_filename) : filename(filename), output_filename(output_filename) {
         // Initialization of variables
         cur_packet_message_count = 0;
         total_num_messages_processed = 0;
@@ -70,7 +70,7 @@ public:
     }
 
 
-    void iex_packet_header_struct(const std::vector<uint8_t>& buffer, PcapPacketHeader& header) {
+    void unpackPcapPacketHeader(const std::vector<uint8_t>& buffer, PcapPacketHeader& header) {
         if (buffer.size() < sizeof(PcapPacketHeader)) {
             cerr << "Error: Insufficient data in buffer for unpacking." << endl;
             return;
@@ -82,7 +82,8 @@ public:
     
 
     void close_all_files() {
-        for (auto& open_file : open_files_list) {
+        for (auto& open_file : output_files) {
+            cout << "Closing file: " << endl;
             open_file.close();
         }
     }
@@ -90,7 +91,7 @@ public:
 
     void parse(int max_packets_to_parse) {
         input_file.open(filename, std::ios::binary);
-
+        
         if (!input_file.is_open()) {
             cerr << "Error: Unable to open file " << filename << endl;
             return;
@@ -98,20 +99,32 @@ public:
         time_t start_parse_time = time(nullptr);
         cout << "Starting parsing @ " << std::put_time(std::localtime(&start_parse_time), "%c") << endl;
         logger.write("Started parsing");
+
+        int pcap_global_header_len = 24;
+        //This header contains the following fields
+        // 1. 4 bytes: Magic number 
+        // 2. 2 bytes: Major version number
+        // 3. 2 bytes: Minor version number
+        // 4. 4 bytes: Time zone offset
+        // 5. 4 bytes: Time stamp accuracy
+        // 6. 4 bytes: Snapshot length  
+        // 7. 4 bytes: Link layer type
+        // We don't need to parse this header, so we skip it. 
+        // If the timestamps do not make sense, make sure the Magic number is d4 c3 b2 a1
         
         // Skip the pcap global header which is 24 bytes long
-        input_file.ignore(24);
+        input_file.ignore(pcap_global_header_len);
         
         int num_packets = 0;
 
 
-        output_filenames.open(trades_output_filename+".txt");
+        output_filenames.open(output_filename+".txt");
         ofstream file;
         for (int i = 0; i < 26; i++) {
 
-            file.open(trades_output_filename + "_" + intToZeroPaddedString(i) + ".csv");
-            output_filenames << trades_output_filename + "_" + intToZeroPaddedString(i) + ".csv" << endl;
-
+            file.open(output_filename + "_" + intToZeroPaddedString(i) + ".csv");
+            output_filenames << output_filename + "_" + intToZeroPaddedString(i) + ".csv" << endl;
+            
             output_files.push_back(std::move(file));
 
             
@@ -142,6 +155,9 @@ public:
                     cout << std::put_time(localtime(&packet_time), "%c") << ": " << num_packets << " packets processed" << endl;
                     time_t stop_parse_time = time(nullptr);
                     cout << "Stopped parsing @ " << put_time(localtime(&stop_parse_time), "%c") << endl;
+                    cout << "Parsed " << num_packets << " packets" << endl;
+                    cout<< start_parse_time << endl;
+                    cout<< stop_parse_time << endl;
                     double parsing_time = difftime(stop_parse_time, start_parse_time);
                     cout << "Parsed " << num_packets << " packets in " << parsing_time << " seconds" << endl;
                     cout << "Closing all output files" << endl;
@@ -173,9 +189,9 @@ public:
             return 1;
         }
 
-        char bytes[16];
+        char packet_header[16];
 
-        input_file.read(bytes, packet_header_len);
+        input_file.read(packet_header, packet_header_len);
 
         if (input_file.eof() || input_file.gcount() != 16) {
             cout << "End of file reached... terminating!" << endl;
@@ -189,23 +205,29 @@ public:
         
 
         PcapPacketHeader pcap_packet_header;
-        iex_packet_header_struct(std::vector<uint8_t>(bytes, bytes + 16), pcap_packet_header);
+        unpackPcapPacketHeader(std::vector<uint8_t>(packet_header, packet_header + 16), pcap_packet_header);
 
 
         auto ts_sec = pcap_packet_header.ts_sec;
         auto ts_usec = pcap_packet_header.ts_usec;
         auto incl_len = pcap_packet_header.incl_len;
-        auto orig_len = pcap_packet_header.orig_len;
+        //auto orig_len = pcap_packet_header.orig_len;
+        //We skip the orig_len field as it is not needed for our purposes. Usually orig_len is equal to incl_len
 
+        // time_float is primarily used to know packet time while parsing
         double time_float = ts_sec + (ts_usec * 1e-6);
         uint64_t packet_capture_time_in_nanoseconds = (ts_sec * 1e9) + (ts_usec * 1e3);
-
-        vector<char> packet_payload_bytes(incl_len);
-        input_file.read(packet_payload_bytes.data(), incl_len);
-
+        if (incl_len < 42) {
+            cout << "Invalid packet length: " << incl_len << endl;
+            return time_float;
+        }
         int offset_into_iex_payload = 14 + 20 + 8;
-        vector<char> iex_payload(packet_payload_bytes.begin() + offset_into_iex_payload, packet_payload_bytes.end());
-
+        //The first 14 bytes are the Ethernet header, the next 20 bytes are the IP header, and the next 8 bytes are the UDP header
+        //We skip these headers to get to the IEX payload
+        input_file.ignore(offset_into_iex_payload);
+        vector<char> iex_payload(incl_len-42);
+        
+        input_file.read(iex_payload.data(), incl_len-42);
         parse_iex_payload(iex_payload, packet_capture_time_in_nanoseconds);
 
         return time_float;
@@ -221,15 +243,15 @@ public:
         unpackIexPacketHeader(sliced_payload, header);
         
 
-        uint8_t version = header.field1;
-        uint8_t reserved = header.field2;
-        uint8_t protocol_id = header.field3;
-        uint8_t channel_id = header.field4;
-        uint64_t session_id = header.field5;
+        //uint8_t version = header.field1;
+        //uint8_t reserved = header.field2;
+        //uint8_t protocol_id = header.field3;
+        //uint8_t channel_id = header.field4;
+        //uint64_t session_id = header.field5;
+        //uint64_t stream_offset = header.field8;
+        //uint64_t first_msg_seq_num = header.field9;
         uint16_t payload_len = header.field6;
         uint16_t message_count = header.field7;
-        uint64_t stream_offset = header.field8;
-        uint64_t first_msg_seq_num = header.field9;
         uint64_t send_time = header.field10;
 
         if (payload.size() != payload_len + 40) {
@@ -311,7 +333,7 @@ public:
         string saleConditionString = convert_trade_sale_condition_to_string(sale_condition_flags);
 
         // Create the message string
-        string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + ",T," + symbol + "," + to_string(size) + ","
+        string message_string = to_string(timestamp_raw)+","+to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + ",T," + symbol + "," + to_string(size) + ","
                                     + to_string(price) + "," + to_string(trade_id) + "," + saleConditionString + "\n";
 
         int alpha_index = getAlphabetOrderIndex(symbol);
@@ -333,10 +355,11 @@ public:
 
         memcpy(&event_flags, &payload[1], sizeof(char));
         memcpy(&timestamp_raw, &payload[2], sizeof(uint64_t));
+        
         memcpy(symbol_raw, &payload[10], sizeof(symbol_raw));
         memcpy(&size, &payload[18], sizeof(uint32_t));
         memcpy(&price_raw, &payload[22], sizeof(uint32_t));
-
+        
         int message_id = total_num_messages_processed;
 
         double price = price_raw * 1e-4;
@@ -357,7 +380,7 @@ public:
             //std::string book_update_string = symbol_book.get_price_level_snapshot_string(num_price_levels);
             
             string flag = "1";
-            string event_output_string = std::to_string(packet_capture_time_in_nanoseconds) + "," + std::to_string(send_time) + "," + std::to_string(message_id) + "," +
+            string event_output_string = to_string(timestamp_raw)+","+std::to_string(packet_capture_time_in_nanoseconds) + "," + std::to_string(send_time) + "," + std::to_string(message_id) + "," +
                                         + "PRL,"  + symbol + "," + std::to_string(price) + "," +std::to_string(size) + "," + buy_or_sell + "," + record_type  + ","+flag+"\n";
             int alpha_index = getAlphabetOrderIndex(symbol);
             messages[alpha_index] += event_output_string;
@@ -367,7 +390,7 @@ public:
         {
             
             string flag="0";
-            string event_output_string = std::to_string(packet_capture_time_in_nanoseconds) + "," + std::to_string(send_time) + "," + std::to_string(message_id) + "," +
+            string event_output_string = to_string(timestamp_raw)+","+std::to_string(packet_capture_time_in_nanoseconds) + "," + std::to_string(send_time) + "," + std::to_string(message_id) + "," +
                                         + "PRL,"  + symbol + "," + std::to_string(price) + "," +std::to_string(size) + "," + buy_or_sell + "," + record_type  + ","+flag+"\n";
             int alpha_index = getAlphabetOrderIndex(symbol);
             messages[alpha_index] += event_output_string;
@@ -502,8 +525,9 @@ int main(int argc, char* argv[]) {
 
     std::string iex_pcap_file_to_parse = argv[1];
     std::string trades_output_file_name = argv[2];
+
     
-    int max_packets_to_parse = 1e9;
+    int max_packets_to_parse = 11000000;
     //int max_packets_to_parse = 10000000;
 
     BasicPcapParser parser(iex_pcap_file_to_parse, trades_output_file_name);
