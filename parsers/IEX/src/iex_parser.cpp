@@ -83,7 +83,6 @@ public:
 
     void close_all_files() {
         for (auto& open_file : output_files) {
-            cout << "Closing file: " << endl;
             open_file.close();
         }
     }
@@ -155,9 +154,6 @@ public:
                     cout << std::put_time(localtime(&packet_time), "%c") << ": " << num_packets << " packets processed" << endl;
                     time_t stop_parse_time = time(nullptr);
                     cout << "Stopped parsing @ " << put_time(localtime(&stop_parse_time), "%c") << endl;
-                    cout << "Parsed " << num_packets << " packets" << endl;
-                    cout<< start_parse_time << endl;
-                    cout<< stop_parse_time << endl;
                     double parsing_time = difftime(stop_parse_time, start_parse_time);
                     cout << "Parsed " << num_packets << " packets in " << parsing_time << " seconds" << endl;
                     cout << "Closing all output files" << endl;
