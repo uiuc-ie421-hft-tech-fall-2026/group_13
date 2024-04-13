@@ -48,15 +48,7 @@ private:
         uint64_t field10;
     };
 
-    struct PcapHeader {
-        unsigned int magic_number;
-        unsigned short version_major;
-        unsigned short version_minor;
-        int this_zone;
-        unsigned int sigfigs;
-        unsigned int snaplen;
-        unsigned int network;
-    };
+    
 
 
 public:
@@ -106,10 +98,10 @@ public:
         time_t start_parse_time = time(nullptr);
         cout << "Starting parsing @ " << std::put_time(std::localtime(&start_parse_time), "%c") << endl;
         logger.write("Started parsing");
-        PcapHeader pcap_header;
-        int pcap_header_len = 4 + 2 + 2 + 4 + 4 + 4 + 4;
-        file.read(reinterpret_cast<char*>(&pcap_header), pcap_header_len);
-
+        
+        // Skip the pcap global header which is 24 bytes long
+        file.ignore(24);
+        
         int num_packets = 0;
 
 
@@ -125,7 +117,7 @@ public:
             
         }
         
-    output_filenames.close();
+        output_filenames.close();
 
         while (true) {
             double time_float = read_packet();
