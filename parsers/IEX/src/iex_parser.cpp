@@ -378,7 +378,7 @@ int main(int argc, char* argv[]) {
     string trades_output_file_name = argv[2];
 
     
-    int max_packets_to_parse = 10000000;
+    int max_packets_to_parse = 1000000000;
     //int max_packets_to_parse = 10000000;
 
     BasicPcapParser parser(iex_pcap_file_to_parse, trades_output_file_name);
