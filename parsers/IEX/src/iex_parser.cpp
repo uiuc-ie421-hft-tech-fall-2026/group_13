@@ -47,7 +47,7 @@ private:
         uint64_t field9;
         uint64_t field10;
     };
-};
+
 
 
     
@@ -81,11 +81,11 @@ public:
     }
 
     // Function to close all output files
-    void close_all_files() {
-        for (auto& open_file : output_files) {
-            open_file.close();
-        }
-    }
+    //void close_all_files() {
+    //    for (auto& open_file : output_files) {
+    //        open_file.close();
+    //    }
+    //}
 
     // Function to parse the pcap file  
 
@@ -146,7 +146,7 @@ public:
                     double parsing_time = difftime(stop_parse_time, start_parse_time);
                     cout << "Parsed in " << parsing_time << " seconds" << endl;
                     cout << "Closing all output files" << endl;
-                    close_all_files();
+                    //close_all_files();
                 }
                 exit(0); // Exit the program
             }
@@ -164,7 +164,7 @@ public:
                 cout << "Parsed " << num_packets << " packets: " << put_time(localtime(&packet_time), "%c") << endl;
             }
         }
-        file.close(); // Close the file
+        input_file.close(); // Close the file
     }
 
 
@@ -190,7 +190,7 @@ public:
             cout << "Stopped parsing @ " << put_time(localtime(&stop_parse_time), "%c") << endl;
             double parsing_time = difftime(stop_parse_time, start_parse_time);
             cout << "Parsed in " << parsing_time << " seconds" << endl;
-            close_all_files();
+            //close_all_files();
             return -1;
         }
 
@@ -378,7 +378,7 @@ int main(int argc, char* argv[]) {
     string trades_output_file_name = argv[2];
 
     
-    int max_packets_to_parse = 1000000000;
+    int max_packets_to_parse = 10000000;
     //int max_packets_to_parse = 10000000;
 
     BasicPcapParser parser(iex_pcap_file_to_parse, trades_output_file_name);
@@ -387,7 +387,7 @@ int main(int argc, char* argv[]) {
 
     cout << "Finished parsing " << iex_pcap_file_to_parse << "; closing all output files" << endl;
     
-    parser.close_all_files();
+    //parser.close_all_files();
 
     return 0;
 }
