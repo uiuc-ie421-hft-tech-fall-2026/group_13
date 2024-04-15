@@ -22,7 +22,7 @@ This script can execute predefined queries stored in .otq files or dynamically g
 Run the script directly from your command line:
 ```bash
 python example.py
-
+```
 # OneTick Query Common Library
 
 ## Overview
