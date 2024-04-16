@@ -199,10 +199,11 @@ public:
         auto end = payload.begin() + 40;
         vector<char> sliced_payload(start, end);
 
+        
+        // Extract the fields from the IEX header
         uint16_t payload_len;
         uint16_t message_count;
         long long send_time;
-        // Extract the fields from the IEX header
         memcpy(&send_time, &sliced_payload[32], 8);
         memcpy(&payload_len, &sliced_payload[12], 2);
         memcpy(&message_count, &sliced_payload[14], 2);
@@ -250,15 +251,14 @@ public:
         char message_type_byte = message_payload[0];
         // Convert the message type byte to a string
         string message_type(1, message_type_byte);
-        // Get the message ID
-        int message_id = total_num_messages_processed;
+        
 
         // Process different message types
         if (message_type == "T") {
             // Parse the trade report message
             pair<string, string> parsed_message = parse_trade_report_message(message_payload);
             // Construct the message string
-            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "\n";
+            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," +  parsed_message.first + "\n";
             // Get the index in the messages array based on the symbol
             int alpha_index = getAlphabetOrderIndex(parsed_message.second);
             // Append the message string to the appropriate messages array entry
@@ -270,7 +270,7 @@ public:
             // Parse the price level update message
             pair<string, string> parsed_message = parse_price_level_update(message_payload);
             // Construct the message string
-            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + bid + "\n";
+            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," +  parsed_message.first + "," + bid + "\n";
             // Get the index in the messages array based on the symbol
             int alpha_index = getAlphabetOrderIndex(parsed_message.second);
             // Append the message string to the appropriate messages array entry
@@ -282,7 +282,7 @@ public:
             // Parse the price level update message
             pair<string, string> parsed_message = parse_price_level_update(message_payload);
             // Construct the message string
-            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + ask + "\n";
+            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + ","  + parsed_message.first + "," + ask + "\n";
             // Get the index in the messages array based on the symbol
             int alpha_index = getAlphabetOrderIndex(parsed_message.second);
             // Append the message string to the appropriate messages array entry
