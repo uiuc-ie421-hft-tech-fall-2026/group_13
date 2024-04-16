@@ -76,7 +76,7 @@ if __name__ == "__main__":
             print(f"Loading: {file_path}")
             logger.write(f"Loading: {file_path}\n")
             command = f"{ASCII_LOADER} -dbname {dbname} -append -format {format_file} -files @{file_path} -threading_model {threading_model}"
-            # subprocess.run(command, shell=True)
+            subprocess.run(command, shell=True)
 
             if delete_files:
                 logger.write(f"Removing files from: {date_str}\n")
