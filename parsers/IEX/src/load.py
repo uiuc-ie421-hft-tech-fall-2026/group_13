@@ -5,6 +5,7 @@ from download_iex_pcaps import download_dates
 import glob
 import subprocess
 from pathlib import Path
+import argparse
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
@@ -15,48 +16,39 @@ sys.path.append(str(Path(os.getenv('UTILS_DIR_PATH', '/vagrant'))))
 from utils.logger import Log
 
 if __name__ == "__main__":
-    if len(sys.argv) < 13 or len(sys.argv) > 14:
-        print(len(sys.argv))
-        raise Exception("Invalid usage! --start-date <START_DATE> --end-date <END_DATE> --parsed-dir <PARSED_DIR> --dbname <DBNAME> --format-file <FORMAT_FILE> --threading-model queued:<CORES> --delete-files")
     
-    if sys.argv[1] == "--start-date":
-        start_date_str = sys.argv[2]
-    else:
-        raise Exception("Invalid arguments; first parameter should be --start-date <START_DATE>")
-    
-    if sys.argv[3] == "--end-date":
-        end_date_str = sys.argv[4]
-    else:
-        raise Exception("Invalid arguments; second parameter should be --end-date <END_DATE>")
+    def valid_date(s):
+        try:
+            datetime.strptime(s, "%Y-%m-%d")
+        except ValueError:
+            raise argparse.ArgumentTypeError("Invalid date format. Use YYYY-MM-DD.")
+        return s
+    parser = argparse.ArgumentParser(description='Process the input arguments')
+    parser.add_argument('--start-date', type=valid_date, help='Start date', required=True)
+    parser.add_argument('--end-date', type=valid_date, help='End date', required=True)
+    parser.add_argument('--parsed-dir', type=str, help='Parsed directory', required=True)
+    parser.add_argument('--dbname', type=str, help='Database name', required=True)
+    parser.add_argument('--format-file', type=str, help='Format file', required=True)
+    parser.add_argument('--threading-model', type=str, help='Threading model', required=True)
+    parser.add_argument('--delete-files', action='store_true', help='Delete files', default=False)
 
-    if sys.argv[5] == "--parsed-dir":
-        parsed_folder = sys.argv[6]
-    else:
-        raise Exception("Invalid arguments (%s); sixth parameter should be --parsed-folder <FOLDER>" % (sys.argv[5]))
+    args = parser.parse_args()
 
-    if sys.argv[7] == "--dbname":
-        dbname = sys.argv[8]
-    else:
-        raise Exception("Invalid arguments (%s); fourth parameter should be --dbname <DBNAME>" % (sys.argv[7]))
     
-    if sys.argv[9] == "--format-file":
-        format_file = sys.argv[10]
-    else:
-        raise Exception("Invalid arguments (%s); fifth parameter should be --format-file <FORMAT_FILE>" % (sys.argv[9]))
 
-    if sys.argv[11] == "--threading-model":
-        threading_model = sys.argv[12]
-    else:
-        raise Exception("Invalid arguments (%s); seventh parameter should be --threading-model queued:<CORES>" % (sys.argv[11]))
-    
-    if len(sys.argv) == 14 and sys.argv[13] == "--delete-files":
-        delete_files = True
-    else:
-        delete_files = False
+    # You can access the arguments as attributes of the args object
+    start_date_str = args.start_date
+    end_date_str = args.end_date
+    parsed_folder = args.parsed_dir
+    dbname = args.dbname
+    format_file = args.format_file
+    threading_model = args.threading_model
+    delete_files = args.delete_files
+
 
     print("Dumping command line arguments:")
-    for count, arg in enumerate(sys.argv):
-        print("\t", count, arg)
+    for arg_name, arg_value in vars(args).items():
+        print("\t", arg_name, arg_value)
 
     install_dir = os.getenv("INSTALL_DIR")
     config_dir = os.path.join(install_dir, "client_data", "config", "one_tick_config.txt")
