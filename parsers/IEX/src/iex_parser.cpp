@@ -35,24 +35,6 @@ private:
         uint32_t orig_len;
     };
     
-    struct IexPacketHeader {
-        uint8_t field1;
-        uint8_t field2;
-        uint16_t field3;
-        uint32_t field4;
-        uint32_t field5;
-        uint16_t field6;
-        uint16_t field7;
-        uint64_t field8;
-        uint64_t field9;
-        uint64_t field10;
-    };
-
-
-
-    
-
-
 public:
     BasicPcapParser(std::string filename, std::string output_filename) : filename(filename), output_filename(output_filename) {
     // Initialization of variables
@@ -70,22 +52,6 @@ public:
         memcpy(&header, buffer.data(), sizeof(PcapPacketHeader));
     }
 
-    // Function to unpack the IEX packet header. This IEX packet is the payload in the Pcap packet. The IEX packet itself has a header which is 40 bytes long
-    void unpackIexPacketHeader(const std::vector<char>& buffer, IexPacketHeader& header) {
-        if (buffer.size() < sizeof(IexPacketHeader)) {
-            cerr << "Error: Insufficient data in buffer for unpacking." << endl;
-            return;
-        }
-
-        memcpy(&header, buffer.data(), sizeof(IexPacketHeader));
-    }
-
-    // Function to close all output files
-    //void close_all_files() {
-    //    for (auto& open_file : output_files) {
-    //        open_file.close();
-    //    }
-    //}
 
     // Function to parse the pcap file  
 
@@ -233,14 +199,13 @@ public:
         auto end = payload.begin() + 40;
         vector<char> sliced_payload(start, end);
 
-        // Unpack the IEX packet header
-        IexPacketHeader header;
-        unpackIexPacketHeader(sliced_payload, header);
-
-        // Extract fields from the IEX packet header
-        uint16_t payload_len = header.field6;
-        uint16_t message_count = header.field7;
-        uint64_t send_time = header.field10;
+        uint16_t payload_len;
+        uint16_t message_count;
+        long long send_time;
+        // Extract the fields from the IEX header
+        memcpy(&send_time, &sliced_payload[32], 8);
+        memcpy(&payload_len, &sliced_payload[12], 2);
+        memcpy(&message_count, &sliced_payload[14], 2);
 
         // Check if the size of the payload matches the reported length in the header
         if (payload.size() != payload_len + 40) {
