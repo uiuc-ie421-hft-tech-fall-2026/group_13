@@ -1,6 +1,6 @@
 # IEX-PCAP file format
 
-Every PCAP file begins with a global PCAP header (see [PCAP FILE SPECIFICATIONS][3]). 
+Every PCAP file begins with a global PCAP header. 
 For IEX, the magic number is `d4 c3 b2 a1` and the link type is ethernet `01 00 00 00` (see [PCAP FILE SPECIFICATIONS][3]).
 
 Following the global header, each PCAP packet has a packet header.
