@@ -21,7 +21,4 @@ Following the global header, each PCAP packet is structured as follows:
 The packet payload structure is as follows:
 
 - Starts with an **Ethernet frame** (14 bytes), followed by an **IPv4 frame** (20 bytes), and ends with a **UDP frame** (8 bytes).
-- The payload then includes an **IEX packet header** (40 bytes) followed by the actual **IEX message**.
-- Each IEX message is preceded by a two-byte length indicator.
-
-This organization ensures that each packet in the PCAP file is properly formatted and can be interpreted correctly.
+- The payload then includes an **IEX packet header** (40 bytes) followed by the **message length** (2 bytes), and ends with the actual **IEX message**.
