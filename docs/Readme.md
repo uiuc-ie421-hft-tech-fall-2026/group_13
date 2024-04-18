@@ -91,7 +91,7 @@ The packet payload structure is as follows:
   
    - **IEX message 1**:
       - `53 4f 1e 46 ec 09 37 c0 84 17`
-      - This is the system event message.
+      - This is the system event message (see ).
    and so on.
 
 ## References
@@ -99,4 +99,10 @@ The packet payload structure is as follows:
 1. [IEX-TP specifications](https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4d3604199d7af121cfd3_IEX_Transport_Specification.pdf)
 2. [IEX DEEP specifications](https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4a1cb0d2bef3cbf36bcc_IEX%20DEEP%20Specification%20v1.08.pdf)
 3. [PCAP file specifications](https://datatracker.ietf.org/doc/html/draft-ietf-opsawg-pcap)
+
+[4]: https://www.example.com/reference1
+[5]: https://www.example.com/reference2
+
+4. Author 1, *Title of Paper*, Journal Name, Publication Date.
+5. Author 2, *Title of Book*, Publisher, Publication Date.
 
