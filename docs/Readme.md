@@ -56,15 +56,20 @@ The packet payload structure is as follows:
      - Indicates packet length is 82 bytes (52 in Hex).
 
 3. **PCAP Packet payload**:
+
     -**Ethernet Frame**:
       - `01 00 5e 57 15 04 b8 59`
       - `9f f9 2d 53 08 00`
+
     -**IPv4 Frame**:
       - `45 00 00 44 00 00 00 00 40 11`
       - `c8 67 17 e2 9b 84 e9 d7 15 04`
+
     -**UDP Frame**:
       - `28 8a 28 8a 00 30 d4 ee`
+
     -**IEX Packet**:
+    
       - **IEX Header (40 bytes)**:
         - `01 00 04 80 01 00 00 00 00 00 9e 4c 00 00`
         - `00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00`
