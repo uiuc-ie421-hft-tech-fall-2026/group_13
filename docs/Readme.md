@@ -103,6 +103,6 @@ The packet payload structure is as follows:
 [4]: https://www.example.com/reference1
 [5]: https://www.example.com/reference2
 
-4. Author 1, *Title of Paper*, Journal Name, Publication Date.
+4. [IEX-TP specifications](https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4d3604199d7af121cfd3_IEX_Transport_Specification.pdf)
 5. Author 2, *Title of Book*, Publisher, Publication Date.
 
