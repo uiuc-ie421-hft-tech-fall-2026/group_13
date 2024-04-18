@@ -1,16 +1,9 @@
 # IEX-PCAP file format
 
-Every PCAP file begins with a global PCAP header, which contains the following fields:
+Every PCAP file begins with a global PCAP header (see [PCAP FILE SPECIFICATIONS][3]). 
+For IEX, the magic number is `d4 c3 b2 a1` and the link type is ethernet `01 00 00 00` (see [PCAP FILE SPECIFICATIONS][3]).
 
-- **Magic Number** (4 bytes): Typically d4 c3 b2 a1, but other values have special meanings. For instance, 4d 3c 2b 1a represents that the timestamps are in Nanoseconds instead of the usual microseconds.
-- **Major Version** (2 bytes): Current version is 2.
-- **Minor Version** (2 bytes): Current version is 4.
-- **Reserved 1** (4 bytes): Not used anymore and usually 0.
-- **Reserved 2** (4 bytes): Not used anymore and usually 0.
-- **Snap Len** (32 bits): Maximum number of octets captured from each packet.
-- **Link Type and additional information** (32 bits): Contains the link-layer type of packets in the file. For IEX, this is ethernet 01 00 00 00.
-
-Following the global header, each PCAP packet is structured as follows:
+Following the global header, each PCAP packet has a packet header(16 bytes)
 
 - **PCAP Packet Header** :
   - **Timestamp Seconds** (4 bytes): Seconds from the UNIX epoch.
@@ -85,13 +78,13 @@ The packet payload structure is as follows:
    - **IEX Header (40 bytes)**:
       - `01 00 04 80 01 00 00 00 00 00 9e 4c 85 05 43 00 00 00 00 00 00 00`
       - `00 00 01 00 00 00 00 00 00 00 ae 85 ec 09 37 c0 84 17`
-      - Number of messages (2 bytes) is at offset 14.
+      - Number of messages (2 bytes) is at offset 14 (see [IEX TP SPECIFICATIONS][1]).
    - **IEX Message len (2 bytes)**:
       - `0a 00` - So message is only 10 bytes
   
    - **IEX message 1**:
       - `53 4f 1e 46 ec 09 37 c0 84 17`
-      - This is the system event message (see ).
+      - This is the system event message (see [IEX DEEP SPECIFICATIONS][2]).
    and so on.
 
 ## References
