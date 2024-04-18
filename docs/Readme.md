@@ -3,7 +3,7 @@
 Every PCAP file begins with a global PCAP header (see [PCAP FILE SPECIFICATIONS][3]). 
 For IEX, the magic number is `d4 c3 b2 a1` and the link type is ethernet `01 00 00 00` (see [PCAP FILE SPECIFICATIONS][3]).
 
-Following the global header, each PCAP packet has a packet header(16 bytes)
+Following the global header, each PCAP packet has a packet header.
 
 - **PCAP Packet Header** :
   - **Timestamp Seconds** (4 bytes): Seconds from the UNIX epoch.
@@ -16,6 +16,7 @@ The packet payload structure is as follows:
 - Starts with an **Ethernet frame** (14 bytes), followed by an **IPv4 frame** (20 bytes), and ends with a **UDP frame** (8 bytes).
 - The payload then includes an **IEX packet header** (40 bytes) followed by the **message length** (2 bytes), and ends with the actual **IEX message**.
 
+Below we summarize the above in a diagram.
 
 > **Global PCAP header (24 bytes)**
 
