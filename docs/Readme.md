@@ -55,68 +55,38 @@ The packet payload structure is as follows:
    - `52 00 00 00 | 52 00 00 00`
      - Indicates packet length is 82 bytes (52 in Hex).
 
-3. **Ethernet Frame**:
-   - `01 00 5e 57 15 04 b8 59`
-   - `9f f9 2d 53 08 00`
+3. **PCAP Packet payload**:
+    -**Ethernet Frame**:
+      - `01 00 5e 57 15 04 b8 59`
+      - `9f f9 2d 53 08 00`
+    -**IPv4 Frame**:
+      - `45 00 00 44 00 00 00 00 40 11`
+      - `c8 67 17 e2 9b 84 e9 d7 15 04`
+    -**UDP Frame**:
+      - `28 8a 28 8a 00 30 d4 ee`
+    -**IEX Packet**:
+      - **IEX Header (40 bytes)**:
+        - `01 00 04 80 01 00 00 00 00 00 9e 4c 00 00`
+        - `00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00`
+        - `00 00 54 e0 71 c4 36 c0 84 17`
+      - **No IEX Message** (Length is 0 for this packet).
 
-4. **IPv4 Frame**:
-   - `45 00 00 44 00 00 00 00 40 11`
-   - `c8 67 17 e2 9b 84 e9 d7 15 04`
-
-5. **UDP Frame**:
-   - `28 8a 28 8a 00 30 d4 ee`
-
-6. **IEX Packet**:
-   - **IEX Header (40 bytes)**:
-     - `01 00 04 80 01 00 00 00 00 00 9e 4c 00 00`
-     - `00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00`
-     - `00 00 54 e0 71 c4 36 c0 84 17`
-   - **No IEX Message** (Length is 0 for this packet).
-
-7. **Next Packet**:
+7. **Second PCAP Packet**:
    - `8e ed 02 65 1f 08 04 00 52 00 00 00 52 00 00 00`
    - ... (Details similar to above, with no IEX message).
 
-8. **Third Packet**:
-   - `8e ed 02 65 07 a7 07 00 d7 05 00 00 d7 05 00 00`
-   - ... (Details similar to above, with no IEX message).
+8. **Third PCAP Packet**:
+   - (Details similar to above, IEX message is non trivial so we skip to that part).
+   - **IEX Header (40 bytes)**:
+      - `01 00 04 80 01 00 00 00 00 00 9e 4c 85 05 43 00 00 00 00 00 00 00`
+      - `00 00 01 00 00 00 00 00 00 00 ae 85 ec 09 37 c0 84 17`
+      - Number of messages (2 bytes) is at offset 14.
+   - **IEX Message len (2 bytes)**:
+      - `0a 00` - So message is only 10 bytes
+  
+   - **IEX message 1**:
+      - `53 4f 1e 46 ec 09 37 c0 84 17`
+      - This is the system event message.
+   and so on.
 
 
-
-The third packet starts
-
-8e ed 02 65 07 a7 07 00 d7 05 00 00 d7 05 00 00
-
-01 00 5e 57 15 04 b8 59 9f f9 2d 53 08 00 45 00
-
-05 c9 00 00 00 00 40 11 c2 e2 17 e2 9b 84 e9 d7
-
-15 04 28 8a 28 8a 05 b5 3e c1 01 00 04 80 01 00
-
-00 00 00 00 9e 4c 85 05 43 00 00 00 00 00 00 00
-
-00 00 01 00 00 00 00 00 00 00 ae 85 ec 09 37 c0
-
-84 17 0a 00 53 4f 1e 46 ec 09 37 c0 84 17 13 00
-
-50 00 1e 46 ec 09 37 c0 84 17 41 20 20 20 20 20
-
-20 20 20 12 00 4f 4e 1e 46 ec 09 37 c0 84 17 41
-
-20 20 20 20 20 20 20 16 00 48 54 1e 46 ec 09 37
-
-c0 84 17 41 20 20 20 20 20 20 20 20 20 20 20 12
-
-00 49 20 1e 46 ec 09 37 c0 84 17 41 20 20 20 20
-
-20 20 20 13 00 50 00 73 49 ec 09 37 c0 84 17 41
-
-41 20 20 20 20 20 20 20 12 00 4f 4e 73 49 ec 09
-
-37 c0 84 17 41 41 20 20 20 20 20 20 16 00 48 54
-
-73 49 ec 09 37 c0 84 17 41 41 20 20 20 20 20 20
-
-20 20 20 20 12 00 49 20 73 49 ec 09 37 c0 84 17
-
-41 41 20 20 20 20 20 20
