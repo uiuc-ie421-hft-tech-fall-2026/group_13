@@ -69,7 +69,7 @@ The packet payload structure is as follows:
       - `28 8a 28 8a 00 30 d4 ee`
 
     -**IEX Packet**:
-    
+
       - **IEX Header (40 bytes)**:
         - `01 00 04 80 01 00 00 00 00 00 9e 4c 00 00`
         - `00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00`
@@ -94,4 +94,9 @@ The packet payload structure is as follows:
       - This is the system event message.
    and so on.
 
+## References
+
+1. [IEX-TP specifications](https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4d3604199d7af121cfd3_IEX_Transport_Specification.pdf)
+2. [IEX DEEP specifications](https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4a1cb0d2bef3cbf36bcc_IEX%20DEEP%20Specification%20v1.08.pdf)
+3. [PCAP file specifications](https://datatracker.ietf.org/doc/html/draft-ietf-opsawg-pcap)
 
