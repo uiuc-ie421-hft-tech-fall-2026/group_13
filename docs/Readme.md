@@ -25,27 +25,29 @@ The packet payload structure is as follows:
 
 
 
-Global PCAP header (24 bytes)
+> Global PCAP header (24 bytes)
 
-PCAP packet header (16 bytes)
+> PCAP packet header (16 bytes)
 
-Packet payload
-│
-├─ Ethernet frame (14 bytes)
-│
-├─ IPv4 frame (20 bytes)
-│
-├─ UDP frame (8 bytes)
-│
-└─ IEX packet
-   │
-   ├─ IEX Header (40 bytes)
-   │
-   ├─ IEX message 1 len (2 bytes)
-   ├─ IEX message 1
-   │
-   ├─ IEX message 2 len (2 bytes)
-   └─ IEX message 2
+> Packet payload
+> 
+> - Ethernet frame (14 bytes)
+> 
+> - IPv4 frame (20 bytes)
+> 
+> - UDP frame (8 bytes)
+> 
+> - IEX packet
+> 
+>    - IEX Header (40 bytes)
+> 
+>    - IEX message 1 len (2 bytes)
+> 
+>    - IEX message 1
+> 
+>    - IEX message 2 len (2 bytes)
+> 
+>    - IEX message 2
 
 
 
