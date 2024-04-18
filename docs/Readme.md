@@ -48,8 +48,33 @@ The packet payload structure is as follows:
 >    - IEX message 2 len (2 bytes)
 > 
 >    - IEX message 2
+```html
+<div style="background-color: #f9f9f9; padding: 10px; border-radius: 5px; margin-bottom: 10px;">
+    <strong>Global PCAP header (24 bytes)</strong>
+</div>
 
+<div style="background-color: #f9f9f9; padding: 10px; border-radius: 5px; margin-bottom: 10px;">
+    <strong>PCAP packet header (16 bytes)</strong>
+</div>
 
+<div style="background-color: #f9f9f9; padding: 10px; border-radius: 5px; margin-bottom: 10px;">
+    <strong>Packet payload</strong>
+    <ul>
+        <li style="background-color: #f0f0f0; padding: 5px; border-radius: 3px; margin-top: 5px;">Ethernet frame (14 bytes)</li>
+        <li style="background-color: #f0f0f0; padding: 5px; border-radius: 3px; margin-top: 5px;">IPv4 frame (20 bytes)</li>
+        <li style="background-color: #f0f0f0; padding: 5px; border-radius: 3px; margin-top: 5px;">UDP frame (8 bytes)</li>
+        <li style="background-color: #f9f9f9; padding: 5px; border-radius: 3px; margin-top: 5px;">IEX packet
+            <ul>
+                <li style="background-color: #f0f0f0; padding: 5px; border-radius: 3px; margin-top: 5px;">IEX Header (40 bytes)</li>
+                <li style="background-color: #f0f0f0; padding: 5px; border-radius: 3px; margin-top: 5px;">IEX message 1 len (2 bytes)</li>
+                <li style="background-color: #f0f0f0; padding: 5px; border-radius: 3px; margin-top: 5px;">IEX message 1</li>
+                <li style="background-color: #f0f0f0; padding: 5px; border-radius: 3px; margin-top: 5px;">IEX message 2 len (2 bytes)</li>
+                <li style="background-color: #f0f0f0; padding: 5px; border-radius: 3px; margin-top: 5px;">IEX message 2</li>
+            </ul>
+        </li>
+    </ul>
+</div>
+```
 
 Below we demonstrate by writing the first 500 bytes from IEX DEEP file for 14 Spec 2023.
 
