@@ -96,13 +96,15 @@ The packet payload structure is as follows:
 
 ## References
 
+[1]: https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4d3604199d7af121cfd3_IEX_Transport_Specification.pdf
+[2]: https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4a1cb0d2bef3cbf36bcc_IEX%20DEEP%20Specification%20v1.08.pdf
+[3]: https://datatracker.ietf.org/doc/html/draft-ietf-opsawg-pcap
+
 1. [IEX-TP specifications](https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4d3604199d7af121cfd3_IEX_Transport_Specification.pdf)
 2. [IEX DEEP specifications](https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4a1cb0d2bef3cbf36bcc_IEX%20DEEP%20Specification%20v1.08.pdf)
 3. [PCAP file specifications](https://datatracker.ietf.org/doc/html/draft-ietf-opsawg-pcap)
 
-[4]: https://www.example.com/reference1
-[5]: https://www.example.com/reference2
 
-4. [IEX-TP specifications](https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4d3604199d7af121cfd3_IEX_Transport_Specification.pdf)
-5. Author 2, *Title of Book*, Publisher, Publication Date.
+
+
 
