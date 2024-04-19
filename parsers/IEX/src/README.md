@@ -2,12 +2,10 @@
 
 This repository contains various C++ and Python files needed to download and parse IEX (Investors Exchange) data.
 
-## Parse
-
-**IEX Parser (iex_parser.cpp)**
+**IEX Parser**
 =============================
 
-This C++ parser is designed to efficiently extract data from DEEP pcap files provided by the Investors Exchange (IEX). Currently, it supports the parsing of:
+The file `iex_parser.cpp` is a  C++ parser designed to efficiently extract data from DEEP pcap files provided by the Investors Exchange (IEX). Currently, it supports the parsing of:
 
 * **Trade reports**
 * **Price level updates**
