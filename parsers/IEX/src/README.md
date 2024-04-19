@@ -10,8 +10,7 @@ The file `iex_parser.cpp` is a  C++ parser designed to efficiently extract data 
 * **Trade reports**
 * **Price level updates**
 
-Key benefits:
--------------
+### Key benefits:
 
 * **High-performance parsing**: Significantly faster than Python parsers
 * **Multi-timestamp support**: Provides three timestamps for each event:
@@ -43,7 +42,8 @@ gunzip -d -c input.pcap.gz | tcpdump -r - -w - -s 0 | /vagrant/parsers/IEX/src/i
 ### Output
 The output CSV file contains parsed trade reports and price level updates. These are stored in CSV files based on the first letter of the symbol. This is done primarily to maintain manageably sized individual parsed CSV files.
 
-## Download and Parse
+**Download and Parse**
+======================
 
 The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth of Book) data for a specified range of dates and symbols, parses the downloaded pcap files, and cleans the data for further analysis. The download portion relies on the `download_dates` function, which is part of the `download_iex_pcaps.py` file.
 
