@@ -299,7 +299,6 @@ public:
             // Parse the trade report message
             pair<string, string> parsed_message = parse_trade_report_message(message_payload);
 
-            
             // Append the message string to the appropriate messages array entry
             if (symbols_of_interest_file=="ALL" || std::find(symbols_list.begin(), symbols_list.end(), parsed_message.second) != symbols_list.end())
             {
@@ -317,13 +316,14 @@ public:
             const string bid = "0";
             // Parse the price level update message
             pair<string, string> parsed_message = parse_price_level_update(message_payload);
-            // Construct the message string
-            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + bid + "\n";
-            // Get the index in the messages array based on the symbol
-            int alpha_index = getAlphabetOrderIndex(parsed_message.second);
-            // Append the message string to the appropriate messages array entry
+            
             if (symbols_of_interest_file=="ALL" || std::find(symbols_list.begin(), symbols_list.end(), parsed_message.second) != symbols_list.end())
             {
+                // Construct the message string
+                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + bid + "\n";
+                // Get the index in the messages array based on the symbol
+                int alpha_index = getAlphabetOrderIndex(parsed_message.second);
+                // Append the message string to the appropriate messages array entry
                 messages[alpha_index] += message_string;
             }
         } 
@@ -332,21 +332,18 @@ public:
             const string ask = "1";
             // Parse the price level update message
             pair<string, string> parsed_message = parse_price_level_update(message_payload);
-            // Construct the message string
-            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + ask + "\n";
-            // Get the index in the messages array based on the symbol
-            int alpha_index = getAlphabetOrderIndex(parsed_message.second);
-            // Append the message string to the appropriate messages array entry
+
             if (symbols_of_interest_file=="ALL" || std::find(symbols_list.begin(), symbols_list.end(), parsed_message.second) != symbols_list.end())
             {
+                // Construct the message string
+                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + ask + "\n";
+                // Get the index in the messages array based on the symbol
+                int alpha_index = getAlphabetOrderIndex(parsed_message.second);
+                // Append the message string to the appropriate messages array entry
                 messages[alpha_index] += message_string;
             }
         } 
     }
-
-
-
-    
 
     // Get the first part of a string before a delimiter
     string getFirstPart(const string& str, const string& delimiter) {
