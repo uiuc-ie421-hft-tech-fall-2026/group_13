@@ -14,7 +14,7 @@ source /vagrant/.env
 # - FORMAT_FILE is the path to the OneTick format file that will be used to load the data
 
 $BASH_LOGGER "Starting download and parsing"
-python3 $DOWNLOAD_AND_PARSE --start-date 2023-09-14 --end-date 2023-09-14 --download-dir $IEX_DOWNLOADS
+python3 $DOWNLOAD_AND_PARSE --start-date 2023-09-14 --end-date 2023-09-14 --download-dir $IEX_DOWNLOADS --symbol sym.txt
 $BASH_LOGGER "Finished download and parsing" 
 
 # Export necessary environment variables

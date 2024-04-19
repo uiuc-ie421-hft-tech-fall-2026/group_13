@@ -8,6 +8,7 @@
 #include <cstring>
 #include <iomanip>
 #include <string>
+#include <algorithm>
 #include "/vagrant/utils/logger.h"
 #include "decode_messages.h"
 using namespace std;
@@ -16,10 +17,12 @@ class BasicPcapParser {
 private:
     string filename; 
     string output_filename;
+    string symbols_of_interest_file;
     int cur_packet_message_count;
     int total_num_messages_processed;
     ofstream trades_output_file;
     vector<ofstream> output_files;
+    std::fstream symbols_file;
     string messages[26];
     ofstream output_filenames;
     time_t start_parse_time;
@@ -27,6 +30,8 @@ private:
     string message_buffer = "";
     ifstream input_file;
     Log logger;
+    std::vector<std::string> symbols_list;
+    vector<int> symbols_of_interest_indices;
     
     struct PcapPacketHeader {
         uint32_t ts_sec;
@@ -36,7 +41,7 @@ private:
     };
     
 public:
-    BasicPcapParser(std::string filename, std::string output_filename) : filename(filename), output_filename(output_filename) {
+    BasicPcapParser(std::string filename, std::string output_filename, std::string symbols_of_interest_file) : filename(filename), output_filename(output_filename),symbols_of_interest_file(symbols_of_interest_file) {
     // Initialization of variables
         cur_packet_message_count = 0;
         total_num_messages_processed = 0;
@@ -55,15 +60,40 @@ public:
 
     // Function to parse the pcap file  
 
-    void parse(int max_packets_to_parse) {
+    int parse(int max_packets_to_parse) {
         // Open the input file
         input_file.open(filename, ios::binary);
 
         // Check if the file is opened successfully
         if (!input_file.is_open()) {
             cerr << "Error: Unable to open file " << filename << endl;
-            return;
+            return -1;
         }
+
+        
+        symbols_file.open(symbols_of_interest_file, std::ios::in); // open file in read mode
+        if (symbols_of_interest_file=="ALL")
+        {
+            cout << "Parsing all symbols" << endl;
+            symbols_list = {};
+        }
+        else if (symbols_file.is_open()) {
+            
+            std::string line;
+
+            while (std::getline(symbols_file, line)) { // read each line from the file
+                symbols_list.push_back(line.substr(0, line.size() - 1)); // add the line to the vector without the newline character
+            }
+
+            std::cout << "Read " << symbols_list.size() << " symbols from the file.\n";
+
+            symbols_file.close(); // don't forget to close the file when you're done
+        } else {
+            std::cout << "Error opening symbols of interest file";
+            return -1;
+        }
+
+        symbols_of_interest_indices = get_symbol_first_letter_indices(symbols_list);
 
         // Get the current time as the start time for parsing
         start_parse_time = time(nullptr);
@@ -82,8 +112,13 @@ public:
         // Open output files for each message type
         for (int i = 0; i < 26; i++) {
             file.open(output_filename + "_" + intToZeroPaddedString(i) + ".csv");
-            output_filenames << output_filename + "_" + intToZeroPaddedString(i) + ".csv" << endl;
+            
+            if (symbols_of_interest_file=="ALL" || std::find(symbols_of_interest_indices.begin(), symbols_of_interest_indices.end(), i) != symbols_of_interest_indices.end()) {
+                
+                output_filenames << output_filename + "_" + intToZeroPaddedString(i) + ".csv" << endl;
+            }
             output_files.push_back(std::move(file));
+
         }
         output_filenames.close();
 
@@ -97,9 +132,12 @@ public:
             if ((max_packets_to_parse != -1 && num_packets > max_packets_to_parse) || time_float == -1) {
                 // Write remaining messages to output files and close them
                 for (int i = 0; i < 26; i++) {
+
                     output_files[i] << messages[i];
                     output_files[i].close();
                     messages[i] = "";
+
+
                 }
 
                 // Check if end of file is reached
@@ -121,8 +159,11 @@ public:
             if (num_packets % 10000000 == 0) {
                 // Write messages to output files
                 for (int i = 0; i < 26; i++) {
+
                     output_files[i] << messages[i];
                     messages[i] = "";
+
+
                 }
 
                 // Output progress
@@ -199,11 +240,10 @@ public:
         auto end = payload.begin() + 40;
         vector<char> sliced_payload(start, end);
 
-        
-        // Extract the fields from the IEX header
         uint16_t payload_len;
         uint16_t message_count;
         long long send_time;
+        // Extract the fields from the IEX header
         memcpy(&send_time, &sliced_payload[32], 8);
         memcpy(&payload_len, &sliced_payload[12], 2);
         memcpy(&message_count, &sliced_payload[14], 2);
@@ -251,18 +291,26 @@ public:
         char message_type_byte = message_payload[0];
         // Convert the message type byte to a string
         string message_type(1, message_type_byte);
-        
+        // Get the message ID
+        int message_id = total_num_messages_processed;
 
         // Process different message types
         if (message_type == "T") {
             // Parse the trade report message
             pair<string, string> parsed_message = parse_trade_report_message(message_payload);
-            // Construct the message string
-            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," +  parsed_message.first + "\n";
-            // Get the index in the messages array based on the symbol
-            int alpha_index = getAlphabetOrderIndex(parsed_message.second);
+
+            
             // Append the message string to the appropriate messages array entry
-            messages[alpha_index] += message_string;
+            if (symbols_of_interest_file=="ALL" || std::find(symbols_list.begin(), symbols_list.end(), parsed_message.second) != symbols_list.end())
+            {
+
+                // Construct the message string
+                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "\n";
+                // Get the index in the messages array based on the symbol
+                int alpha_index = getAlphabetOrderIndex(parsed_message.second);
+                messages[alpha_index] += message_string;
+            }
+
         } 
         else if (message_type == "8") {
             // For bid messages, set the bid flag to 0
@@ -270,11 +318,14 @@ public:
             // Parse the price level update message
             pair<string, string> parsed_message = parse_price_level_update(message_payload);
             // Construct the message string
-            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," +  parsed_message.first + "," + bid + "\n";
+            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + bid + "\n";
             // Get the index in the messages array based on the symbol
             int alpha_index = getAlphabetOrderIndex(parsed_message.second);
             // Append the message string to the appropriate messages array entry
-            messages[alpha_index] += message_string;
+            if (symbols_of_interest_file=="ALL" || std::find(symbols_list.begin(), symbols_list.end(), parsed_message.second) != symbols_list.end())
+            {
+                messages[alpha_index] += message_string;
+            }
         } 
         else if (message_type == "5") {
             // For ask messages, set the ask flag to 1
@@ -282,11 +333,14 @@ public:
             // Parse the price level update message
             pair<string, string> parsed_message = parse_price_level_update(message_payload);
             // Construct the message string
-            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + ","  + parsed_message.first + "," + ask + "\n";
+            string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + ask + "\n";
             // Get the index in the messages array based on the symbol
             int alpha_index = getAlphabetOrderIndex(parsed_message.second);
             // Append the message string to the appropriate messages array entry
-            messages[alpha_index] += message_string;
+            if (symbols_of_interest_file=="ALL" || std::find(symbols_list.begin(), symbols_list.end(), parsed_message.second) != symbols_list.end())
+            {
+                messages[alpha_index] += message_string;
+            }
         } 
     }
 
@@ -329,24 +383,36 @@ public:
         return -1;
     }
 
+    vector<int> get_symbol_first_letter_indices(const vector<string>& symbols) {
+        vector<int> indices;
+        for (const string& symbol : symbols) {
+            int index = getAlphabetOrderIndex(symbol);
+            if (index != -1) {
+                indices.push_back(index);
+            }
+        }
+        return indices;
+    } 
+
 };
 
 
 
 int main(int argc, char* argv[]) {
-    if (argc < 3) {
-        std::cerr << "Usage: " << argv[0] << " <input_pcap_file> <output.csv_file>" << std::endl;
+    if (argc < 4) {
+        std::cerr << "Usage: " << argv[0] << " <input_pcap_file> <output.csv_file> <symbols_of_interest.txt_file>" << std::endl;
         return 1;
     }
 
     string iex_pcap_file_to_parse = argv[1];
     string trades_output_file_name = argv[2];
+    string symbols_of_interest_file = argv[3];
 
     
     int max_packets_to_parse = 1000000000;
     //int max_packets_to_parse = 10000000;
 
-    BasicPcapParser parser(iex_pcap_file_to_parse, trades_output_file_name);
+    BasicPcapParser parser(iex_pcap_file_to_parse, trades_output_file_name,symbols_of_interest_file);
     
     parser.parse(max_packets_to_parse);
 

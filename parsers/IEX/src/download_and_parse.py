@@ -31,16 +31,19 @@ if __name__ == "__main__":
     parser.add_argument("--start-date", required=True, type=valid_date, help="Start date (format: YYYY-MM-DD)")
     parser.add_argument("--end-date", required=True, type=valid_date, help="End date (format: YYYY-MM-DD)")
     parser.add_argument("--download-dir", required=True, help="Download directory")
+    parser.add_argument("--symbol", required=True, help="Symbols of interest")
     args = parser.parse_args()
 
     start_date_str = args.start_date
     end_date_str = args.end_date
     download_dir = args.download_dir
+    symbol = args.symbol
 
     print("Dumping command line arguments:")
     print("\t--start-date", start_date_str)
     print("\t--end-date", end_date_str)
     print("\t--download-dir", download_dir)
+    print("\t--symbol", symbol)
 
     
     # Convert start and end date strings to datetime objects
@@ -74,14 +77,14 @@ if __name__ == "__main__":
             logger.write(f"Parsing file: {file_path}\n")
             IEX_PARSER = os.getenv('IEX_PARSER', '/vagrant/parsers/IEX/src/iex_parser.out')
             ONE_TICK_PARSED= os.getenv('ONE_TICK_PARSED', '/vagrant/parsers/IEX/data/one_tick_parsed')
-            command2 =f"gunzip -d -c {file_path} | tcpdump -r - -w - -s 0 | {IEX_PARSER} /dev/stdin {ONE_TICK_PARSED}/{current_date_str_2}"
+            command2 =f"gunzip -d -c {file_path} | tcpdump -r - -w - -s 0 | {IEX_PARSER} /dev/stdin {ONE_TICK_PARSED}/{current_date_str_2} {symbol}"
             subprocess.run(command2, shell=True)
 
             # Remove the file
-            print(f"Removing file: {file_path}")
-            logger.write(f"Removing file: {file_path}\n")
-            command = f"rm -f {file_path}"
-            subprocess.run(command, shell=True)
+            # print(f"Removing file: {file_path}")
+            # logger.write(f"Removing file: {file_path}\n")
+            # command = f"rm -f {file_path}"
+            # subprocess.run(command, shell=True)
 
         # Increment current date by one day
         current_date += timedelta(days=1)
