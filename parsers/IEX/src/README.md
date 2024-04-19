@@ -4,13 +4,29 @@ This repository contains various C++ and Python files needed to download and par
 
 ## Parse
 
-The `iex_parser.cpp` program is crafted for parsing the DEEP pcap files from the Investors Exchange (IEX). At present, it handles trade reports and price level updates. This is a fast C++ parser and performs signifciantly faster than python parsers.
+**IEX Parser (iex_parser.cpp)**
+=============================
+
+This C++ parser is designed to efficiently extract data from DEEP pcap files provided by the Investors Exchange (IEX). Currently, it supports the parsing of:
+
+* **Trade reports**
+* **Price level updates**
+
+Key benefits:
+-------------
+
+* **High-performance parsing**: Significantly faster than Python parsers
+* **Multi-timestamp support**: Provides three timestamps for each event:
+	+ **Event timestamp** (from the matching engine)
+	+ **Packet send timestamp**
+	+ **Packet capture timestamp**
+
 
 ### Compilation
 To compile the program, ensure you have a C++ compiler installed (e.g., g++). Execute the following command:
 
 ```bash
-g++ /vagrant/utils/logger.cpp /vagrant/parsers/IEX/src/iex_parser.cpp -o /vagrant/parsers/IEX/src/iex_parser.out
+g++ /vagrant/utils/logger.cpp /vagrant/parsers/IEX/src/decode_messages.cpp /vagrant/parsers/IEX/src/iex_parser.cpp -o /vagrant/parsers/IEX/src/iex_parser.out
 ```
 This is dependent on the `logger.cpp` file. If you do not wish to use logger, simply remove all the logging line and compile just the parser.
 ### How to Use
