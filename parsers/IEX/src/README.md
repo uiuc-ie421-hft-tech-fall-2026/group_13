@@ -38,11 +38,12 @@ This is dependent on the `logger.cpp` file. If you do not wish to use logger, si
 To utilize the parser, furnish the input pcap file and the output CSV file as command-line arguments:
 
 ```bash
-./iex_parser.out input.pcap output.csv
+./iex_parser.out input.pcap output.csv symbols
 ```
 
 - input.pcap: The path to the pcap file containing IEX market data.
 - output.csv: The path to the CSV file where parsed data will be saved.
+- symbols: "ALL" for all symbols or a path to a .txt file with each line a new symbol
 
 ## Output
 The output CSV file contains parsed trade reports and price level updates. These are stored in CSV files based on the first letter of the symbol. This is done primarily to maintain manageably sized individual parsed CSV files.
