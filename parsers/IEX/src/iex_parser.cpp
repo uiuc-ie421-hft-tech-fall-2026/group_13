@@ -109,17 +109,8 @@ public:
 
         // Open a file to store output filenames
         output_filenames.open(output_filename + ".txt");
-        // Open output files for each message type
-        // for (int i = 0; i < 26; i++) {
-        //     file.open(output_filename + "_" + intToZeroPaddedString(i) + ".csv");
-            
-        //     if (symbols_of_interest_file=="ALL" || std::find(symbols_of_interest_indices.begin(), symbols_of_interest_indices.end(), i) != symbols_of_interest_indices.end()) {
-                
-        //         output_filenames << output_filename + "_" + intToZeroPaddedString(i) + ".csv" << endl;
-        //     }
-        //     output_files.push_back(std::move(file));
 
-        // }
+        // Open output files for each message type
         trades_output_file.open(output_filename + "_trd.csv");
         prl_output_file.open(output_filename + "_prl.csv");
 
@@ -140,14 +131,7 @@ public:
             // Check if the maximum number of packets to parse is reached or end of file is reached
             if ((max_packets_to_parse != -1 && num_packets > max_packets_to_parse) || time_float == -1) {
                 // Write remaining messages to output files and close them
-                // for (int i = 0; i < 26; i++) {
 
-                //     output_files[i] << messages[i];
-                //     output_files[i].close();
-                //     messages[i] = "";
-
-
-                // }
                 trades_output_file << trade_messages;
                 prl_output_file << prl_messages;
                 trades_output_file.close();
@@ -170,14 +154,7 @@ public:
 
             // Output progress every 10 million packets
             if (num_packets % 10000000 == 0) {
-                // Write messages to output files
-                // for (int i = 0; i < 26; i++) {
 
-                //     output_files[i] << messages[i];
-                //     messages[i] = "";
-
-
-                // }
                 trades_output_file << trade_messages;
                 prl_output_file << prl_messages;
 
@@ -323,9 +300,6 @@ public:
 
                 // Construct the message string
                 string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "\n";
-                // Get the index in the messages array based on the symbol
-                // int alpha_index = getAlphabetOrderIndex(parsed_message.second);
-                // messages[alpha_index] += message_string;
                 trade_messages += message_string;
             }
 
@@ -340,10 +314,6 @@ public:
             {
                 // Construct the message string
                 string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + bid + "\n";
-                // Get the index in the messages array based on the symbol
-                // int alpha_index = getAlphabetOrderIndex(parsed_message.second);
-                // // Append the message string to the appropriate messages array entry
-                // messages[alpha_index] += message_string;
                 prl_messages += message_string;
             }
         } 
@@ -357,10 +327,7 @@ public:
             {
                 // Construct the message string
                 string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + ask + "\n";
-                // Get the index in the messages array based on the symbol
-                // int alpha_index = getAlphabetOrderIndex(parsed_message.second);
-                // // Append the message string to the appropriate messages array entry
-                // messages[alpha_index] += message_string;
+
                 prl_messages += message_string;
             }
         } 
