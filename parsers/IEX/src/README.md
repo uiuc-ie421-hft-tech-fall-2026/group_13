@@ -9,12 +9,13 @@ The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth
 ### Usage Instructions
 
 ```bash
-python3 download_and_parse.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory
+python3 download_and_parse.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory --symbol sym.txt
 ```
 
 - --start-date: The start date for the data download range.
 - --end-date: The end date for the data download range.
 - --download-dir: Directory where the downloaded pcap files will be stored.
+- --symbol: `ALL` for all symbols or a path to a .txt file with each line a new symbol
 
 The `download_dates` function from `download_iex_pcaps` is **used to download pcap files**. 
 To simply use this function run the following line in your python file:
