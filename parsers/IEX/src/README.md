@@ -39,11 +39,11 @@ This is dependent on the `logger.cpp` file. If you do not wish to use logger, si
 To utilize the parser, furnish the input pcap file and the output CSV file as command-line arguments:
 
 ```bash
-./iex_parser.out input.pcap output.csv symbols
+gunzip -d -c input.pcap.gz | tcpdump -r - -w - -s 0 | ./iex_parser.out /dev/stdin output_folder symbol
 ```
 
-- input.pcap: The path to the pcap file containing IEX market data.
-- output.csv: The path to the CSV file where parsed data will be saved.
+- input.pcap.gz: The path to the pcap.gz file containing IEX market data.
+- output_folder: The path to the folder to save parsed csv files
 - symbols: `ALL` for all symbols or a path to a .txt file with each line a new symbol
 
 ## Output
