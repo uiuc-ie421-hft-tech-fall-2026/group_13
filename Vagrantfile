@@ -23,6 +23,7 @@ Vagrant.configure("2") do |config|
 
   config.vm.provision "shell", inline: <<-SHELL
     g++ /vagrant/utils/logger.cpp /vagrant/parsers/IEX/src/decode_messages.cpp /vagrant/parsers/IEX/src/iex_parser.cpp -o /vagrant/parsers/IEX/src/iex_parser.out
+    g++ /vagrant/utils/logger.cpp /vagrant/parsers/IEX/src/decode_messages.cpp /vagrant/parsers/IEX/src/iex_parser_split.cpp -o /vagrant/parsers/IEX/src/iex_parser_split.out
     chmod +x /vagrant/parsers/IEX/src/iex_parser.out
     chmod +x /vagrant/.env
     chmod +x /vagrant/utils/logger.sh

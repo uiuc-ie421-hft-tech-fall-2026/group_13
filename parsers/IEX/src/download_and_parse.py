@@ -32,18 +32,21 @@ if __name__ == "__main__":
     parser.add_argument("--end-date", required=True, type=valid_date, help="End date (format: YYYY-MM-DD)")
     parser.add_argument("--download-dir", required=True, help="Download directory")
     parser.add_argument("--symbol", required=True, help="Symbols of interest")
+    parser.add_argument("--split", default=False, help="Split pcap files")
     args = parser.parse_args()
 
     start_date_str = args.start_date
     end_date_str = args.end_date
     download_dir = args.download_dir
     symbol = args.symbol
+    split = args.split
 
     print("Dumping command line arguments:")
     print("\t--start-date", start_date_str)
     print("\t--end-date", end_date_str)
     print("\t--download-dir", download_dir)
     print("\t--symbol", symbol)
+    print("\t--split", split)
 
     
     # Convert start and end date strings to datetime objects
@@ -75,7 +78,11 @@ if __name__ == "__main__":
         for file_path in matching_files:
             # Parse the pcap file
             logger.write(f"Parsing file: {file_path}\n")
-            IEX_PARSER = os.getenv('IEX_PARSER', '/vagrant/parsers/IEX/src/iex_parser.out')
+
+            if split:
+                IEX_PARSER = os.getenv('IEX_PARSER_SPLIT', '/vagrant/parsers/IEX/src/iex_parser_split.out')
+            else:
+                IEX_PARSER = os.getenv('IEX_PARSER', '/vagrant/parsers/IEX/src/iex_parser.out')
             ONE_TICK_PARSED= os.getenv('ONE_TICK_PARSED', '/vagrant/parsers/IEX/data/one_tick_parsed')
             command2 =f"gunzip -d -c {file_path} | tcpdump -r - -w - -s 0 | {IEX_PARSER} /dev/stdin {ONE_TICK_PARSED}/{current_date_str_2} {symbol}"
             subprocess.run(command2, shell=True)
