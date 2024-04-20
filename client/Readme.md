@@ -2,7 +2,7 @@
 
 Download the client .tar .gz file from OneTick website. Run 
 
-``` -tar -zxvf <file.tar.gz> -C OMD```
+`tar -zxvf <file.tar.gz> -C OMD`
 
 # Strategy Studio connector
 
