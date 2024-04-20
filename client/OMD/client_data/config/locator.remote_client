@@ -1,0 +1,16 @@
+<VERSION_INFO VERSION="2"/>
+
+<DATABASES>
+
+<db ID="TEST_FEED" SYMBOLOGY="TEST_FEED" RUNNING_QUERY_SERVER_ADDRESS="${OMD_CEP_SRV_HOST}:${OMD_CEP_SRV_PORT}" >
+<LOCATIONS>
+<location access_method="socket" location="${OMD_CEP_SRV_HOST}:${OMD_CEP_SRV_PORT}" start_time="19930101000000" end_time="20201231000000" />
+</LOCATIONS>
+</db>
+
+</DATABASES>
+
+<TICK_SERVERS>
+    <location location="${OMD_SRV_HOST}:${OMD_SRV_PORT}" />
+</TICK_SERVERS>
+

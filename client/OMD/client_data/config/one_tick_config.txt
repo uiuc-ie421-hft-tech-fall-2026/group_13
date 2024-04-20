@@ -1,0 +1,21 @@
+# to use environment variables uncomment lines below
+# and set OMD_DIR, OMD_CLIENT_DIR, OMD_SRV_HOST,OMD_SRV_PORT,OMD_CEP_SRV_HOST,OMD_CEP_SRV_PORT
+ONE_TICK_CONFIG.ALLOW_ENV_VARS=true
+
+# to use variables defined in config uncomment and edit lines below
+OMD_DIR=/home/vagrant/oneTickClient/OMD
+OMD_CLIENT_DIR=${OMD_DIR}/client
+OMD_SRV_HOST=localhost
+OMD_SRV_PORT=40001
+OMD_CEP_SRV_HOST=localhost
+OMD_CEP_SRV_PORT=40001
+
+ONE_TICK_DIR=${OMD_DIR}/one_market_data/one_tick
+
+DB_LOCATOR.DEFAULT="${OMD_CLIENT_DIR}/config/locator.remote_client"
+DB_LOCATOR.REMOTE="${OMD_CLIENT_DIR}/config/locator.remote_client"
+
+CSV_FILE_PATH="${OMD_CLIENT_DIR}/csv,${ONE_TICK_DIR}/docs/csv"
+OTQ_FILE_PATH="${OMD_CLIENT_DIR}/otqs,${ONE_TICK_DIR}/otqlib,${ONE_TICK_DIR}/docs/otqs"
+
+
