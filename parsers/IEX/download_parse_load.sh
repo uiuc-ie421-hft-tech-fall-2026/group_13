@@ -19,7 +19,7 @@ start_date="2023-10-02"
 end_date="2023-10-03"
 
 $BASH_LOGGER "Starting download and parsing"
-python3 $DOWNLOAD_AND_PARSE --start-date $start_date --end-date $end_date --download-dir $IEX_DOWNLOADS --symbol sym.txt --split False
+python3 $DOWNLOAD_AND_PARSE --start-date "$start_date" --end-date "$end_date" --download-dir $IEX_DOWNLOADS --symbol sym.txt --split False
 $BASH_LOGGER "Finished download and parsing" 
 
 # Export necessary environment variables
