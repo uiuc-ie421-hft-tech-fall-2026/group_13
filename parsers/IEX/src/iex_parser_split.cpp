@@ -115,7 +115,7 @@ public:
             string output_file = output_filename + "_trd_" + char('a' + i) + ".csv";
             output_filenames << output_file << endl;
             file.open(output_file);
-            file << "Packet Capture Time,Send Time,Message ID,Raw Timestamp,Tick Type,Symbol,Size,Price,Trade ID,Sale Condition\n";
+            file << "Packet Capture Time,Send Time,Raw Timestamp,Tick Type,Symbol,Size,Price,Trade ID,Sale Condition\n";
             trades_output_file.push_back(std::move(file));
         }
 
@@ -124,7 +124,7 @@ public:
             string output_file = output_filename + "_prl_" + char('a' + i) + ".csv";
             output_filenames << output_file << endl;
             file.open(output_file);
-            file << "Packet Capture Time,Send Time,Message ID,Raw Timestamp,Tick Type,Symbol,Price,Size,Record Type,Flag,ASK\n";
+            file << "Packet Capture Time,Send Time,Raw Timestamp,Tick Type,Symbol,Price,Size,Record Type,Flag,ASK\n";
             prl_output_file.push_back(std::move(file));
         }
 
@@ -310,7 +310,7 @@ public:
             {
 
                 // Construct the message string
-                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "\n";
+                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + ","  + parsed_message.first + "\n";
                 trade_messages[getAlphabetOrderIndex(parsed_message.second)] += message_string;
             }
 
@@ -324,7 +324,7 @@ public:
             if (symbols_of_interest_file=="ALL" || std::find(symbols_list.begin(), symbols_list.end(), parsed_message.second) != symbols_list.end())
             {
                 // Construct the message string
-                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + bid + "\n";
+                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + parsed_message.first + "," + bid + "\n";
                 prl_messages[getAlphabetOrderIndex(parsed_message.second)] += message_string;
             }
         } 
@@ -337,7 +337,7 @@ public:
             if (symbols_of_interest_file=="ALL" || std::find(symbols_list.begin(), symbols_list.end(), parsed_message.second) != symbols_list.end())
             {
                 // Construct the message string
-                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + ask + "\n";
+                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + parsed_message.first + "," + ask + "\n";
 
                 prl_messages[getAlphabetOrderIndex(parsed_message.second)] += message_string;
             }
