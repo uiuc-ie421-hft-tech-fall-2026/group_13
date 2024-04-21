@@ -13,8 +13,13 @@ source /vagrant/.env
 # - ASCII_LOADER is the path to the ascii_loader.exe file
 # - FORMAT_FILE is the path to the OneTick format file that will be used to load the data
 
+
+# Set start and end dates
+start_date="2023-10-02"
+end_date="2023-10-03"
+
 $BASH_LOGGER "Starting download and parsing"
-python3 $DOWNLOAD_AND_PARSE --start-date 2023-09-14 --end-date 2023-09-14 --download-dir $IEX_DOWNLOADS --symbol sym.txt --split False
+python3 $DOWNLOAD_AND_PARSE --start-date $start_date --end-date $end_date --download-dir $IEX_DOWNLOADS --symbol sym.txt --split False
 $BASH_LOGGER "Finished download and parsing" 
 
 # Export necessary environment variables
@@ -22,22 +27,17 @@ export INSTALL_DIR=$INSTALL_DIR
 export ONE_TICK_CONFIG=$ONE_TICK_CONFIG
 
 # Set database name and format file
-dbname="IEX_DATA"
+dbname="IEX"
 format_file=$FORMAT_FILE
 
 $BASH_LOGGER "Loading data into OneTick" 
 $BASH_LOGGER "Using database: $dbname" 
 $BASH_LOGGER "Using format file: $format_file" 
 
-# Loop through each TXT file in the directory
-for file in $ONE_TICK_PARSED/*.txt; do
-    # Check if the file exists
-    if [ -f "$file" ]; then
-        # Run the ascii_loader.exe on the file
-        $BASH_LOGGER "Loading: $file" 
-        $ASCII_LOADER -dbname "$dbname" -append -format "$format_file" -files "@$file" -threading_model queued:2
-    fi
-done
+
+python3 $LOAD --start-date "$start_date" --end-date "$end_date" --parsed-dir $ONE_TICK_PARSED --dbname "$dbname" --format-file "$format_file" --threading-model queued:2
+
+
 
 $BASH_LOGGER "Finished loading data into OneTick" 
 $BASH_LOGGER "Done"
