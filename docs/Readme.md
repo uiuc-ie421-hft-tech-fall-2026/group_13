@@ -38,7 +38,7 @@ Below we summarize the above in a diagram.
 >   - IEX message 2
 
 
-### Reading the First 500 Bytes from IEX DEEP File for 14 Spec 2023
+### Reading the First 500 Bytes from IEX DEEP File for 14 Sep 2023
 
 1. **Global PCAP Header (24 bytes)**:
    - `d4 c3 b2 a1 | 02 00 | 04 00 | 00 00 00 00 | 00 00 00 00`
