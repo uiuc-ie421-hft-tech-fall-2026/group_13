@@ -61,6 +61,7 @@ Downloading, parsing and loading instructions for IEX data is stored in `parser/
 | IEX_NO_OMDSEQNATIVE| 2           | 2               | 255220560              | 225522056    | 40.00%             | 0:27:58                 | 0.03585577           | 0.064631701          | 0.176574946          | 15.29045249          | 50.83258533          | 72.3332098           | 0.382524252          | 0.689903736          | 1.159334662          | 15.75370336          | 42.36270739          | 80.25317168          |
 
 
+
 ## Project Timeline and Phases
 
 ### Phase 1: Feb 15 - Mar 15
