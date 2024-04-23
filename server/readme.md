@@ -43,7 +43,7 @@ To set up this project, follow these steps:
 
 7) To start the server run (change `tick_server_1` to the component name from step 5)
 ```
-/vagrant/OMD/client_data/scripts/start_onetick_daemon.pl /vagrant/OMD/client_data/start_tick_server_1.
+/vagrant/OMD/client_data/scripts/start_onetick_daemon.pl /vagrant/OMD/client_data/start_tick_server_1.pl
 ```
 
 ## Database configuration
