@@ -40,7 +40,7 @@ To set up this project, follow these steps:
 6) You can add a database now by following option 1 or look at the next section
 
 7) To start the server run (change `tick_server_1` to the component name from step 5)
-``` /vagrant/OMD/client_data/scripts/start_onetick_daemon.pl /vagrant/OMD/client_data/start_tick_server_1.pl```
+```/vagrant/OMD/client_data/scripts/start_onetick_daemon.pl /vagrant/OMD/client_data/start_tick_server_1.pl```
 
 ## Database configuration
 
