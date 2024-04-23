@@ -20,7 +20,9 @@ To set up this project, follow these steps:
 4) Now ssh into the VM
 ```vagrant ssh```
 
-5) Ensure that you have `onetickdb.zip` and `one_market_data_server_64_gcc4.8_Linux_x86_64.tar.gz` in the `group_03_project/server/` folder.
+5) Download the server file `one_market_data_server_64_gcc4.8_Linux_x86_64.tar.gz` from OneTick website and copy it to the `group_03_project/server/` folder.
+
+6) Download the license file `onetickdb.zip` and copy it to the `group_03_project/server/` folder. Refer to OneTick docs on how to obtain a license.
 
 6) Run the following command to setup the OneTick Database:
 ```./setup.sh```
@@ -40,7 +42,9 @@ To set up this project, follow these steps:
 6) You can add a database now by following option 1 or look at the next section
 
 7) To start the server run (change `tick_server_1` to the component name from step 5)
-```/vagrant/OMD/client_data/scripts/start_onetick_daemon.pl /vagrant/OMD/client_data/start_tick_server_1.pl```
+```
+/vagrant/OMD/client_data/scripts/start_onetick_daemon.pl /vagrant/OMD/client_data/start_tick_server_1.
+```
 
 ## Database configuration
 
