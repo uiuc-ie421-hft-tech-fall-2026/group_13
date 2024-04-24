@@ -79,7 +79,7 @@ if __name__ == "__main__":
             # Parse the pcap file
             logger.write(f"Parsing file: {file_path}\n")
 
-            if split:
+            if split=="True":
                 IEX_PARSER = os.getenv('IEX_PARSER_SPLIT', '/vagrant/parsers/IEX/src/iex_parser_split.out')
             else:
                 IEX_PARSER = os.getenv('IEX_PARSER', '/vagrant/parsers/IEX/src/iex_parser.out')
