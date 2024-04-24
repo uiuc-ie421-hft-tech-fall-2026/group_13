@@ -1,4 +1,4 @@
-This directory contains a variety of bash, Python, and C++ files designed for processing and loading raw IEX data.
+This directory contains a variety of bash, Python, and C++ files designed for processing and loading raw IEX data using C++.
 
 ## Parsed data
 
