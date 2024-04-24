@@ -21,33 +21,11 @@ Currently, we support the integration of the historical IEX data.
 
 * Prathmesh Rathod: Prathmesh is a 2nd year Master's student at the University of Illinois. You can find Prathmesh on  [LinkedIn](https://www.linkedin.com/in/prathmesh-rathod/)  
 
-## Setup
-
-To set up this project, follow these steps:
-
-1) Clone the repository by running the following command in your terminal:
-```git clone git@gitlab.engr.illinois.edu:ie421_high_frequency_trading_spring_2024/ie421_hft_spring_2024_group_03/group_03_project.git```
-
-2) Ensure that you have Vagrant and VirtualBox installed. Refer to the [instructions](https://gitlab.engr.illinois.edu/ie421_high_frequency_trading_spring_2024/ie421_hft_spring_2024_group_03/group_03_project/-/blob/main/docs/vagrant_setup.pptx?ref_type=heads) for installation details.
-
-3) Navigate to the directory where you cloned the project in your terminal and run the following command:
-```vagrant up```
-
-4) Now ssh into the VM
-```vagrant ssh```
-
-5) Encure that you have `onetickdb.zip` and `one_market_data_server_64_gcc4.8_Linux_x86_64.tar.gz` in the `\vagrant` folder.
-
-6) Run the following command to setup the OneTick Database:
-```./setup.sh```
+## [Server](/server/)
 
 
 
-## Downloading and loading data
-
-### IEX data
-
-Downloading, parsing and loading instructions for IEX data is stored in `parser/IEX`
+## [Client](/client)
 
 ## Technologies and Tools
 

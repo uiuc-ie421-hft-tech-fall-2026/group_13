@@ -5,6 +5,20 @@
 2. Execute: `$INSTALL_DIR/one_market_data/one_tick/setup/setup.pl`.
 3. Follow the instructions to add a new database.
 
+Note: this creates a DB which only uses NATIVE compression. Add the following snippet to `/vagrant/OMD/client_data/config/locator.server` to get GZIP compression additionally
+
+```
+<db ID="IEX" SYMBOLOGY="IEX" 
+ARCHIVE_COMPRESSION_TYPE=NATIVE_PLUS_GZIP
+TICK_TIMESTAMP_TYPE="NANOS" >
+<LOCATIONS>
+<location access_method="file" location="/vagrant/OMD/data/iex" start_time="19930101000000" end_time="20501231000000" />
+</LOCATIONS>
+</db>
+```
+
+
+
 ## Loading Data from a CSV File
 1. Set the OneTick configuration file location: `export ONE_TICK_CONFIG=$INSTALL_DIR/client_data/config/one_tick_config.txt` (Default location).
 2. Run: `$INSTALL_DIR/one_market_data/one_tick/bin/ascii_loader_daily.exe -dbname <your_db_name> -datadate <date> -format <path_to_format_file> -files <path_to_csv_file>`.

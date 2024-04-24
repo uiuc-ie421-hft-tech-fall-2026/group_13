@@ -1,0 +1,12 @@
+<VERSION_INFO VERSION="2"/>
+<DATABASES>
+
+<db ID="IEX" SYMBOLOGY="IEX" 
+ARCHIVE_COMPRESSION_TYPE=NATIVE_PLUS_GZIP
+TICK_TIMESTAMP_TYPE="NANOS" >
+<LOCATIONS>
+<location access_method="file" location="/vagrant/OMD/data/iex" start_time="19930101000000" end_time="20501231000000" />
+</LOCATIONS>
+</db>
+
+</DATABASES>
