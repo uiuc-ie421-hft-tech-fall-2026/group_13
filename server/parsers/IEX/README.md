@@ -37,7 +37,9 @@ The `src` directory houses the Python and C++ files utilized by the bash scripts
 
 The `data` directory contains two subdirectories: [iex_downloads](/server/parsers/IEX/data/iex_downloads) and [one_tick_parsed](/server/parsers/IEX/data/one_tick_parsed). `iex_downloads` serves as the default location for raw IEX data, while `one_tick_parsed` is the default directory for parsed data.
 
+## Split files
 
+If you want the parsed files split by the symbol letter change the `--split` flag in [`download_parse_load.sh`](/server/parsers/IEX/download_parse_load.sh) to `True`. This will produce 52 files, 26 for each alphabet for trades and 26 for price level updates.
 
 
 
