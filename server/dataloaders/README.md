@@ -3,6 +3,19 @@
 ## Creating an Empty Database
 1. Set the installation directory by running: `export INSTALL_DIR=/vagrant/OMD` (Replace with the actual directory where OneTick is installed).
 2. Execute: `$INSTALL_DIR/one_market_data/one_tick/setup/setup.pl`.
+
+Note: this creates a DB which only uses NATIVE compression. Add the following snippet to `/vagrant/OMD/client_data/config/locator.server` to get GZIP compression additionally
+
+```
+<db ID="IEX" SYMBOLOGY="IEX" 
+ARCHIVE_COMPRESSION_TYPE=NATIVE_PLUS_GZIP
+TICK_TIMESTAMP_TYPE="NANOS" >
+<LOCATIONS>
+<location access_method="file" location="/vagrant/OMD/data/iex" start_time="19930101000000" end_time="20501231000000" />
+</LOCATIONS>
+</db>
+```
+
 3. Follow the instructions to add a new database.
 
 ## Loading Data from a CSV File
