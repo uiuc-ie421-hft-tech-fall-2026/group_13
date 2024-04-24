@@ -21,11 +21,11 @@ Currently, we support the integration of the historical IEX data.
 
 * Prathmesh Rathod: Prathmesh is a 2nd year Master's student at the University of Illinois. You can find Prathmesh on  [LinkedIn](https://www.linkedin.com/in/prathmesh-rathod/)  
 
-## Server
+## [Server](/server/)
 
 
 
-## Client
+## [Client](/client)
 
 ## Technologies and Tools
 
