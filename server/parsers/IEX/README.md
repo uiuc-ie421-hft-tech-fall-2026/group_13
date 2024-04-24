@@ -25,7 +25,7 @@ Packet Capture Time,Send Time,Message ID,Raw Timestamp,Tick Type,Symbol,Price,Si
 ```
 
 
-## Bash file
+## Usage
 
 - **download_parse_load.sh**: Use this script to download, parse, and load data to OneTick. Edit the database name, start date, and end date within the script.
   
