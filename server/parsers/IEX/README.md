@@ -31,11 +31,11 @@ Packet Capture Time,Send Time,Message ID,Raw Timestamp,Tick Type,Symbol,Price,Si
   
 ## Source Directory
 
-The `src` directory houses the Python and C++ files utilized by the bash scripts. For a brief overview, refer to [src_Readme](https://gitlab.engr.illinois.edu/ie421_high_frequency_trading_spring_2024/ie421_hft_spring_2024_group_03/group_03_project/-/blob/main/parsers/IEX/src/README.md).
+The `src` directory houses the Python and C++ files utilized by the bash scripts. For a brief overview, refer to [src_Readme](/src/README.md).
 
 ## Data Directory
 
-The `data` directory contains two subdirectories: [iex_downloads](https://gitlab.engr.illinois.edu/ie421_high_frequency_trading_spring_2024/ie421_hft_spring_2024_group_03/group_03_project/-/blob/main/parsers/IEX/data/iex_downloads) and [one_tick_parsed](https://gitlab.engr.illinois.edu/ie421_high_frequency_trading_spring_2024/ie421_hft_spring_2024_group_03/group_03_project/-/blob/main/parsers/IEX/data/one_tick_parsed). `iex_downloads` serves as the default location for raw IEX data, while `one_tick_parsed` is the default directory for parsed data.
+The `data` directory contains two subdirectories: [iex_downloads](/data/iex_downloads) and [one_tick_parsed](/data/one_tick_parsed). `iex_downloads` serves as the default location for raw IEX data, while `one_tick_parsed` is the default directory for parsed data.
 
 
 
