@@ -6,7 +6,7 @@ This project facilitates the deployment of OneTick software on a server, automat
 
 ## Project Members
 
-* **Venkata Sai Narayana Bavisetty (Sai)**: Sai is a final year Ph.D. student at the University of Illinois. You can find Sai's LinkedIn profile [here](https://www.linkedin.com/in/venkata-sai-narayana-bavisetty-62814476/) and webpage [here](https://sai271828.github.io/sai/).
+* **Venkata Sai Narayana Bavisetty (Sai)**: Sai is a final year Ph.D. student at the University of Illinois. You can find Sai on [LinkedIn](https://www.linkedin.com/in/venkata-sai-narayana-bavisetty-62814476/) and [website](https://sai271828.github.io/sai/).
 
 * **Karthik Vasu**: Karthik is a 5th year Ph.D. student at the University of Illinois Urbana Champaign. You can find Karthik on [LinkedIn](https://www.linkedin.com/in/karthikvasu/) and [website](https://www.karthikvasu.com).
 
