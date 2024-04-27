@@ -23,9 +23,15 @@ Currently, we support the integration of the historical IEX data.
 
 ## [Server](/server/)
 
-
+To setup the server see the instructions in [Server](/server/).
 
 ## [Client](/client)
+
+To setup the OneTick Client see the instructions in [Client](/client).
+
+## [Strategy Studio](/strategystudioubuntu2004)
+
+To setup a Strategy Studio VM with OneTick clinet see the instructions in [Strategy Studio](/strategystudioubuntu2004).
 
 ## Technologies and Tools
 
