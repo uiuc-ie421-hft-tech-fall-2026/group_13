@@ -63,8 +63,6 @@ To set up this project, follow these steps:
 Use the following template to set up a historical database. Copy the snippet below to `/vagrant/OMD/client_data/config/locator.server` to add a database. This example adds a database named *IEX* which uses GZIP with NATIVE compression. Refer to the OneTick documentation for other compression methods.
 
 ```xml
-
-
    <db ID="IEX" SYMBOLOGY="IEX" 
        ARCHIVE_COMPRESSION_TYPE="NATIVE_PLUS_GZIP"
        TICK_TIMESTAMP_TYPE="NANOS" >
