@@ -1,9 +1,4 @@
-# Group_03_Project
-
-
-
-
-## OneTick Database in Lab
+# OneTick Database in Lab
 Copyright 2023 University of Illinois Board of Trustees. All Rights Reserved. Licensed under the MIT license
 
 This project helps deploy OneTick software on a server.
