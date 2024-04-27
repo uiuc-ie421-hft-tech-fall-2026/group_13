@@ -4,7 +4,7 @@ ONE_TICK_CONFIG.ALLOW_ENV_VARS=true
 
 # to use variables defined in config uncomment and edit lines below
 OMD_DIR=/home/vagrant/oneTickClient/OMD
-OMD_CLIENT_DIR=${OMD_DIR}/client
+OMD_CLIENT_DIR=${OMD_DIR}/client_data
 OMD_SRV_HOST=localhost
 OMD_SRV_PORT=40001
 OMD_CEP_SRV_HOST=localhost
