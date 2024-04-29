@@ -7,7 +7,7 @@ This repository contains various C++ and Python files needed to download and par
 
 The file `iex_parser.cpp` is a  C++ parser designed to efficiently extract data from DEEP pcap files provided by the Investors Exchange (IEX). Currently, it supports the parsing of:
 
-* **Trade reports**
+* **Trade report messages**
 * **Price level updates**
 
 ### Key benefits:
@@ -26,6 +26,7 @@ To compile the program, ensure you have a C++ compiler installed (e.g., g++). Ex
 g++ /vagrant/utils/logger.cpp /vagrant/parsers/IEX/src/decode_messages.cpp /vagrant/parsers/IEX/src/iex_parser.cpp -o /vagrant/parsers/IEX/src/iex_parser.out
 ```
 This is dependent on the `logger.cpp` file. If you do not wish to use logger, simply remove all the logging line and compile just the parser.
+
 ### How to Use
 To utilize the parser, furnish the input pcap file and the output CSV file as command-line arguments:
 
@@ -40,12 +41,13 @@ gunzip -d -c input.pcap.gz | tcpdump -r - -w - -s 0 | /vagrant/parsers/IEX/src/i
             For select symbols, a path to a .txt file with each line a new symbol
 
 ### Output
-The output CSV file contains parsed trade reports and price level updates. These are stored in CSV files based on the first letter of the symbol. This is done primarily to maintain manageably sized individual parsed CSV files.
+
+The resulting CSV file includes parsed trade reports and price level updates (see [Parser README](/group_03_project/server/parsers/IEX/README.md)). If these files become too large to manage, you can utilize iex_parser_split.cpp to divide the files based on the initial letter of the symbol.
 
 **Download and Parse**
 ======================
 
-The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth of Book) data for a specified range of dates and symbols, parses the downloaded pcap files, and cleans the data for further analysis. The download portion relies on the `download_dates` function, which is part of the `download_iex_pcaps.py` file.
+The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth of Book) data for a specified range of dates and symbols, parses the downloaded pcap files, and cleans the data for further analysis. The download portion relies on the `download_dates` function, which is part of the `download_iex_pcaps.py` file (see src folder).
 
 ### How to use
 
