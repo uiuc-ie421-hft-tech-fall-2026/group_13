@@ -26,7 +26,7 @@ To split the parsed files by the symbol letter, change the `--split` flag in [`d
 
 We parse two types of messages:
 
-#### Trade Report Messages
+* #### Trade Report Messages
 
 Trades are saved into `<date>_trd.csv`. The output looks like this:
 
@@ -36,7 +36,7 @@ Packet Capture Time,Packet Send Time,Message ID,IEX Timestamp,Tick Type,Symbol,S
 1696248522899780096,1696248522899762796,70817,1696248522899669709,T,AAPL,20,171.410000,2683260,EXTENDED_HOURS|ODD_LOT
 ```
 
-#### Price Level Updates
+* #### Price Level Updates
 
 Price level updates are saved as `<date>_prl.csv`. The output looks like this:
 
