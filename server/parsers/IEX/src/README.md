@@ -1,6 +1,6 @@
 # IEX Data Download and Parsing
 
-This repository contains various C++ and Python files needed to download and parse IEX (Investors Exchange) data.
+This directory contains various C++ and Python files needed to download and parse IEX (Investors Exchange) data.
 
 **IEX Parser**
 =============================
@@ -9,15 +9,6 @@ The file `iex_parser.cpp` is a  C++ parser designed to efficiently extract data 
 
 * **Trade report messages**
 * **Price level updates**
-
-### Key benefits:
-
-* **High-performance parsing**: Significantly faster than Python parsers
-* **Multi-timestamp support**: Provides three timestamps for each event:
-	+ **Event timestamp** (from the matching engine)
-	+ **Packet send timestamp**
-	+ **Packet capture timestamp**
-
 
 ### Compilation
 To compile the program, ensure you have a C++ compiler installed (e.g., g++). Execute the following command:

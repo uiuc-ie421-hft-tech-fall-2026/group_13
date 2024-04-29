@@ -1,5 +1,13 @@
 ## IEX Parser
 
+### Key benefits:
+
+* **High-performance parsing**: Significantly faster than Python parsers
+* **Multi-timestamp support**: Provides three timestamps for each event:
+	+ **Event timestamp** (from the matching engine)
+	+ **Packet send timestamp**
+	+ **Packet capture timestamp**
+
 ### Parsed Data
 
 We parse two types of messages:
