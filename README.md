@@ -26,7 +26,7 @@ To set up a Strategy Studio VM with the OneTick client, refer to the instruction
 
 ## Technologies and Tools
 
-- **Software and Libraries**: OneTick, Python, C++, Bash
+- **Software and Libraries**: OneTick, Python, C++, Bash, RCM-X Strategy Studio
 - **Virtualization Tools**: Vagrant, VirtualBox
 - **Hardware**: HFT lab Machine 08; Machine Specifications: 6TB of space spread across eight 900GB hard drives configured in RAID6 format
 - **CI/CD Tools**: (Specific tools to be decided)
