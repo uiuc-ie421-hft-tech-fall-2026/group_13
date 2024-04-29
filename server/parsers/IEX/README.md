@@ -1,6 +1,6 @@
 ## IEX Parser
 
-### Key benefits:
+This IEX Parser offers several key benefits:
 
 * **High-performance parsing**: Significantly faster than Python parsers
 * **Multi-timestamp support**: Provides three timestamps for each event:
@@ -8,7 +8,21 @@
 	+ **Packet send timestamp**
 	+ **Packet capture timestamp**
 
-### Parsed Data
+### Usage
+
+- **download_parse_load.sh**: Use this script to download, parse, and load data to OneTick. Edit the database name, start date, and end date within the script.
+
+### Filtering Symbols
+
+The script can filter for only interested symbols by changing `sym.txt` and adding the interested symbols per line (leave a blank line at the end).
+
+To parse all symbols, change to `--symbols ALL` in [`download_parse_load.sh`](/server/parsers/IEX/download_parse_load.sh).
+
+### Split Files
+
+To split the parsed files by the symbol letter, change the `--split` flag in [`download_parse_load.sh`](/server/parsers/IEX/download_parse_load.sh) to `True`. This will produce 52 files, 26 for each alphabet for trades and 26 for price level updates.
+
+### Parsed output format
 
 We parse two types of messages:
 
@@ -31,20 +45,6 @@ Packet Capture Time,Packet Send Time,Message ID,IEX Timestamp,Tick Type,Symbol,P
 1696248000327041024,1696248000326948634,45631,1696248000184809932,PRL,MSFT,348.000000,20,R,1,1
 1696249295813316096,1696249295813302703,104927,1696249295813269151,PRL,AAPL,171.130000,243,R,1,1
 ```
-
-### Usage
-
-- **download_parse_load.sh**: Use this script to download, parse, and load data to OneTick. Edit the database name, start date, and end date within the script.
-
-### Filtering Symbols
-
-The script can filter for only interested symbols by changing `sym.txt` and adding the interested symbols per line (leave a blank line at the end).
-
-To parse all symbols, change to `--symbols ALL` in [`download_parse_load.sh`](/server/parsers/IEX/download_parse_load.sh).
-
-### Split Files
-
-To split the parsed files by the symbol letter, change the `--split` flag in [`download_parse_load.sh`](/server/parsers/IEX/download_parse_load.sh) to `True`. This will produce 52 files, 26 for each alphabet for trades and 26 for price level updates.
 
 ### Source Directory
 
