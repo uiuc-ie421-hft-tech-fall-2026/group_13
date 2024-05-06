@@ -1,5 +1,0 @@
-#ApiSymbol, PriceMultiplier (double), GroupCode, MSID (int),SecurityID (int) for Binary or optional NativeSymbol (string) for FIX
-/ZS 21H,0.1,ZS,70,705934
-/ZSH1-ZSF2,0.1,ZS,70,73629
-/ES 21H,0.01,ES,64,4931
-/ES 21Z,0.01,ES,64,9016
