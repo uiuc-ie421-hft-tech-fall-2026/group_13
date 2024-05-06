@@ -1,0 +1,25 @@
+var searchData=
+[
+  ['effective_5ftime_1210',['effective_time',['../dc/d97/class_r_c_m_1_1_strategy_studio_1_1_price_band_event_msg.html#aa115b6ac783a910c41ae6557a34ffe44',1,'RCM::StrategyStudio::PriceBandEventMsg']]],
+  ['emplace_1211',['Emplace',['../db/dbc/class_r_c_m_1_1_strategy_studio_1_1_utilities_1_1_safe_queue.html#a158a6fcff64de539fbb32661acdcfef5',1,'RCM::StrategyStudio::Utilities::SafeQueue']]],
+  ['empty_1212',['empty',['../db/dbc/class_r_c_m_1_1_strategy_studio_1_1_utilities_1_1_safe_queue.html#a7d10b46dee6c201102490df4b25c1c3e',1,'RCM::StrategyStudio::Utilities::SafeQueue']]],
+  ['enabled_5fcancel_5fon_5fstop_5fflag_1213',['enabled_cancel_on_stop_flag',['../d9/d44/class_r_c_m_1_1_strategy_studio_1_1_strategy.html#ac63638bd829b57b803b32512effdef65',1,'RCM::StrategyStudio::Strategy']]],
+  ['enabled_5fpost_5fclose_5fdata_5fflag_1214',['enabled_post_close_data_flag',['../d9/d44/class_r_c_m_1_1_strategy_studio_1_1_strategy.html#aa0a257423c690a0e48101675c533b10b',1,'RCM::StrategyStudio::Strategy']]],
+  ['enabled_5fpost_5fclose_5ftrade_5fflag_1215',['enabled_post_close_trade_flag',['../d9/d44/class_r_c_m_1_1_strategy_studio_1_1_strategy.html#aa89db6bef42cdb47c421a0a5602a1143',1,'RCM::StrategyStudio::Strategy']]],
+  ['enabled_5fpre_5fopen_5fdata_5fflag_1216',['enabled_pre_open_data_flag',['../d9/d44/class_r_c_m_1_1_strategy_studio_1_1_strategy.html#a7368eb9e5f309514861438cd6ac7a2fc',1,'RCM::StrategyStudio::Strategy']]],
+  ['enabled_5fpre_5fopen_5ftrade_5fflag_1217',['enabled_pre_open_trade_flag',['../d9/d44/class_r_c_m_1_1_strategy_studio_1_1_strategy.html#a64afbfb9ebd0dde9ec51b732bd980c6b',1,'RCM::StrategyStudio::Strategy']]],
+  ['end_5ffire_5ftime_1218',['end_fire_time',['../d3/d6d/class_r_c_m_1_1_strategy_studio_1_1_scheduled_event_msg.html#adb72f6bd5f7583cba309474aa0b4f82c',1,'RCM::StrategyStudio::ScheduledEventMsg']]],
+  ['entity_1219',['entity',['../db/d09/class_r_c_m_1_1_strategy_studio_1_1_news_event_msg.html#a1bac7ab58b5f85c020105d98e11eef74',1,'RCM::StrategyStudio::NewsEventMsg::entity()'],['../de/d7e/class_r_c_m_1_1_strategy_studio_1_1_sentiment_activity_event_msg.html#a2b65f30e7eb4fb519265a36c21d62f60',1,'RCM::StrategyStudio::SentimentActivityEventMsg::entity()'],['../d5/d68/class_r_c_m_1_1_strategy_studio_1_1_sentiment_event_msg.html#a34d5b6eec9998371d80152236897d25b',1,'RCM::StrategyStudio::SentimentEventMsg::entity()']]],
+  ['entry_5fquantity_1220',['entry_quantity',['../db/d50/class_r_c_m_1_1_strategy_studio_1_1_trade_report.html#a8d37bd99e1f8bd1913289107f37951fe',1,'RCM::StrategyStudio::TradeReport']]],
+  ['entry_5ftime_1221',['entry_time',['../db/d50/class_r_c_m_1_1_strategy_studio_1_1_trade_report.html#a8ce1a554627923c5e0d69afd8d43731b',1,'RCM::StrategyStudio::TradeReport']]],
+  ['equals_1222',['Equals',['../d8/dfe/class_r_c_m_1_1_strategy_studio_1_1_strategy_param.html#aca9845264f94dd54d2aee0841a5b7132',1,'RCM::StrategyStudio::StrategyParam::Equals(const boost::any &amp;datum) const'],['../d8/dfe/class_r_c_m_1_1_strategy_studio_1_1_strategy_param.html#a46c54bbd86f1121f545e0eda6c448cfb',1,'RCM::StrategyStudio::StrategyParam::Equals(const T &amp;datum) const']]],
+  ['equalsdate_1223',['EqualsDate',['../df/d92/struct_r_c_m_1_1_strategy_studio_1_1_daily_pnl_snapshot.html#a82124fd4c9aa4d098e54247f0b215d44',1,'RCM::StrategyStudio::DailyPnlSnapshot']]],
+  ['event_5flistener_5fname_1224',['event_listener_name',['../d3/dd3/class_r_c_m_1_1_strategy_studio_1_1_i_event_callback.html#a7dfe7aefa4a2e3ef93e6515bb86b18d1',1,'RCM::StrategyStudio::IEventCallback']]],
+  ['exec_5fid_1225',['exec_id',['../df/dc5/struct_r_c_m_1_1_strategy_studio_1_1_fill_info.html#ad1fdbd609ebc3bc2f99d19de34a66ce4',1,'RCM::StrategyStudio::FillInfo']]],
+  ['execution_5fcosts_1226',['execution_costs',['../d4/d20/class_r_c_m_1_1_strategy_studio_1_1_i_portfolio_tracker.html#a75d8f91983dabd4cec6ad635f60cc151',1,'RCM::StrategyStudio::IPortfolioTracker::execution_costs()'],['../d4/d77/class_r_c_m_1_1_strategy_studio_1_1_i_position_record.html#a2359e28db45ef6de31adafa7ac135289',1,'RCM::StrategyStudio::IPositionRecord::execution_costs()']]],
+  ['exercise_5fstyle_1227',['exercise_style',['../dc/d94/class_r_c_m_1_1_strategy_studio_1_1_market_models_1_1_option.html#a114214b423c5888b552c4f49c5140cbb',1,'RCM::StrategyStudio::MarketModels::Option']]],
+  ['exit_5ftime_1228',['exit_time',['../db/d50/class_r_c_m_1_1_strategy_studio_1_1_trade_report.html#aad857888df8f4f606c458a6391e6476f',1,'RCM::StrategyStudio::TradeReport']]],
+  ['expected_5fleg_5fcount_1229',['expected_leg_count',['../d9/d34/class_r_c_m_1_1_strategy_studio_1_1_external_fill_event_msg.html#abc1fe29e6c9478d4a9e5821f0ce984a6',1,'RCM::StrategyStudio::ExternalFillEventMsg']]],
+  ['expiration_5fdate_1230',['expiration_date',['../dc/d94/class_r_c_m_1_1_strategy_studio_1_1_market_models_1_1_option.html#abe483af89ce48aa300097ac003066eb1',1,'RCM::StrategyStudio::MarketModels::Option']]],
+  ['expiry_5fdate_1231',['expiry_date',['../d7/dad/class_r_c_m_1_1_strategy_studio_1_1_market_models_1_1_future.html#a724b4689cf1cee45a0d5cc762f021209',1,'RCM::StrategyStudio::MarketModels::Future']]]
+];

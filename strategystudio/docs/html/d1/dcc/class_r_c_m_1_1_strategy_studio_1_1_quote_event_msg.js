@@ -1,0 +1,27 @@
+var class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg =
+[
+    [ "QuoteEventMsg", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a20251338228e01ce70b340e2a9f69039", null ],
+    [ "QuoteEventMsg", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a2b14e1373d5f3ed37142082178d48442", null ],
+    [ "QuoteEventMsg", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a17b7be6df86376b475cad61feb9d1038", null ],
+    [ "QuoteEventMsg", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a90b7494d616eacee983fc9a06aaf5620", null ],
+    [ "QuoteEventMsg", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#aef74582674e2cdc9f6b6bb6678d6e9df", null ],
+    [ "QuoteEventMsg", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a85373f98674af71685a4d512559cc92f", null ],
+    [ "adapter_time", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a6eab92afc1f331bd164f5eaf4c973724", null ],
+    [ "feed_handler_time", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#acf54eaaa2647be8f3e37ceffca91d297", null ],
+    [ "FeedOnlyHasNBBOQuotes", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a984020723d8ece9dbd294d649afce8df", null ],
+    [ "instrument", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#af9ed6c6769731f95b9a04d81856141c2", null ],
+    [ "IsConsolidated", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a8d9b2c680299dd571659227cadff37e5", null ],
+    [ "IsDirect", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#ae7f210922d37c8c62ac46976d6bf8e1a", null ],
+    [ "IsFromDepth", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a4fa6a81b6030499f1f2d7ba2f481232e", null ],
+    [ "IsTopQuote", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a0f8a6082cbb6d1e9521c44160a05854e", null ],
+    [ "market_center_id", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a9e172b4e7825e810fa36dbf1be6d8677", null ],
+    [ "name", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a30fbcb43833366cee39c8f46c428a62b", null ],
+    [ "nbbo", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a084eb2efd35d12315ff9964870134126", null ],
+    [ "quote", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#aa1f9c496404f01ea1b896dd4acd1b4df", null ],
+    [ "quote_feed_type", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#af9736654c41f920f45a81f1aaa5e2e98", null ],
+    [ "set_quote_feed_type", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a63ed9168e922071ee4204f02971f15bc", null ],
+    [ "source_time", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a833ab2d3d4331a77818c881423ea2695", null ],
+    [ "update_type", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a3ef885e39ff2ccc1efc537307ae7885c", null ],
+    [ "updates_nbbo", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a5e3bd2e50fdba6c66148836610d89b3b", null ],
+    [ "updates_top", "d1/dcc/class_r_c_m_1_1_strategy_studio_1_1_quote_event_msg.html#a93d3afd0943480ae4b2fa91bab4654e3", null ]
+];

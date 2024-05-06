@@ -1,0 +1,45 @@
+<cmeilinkbinarysessions version='1' heartbeatinterval='30' reconnectinterval='60' > <!-- optional attribute: symbology='spryware' -->
+    <cmeilinkbinarysession port='xxxxx' strategystudioaccount='SN1FRM' sessionid='SN1' firm='FRM' account='defaulttag1' location='US,ST' operatorid='defaulttag50' accesskeyid='' secretkey='' custordercapacity='4' custorderhandlinginst='Y' clearingaccounttype='0' >
+        <oesgw msid='12' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='50' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='52' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='54' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='56' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='58' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='60' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='64' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='68' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='70' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='72' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='74' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='76' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='78' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='80' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='82' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='84' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='88' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='99' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+    </cmeilinkbinarysession>
+
+    <cmeilinkbinarysession port='xxxxx' strategystudioaccount='SN2FRM' sessionid='SN2' firm='FRM' account='defaulttag1' location='US,ST' operatorid='defaulttag50' accesskeyid='' secretkey='' custordercapacity='4' custorderhandlinginst='Y' clearingaccounttype='0' >
+        <oesgw msid='12' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='50' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='52' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='54' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='56' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='58' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='60' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='64' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='68' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='70' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='72' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='74' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='76' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='78' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='80' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='82' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='84' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='88' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+        <msgw msid='99' primaryhost='xxx.xxx.xxx.xxx' secondaryhost='xxx.xxx.xxx.xxx' />
+    </cmeilinkbinarysession>
+</cmeilinkbinarysessions>

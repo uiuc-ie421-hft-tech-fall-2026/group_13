@@ -1,0 +1,54 @@
+<!--
+
+This file specifies which default adapters to include when registering for market data without specifying an adapter name in the event register API. Default adapters can by specified by
+particular market type. For any market_type not configured in this file, the server config file's PRIMARY_ADAPTER serves as a fallback.
+
+For futures markets, default adapters can optionally be configured for product specific use. Registration logic will first search for adapters that list the product+market_type, 
+and if no adapter is specified for the individual product, it will then search adapters that list the market_type without enumerating individual products.
+
+Caution: The server allows for multiple adapters to be configured for a symbol, in case separate adapters supply data from different FEED_TYPE's or for different tick types. 
+Take care not to configure multiple adapters for the same product or market_type if the adapters are configured to supply duplicate data.
+
+-----
+
+<mdadapters> attributes:
+    * version - required
+
+    <adapters> attributes:
+        * name - required, name of the adapter
+        * isactive - optional (default true) - skipped as a default adapter for the 
+        
+        <market_type> attributes:
+            * name - required
+            
+            <product> attributes:
+                * name - required root symbol
+-->
+
+<mdadapters version='1'>
+
+    <adapter name='LimeAdapter'>
+        <market_type name='US_EQUITIES' />
+    </adapter>
+    
+    <adapter name='ActivAdapter'>
+        <market_type name='US_EQUITY_OPTIONS' />
+        <market_type name='ICE'/>
+    </adapter>
+
+    <adapter name='SprywareAdapter'>
+        <market_type name='ICE'>
+            <product name = "L" />
+            <product name = "I" />
+            <product name = "R" />
+            <product name = "S" />
+            <product name = "Z" />
+        </market_type>
+        <market_type name='EURONEXT_FUTURES' />
+    </adapter>
+
+    <adapter name='CMEAdapter'>
+        <market_type name='GLOBEX' />
+    </adapter>
+
+</mdadapters>

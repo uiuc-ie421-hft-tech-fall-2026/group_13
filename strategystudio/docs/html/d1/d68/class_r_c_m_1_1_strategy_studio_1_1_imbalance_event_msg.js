@@ -1,0 +1,26 @@
+var class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg =
+[
+    [ "ImbalanceEventMsg", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#ae86a7ebfa8e50185e34d9562df5fade2", null ],
+    [ "ImbalanceEventMsg", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a392df4c291ce4bfeb306d8b4f4ab598d", null ],
+    [ "adapter_time", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a1b9b7328802b82a5fb7e1c98f93db87f", null ],
+    [ "auction_type", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a612cc9b405c90b30f8cfbe0ba18d107e", null ],
+    [ "clearing_price", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#adbc9c3dfa0092049ee13395f06907616", null ],
+    [ "clearing_price2", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a37df583826e610e5260ccff07a4c4df4", null ],
+    [ "feed_handler_time", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a0638ce7951452223b8dac260f1ce0bcb", null ],
+    [ "feed_type", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a3354f93fc4c4411cca423247cf916d16", null ],
+    [ "imbalance_size", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a5264c54ed264c2ed2ab600c7ed262bb4", null ],
+    [ "imbalance_size2", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#acd921ee337440c02b0cbdad4eda42de7", null ],
+    [ "instrument", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a6f72c6e4e4d4f98a42b8ad32fa563393", null ],
+    [ "market_center", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a42efd1654818443d860b2956dbb60274", null ],
+    [ "matched_quantity", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a959f627ae7943882b7914779f30e705c", null ],
+    [ "name", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a3526be1d2330707d452003e4632d8612", null ],
+    [ "reference_price", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a9cee55aed692d9d15458ffad83de2038", null ],
+    [ "set_auction_type", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a596844c35c84864594a25b5043198e6e", null ],
+    [ "set_clearing_price", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#aa3aee8aa1463171bb89fd79e2bad4899", null ],
+    [ "set_clearing_price2", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a221e4ed31ee5ebf36248c7bbb216bc8b", null ],
+    [ "set_imbalance_size", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a7b63a5e2da6fd03c6994f437bcb25aa9", null ],
+    [ "set_imbalance_size2", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#adf53f58cd93b0e82b61e31778f746d11", null ],
+    [ "set_matched_quantity", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a828443dee054082f504eea063c5a4ebf", null ],
+    [ "set_reference_price", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a07bea96742009d5f302fa4d3d94b8537", null ],
+    [ "source_time", "d1/d68/class_r_c_m_1_1_strategy_studio_1_1_imbalance_event_msg.html#a4922defe161828b9267ae69d8719b7d6", null ]
+];
