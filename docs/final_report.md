@@ -2,7 +2,7 @@
 
 Copyright 2023 University of Illinois Board of Trustees. All Rights Reserved. Licensed under the MIT license.
 
-This project facilitates the deployment of OneTick software on a server, automating the deployment and logging of a OneTick server on a Vagrant VM. Currently, the project supports the integration of historical IEX data.
+This project facilitates the deployment of OneTick software on a server, automating the deployment and logging of a OneTick server on a Vagrant VM. We also support backtesting integration with Strategy studio for both Trades and Quotes.
 
 ## Project Members
 
@@ -13,6 +13,12 @@ This project facilitates the deployment of OneTick software on a server, automat
 * **Prathmesh Rathod**: Prathmesh is a 2nd year Master's student at the University of Illinois. You can find Prathmesh on [LinkedIn](https://www.linkedin.com/in/prathmesh-rathod/).
 
 ## Server
+
+In this section, we'll explain how to set up the OneTick server. To proceed, you'll need the following:
+1. Vagrant
+2. Virtual Box
+3. Access to the OneTick server files, which are available at [OneTick Software](https://ftp.onetick.com/). Please note that these files are password protected.
+4. Contact OneTick support to obtain the license file.
 
 ### Setup
 
@@ -84,9 +90,67 @@ Use the following template to set up a historical database. Copy the snippet bel
 
 ### Downloading and Loading Data
 
+OneTick supports automatic loading of various historical stock market data such as NASDAQ, CME, NYSE etc. However, these are not freely available. So, we use historical IEX data that is freely available at [IEX Market Data](https://iextrading.com/trading/market-data/). Currently, we support the parsing of the IEX DEEP data.
+
 #### IEX Data
 
-Downloading, parsing, and loading instructions for IEX data are stored in `parser/IEX`.
+## IEX Parser
+
+This IEX Parser offers several key benefits:
+
+* **High-performance parsing**: Significantly faster than Python parsers
+* **Multi-timestamp support**: Provides three timestamps for each event:
+	+ **Event timestamp** (from the matching engine)
+	+ **Packet send timestamp**
+	+ **Packet capture timestamp**
+
+### Usage
+
+- **download_parse_load.sh**: Use this script to download, parse, and load data to OneTick. Edit the database name, start date, and end date within the script.
+
+### Filtering Symbols
+
+The script can filter for only interested symbols by changing `sym.txt` and adding the interested symbols per line (leave a blank line at the end).
+
+To parse all symbols, change to `--symbols ALL` in [`download_parse_load.sh`](/server/parsers/IEX/download_parse_load.sh).
+
+### Split Files
+
+To split the parsed files by the symbol letter, change the `--split` flag in [`download_parse_load.sh`](/server/parsers/IEX/download_parse_load.sh) to `True`. This will produce 52 files, 26 for each alphabet for trades and 26 for price level updates.
+
+### Parsed output format
+
+We parse two types of messages:
+Certainly! Here's the Markdown block aligned:
+
+
+* #### Trade Report Messages
+
+    Trades are saved into `<date>_trd.csv`. The output looks like this:
+
+    ```
+    Packet Capture Time,Packet Send Time,Message ID,IEX Timestamp,Tick Type,Symbol,Size,Price,Trade ID,Sale Condition
+    1696248274476274944,1696248274476249406,60091,1696248274475865577,T,MSFT,10,316.350000,2275739,EXTENDED_HOURS|ODD_LOT
+    1696248522899780096,1696248522899762796,70817,1696248522899669709,T,AAPL,20,171.410000,2683260,EXTENDED_HOURS|ODD_LOT
+    ```
+
+* #### Price Level Updates
+
+    Price level updates are saved as `<date>_prl.csv`. The output looks like this:
+
+    ```
+    Packet Capture Time,Packet Send Time,Message ID,IEX Timestamp,Tick Type,Symbol,Price,Size,Record Type,Flag,ASK
+    1696248000327041024,1696248000326948634,45631,1696248000184809932,PRL,MSFT,348.000000,20,R,1,1
+    1696249295813316096,1696249295813302703,104927,1696249295813269151,PRL,AAPL,171.130000,243,R,1,1
+    ```
+
+### Source Directory
+
+The `src` directory houses the Python and C++ files utilized by the bash scripts. For a brief overview, refer to [src_Readme](/server/parsers/IEX/src/README.md).
+
+### Data Directory
+
+The `data` directory contains two subdirectories: `iex_downloads` (default location for raw IEX data) and `one_tick_parsed` (default directory for parsed data).
 
 #### Text Files
 
