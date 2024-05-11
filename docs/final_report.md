@@ -92,11 +92,10 @@ Use the following template to set up a historical database. Copy the snippet bel
 
 OneTick supports automatic loading of various historical stock market data such as NASDAQ, CME, NYSE etc. However, these are not freely available. So, we use historical IEX data that is freely available at [IEX Market Data](https://iextrading.com/trading/market-data/). Currently, we support the parsing of the IEX DEEP data.
 
-#### IEX Data
 
-## IEX Parser
+#### IEX Parser and Loader
 
-This IEX Parser offers several key benefits:
+Our [IEX Parser](server\parsers\IEX\src\iex_parser.cpp) offers several key benefits:
 
 * **High-performance parsing**: Significantly faster than Python parsers
 * **Multi-timestamp support**: Provides three timestamps for each event:
@@ -104,21 +103,23 @@ This IEX Parser offers several key benefits:
 	+ **Packet send timestamp**
 	+ **Packet capture timestamp**
 
-### Usage
+Below we give a quick start guide and in next section we give a detailed explanation of the source files underlying the IEX Parser.
+
+#### Usage
 
 - **download_parse_load.sh**: Use this script to download, parse, and load data to OneTick. Edit the database name, start date, and end date within the script.
 
-### Filtering Symbols
+#### Filtering Symbols
 
 The script can filter for only interested symbols by changing `sym.txt` and adding the interested symbols per line (leave a blank line at the end).
 
 To parse all symbols, change to `--symbols ALL` in [`download_parse_load.sh`](/server/parsers/IEX/download_parse_load.sh).
 
-### Split Files
+#### Split Files
 
 To split the parsed files by the symbol letter, change the `--split` flag in [`download_parse_load.sh`](/server/parsers/IEX/download_parse_load.sh) to `True`. This will produce 52 files, 26 for each alphabet for trades and 26 for price level updates.
 
-### Parsed output format
+#### Parsed output format
 
 We parse two types of messages:
 Certainly! Here's the Markdown block aligned:
@@ -144,9 +145,67 @@ Certainly! Here's the Markdown block aligned:
     1696249295813316096,1696249295813302703,104927,1696249295813269151,PRL,AAPL,171.130000,243,R,1,1
     ```
 
-### Source Directory
+### IEX Parser source code
 
-The `src` directory houses the Python and C++ files utilized by the bash scripts. For a brief overview, refer to [src_Readme](/server/parsers/IEX/src/README.md).
+In this section, we explain the inner details of our IEX parser. Currently, we only parse Trade report messages and Price level updates. However, it is very straightforward to add other message types. Simply add the message type in [decode_messages.cpp](\group_03_project\server\parsers\IEX\src\decode_messages.cpp) (see [IEX DEEP SPECIFICATIONS][2])and then call the parsing function in [iex_parser.cpp](\group_03_project\server\parsers\IEX\src\iex_parser.cpp).
+
+
+**IEX Parser**
+=============================
+
+The file `iex_parser.cpp` is a  C++ parser designed to efficiently extract data from DEEP pcap files provided by the Investors Exchange (IEX). Currently, it supports the parsing of:
+
+* **Trade report messages**
+* **Price level updates**
+
+### Compilation
+To compile the program, ensure you have a C++ compiler installed (e.g., g++). Execute the following command:
+
+```bash
+g++ /vagrant/utils/logger.cpp /vagrant/parsers/IEX/src/decode_messages.cpp /vagrant/parsers/IEX/src/iex_parser.cpp -o /vagrant/parsers/IEX/src/iex_parser.out
+```
+This is dependent on the [`logger.cpp`](\group_03_project\server\utils\logger.cpp) file. If you do not wish to use logger, simply remove all the logging line and compile just the parser. The file 
+
+### How to Use
+To utilize the parser, furnish the input pcap file and the output CSV file as command-line arguments:
+
+```bash
+gunzip -d -c input.pcap.gz | tcpdump -r - -w - -s 0 | /vagrant/parsers/IEX/src/iex_parser.out /dev/stdin output_folder symbol
+```
+
+- input.pcap.gz: The path to the pcap.gz file containing IEX market data.
+- output_folder: The path to the folder to save parsed csv files
+- symbol:
+            `ALL` for parsing all symbols or
+            For select symbols, a path to a .txt file with each line a new symbol
+
+### Output
+
+The resulting CSV file includes parsed trade reports and price level updates (see [Parser README](/group_03_project/server/parsers/IEX/README.md)). If these files become too large to manage, you can utilize iex_parser_split.cpp to divide the files based on the initial letter of the symbol.
+
+**Download and Parse**
+======================
+
+The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth of Book) data for a specified range of dates and symbols, parses the downloaded pcap files, and cleans the data for further analysis. The download portion relies on the `download_dates` function, which is part of the `download_iex_pcaps.py` file (see src folder).
+
+### How to use
+
+```bash
+python3 download_and_parse.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory --symbol {symbol}
+```
+
+- --start-date: The start date for the data download range.
+- --end-date: The end date for the data download range.
+- --download-dir: Directory where the downloaded pcap files will be stored.
+- --symbol: `ALL` for all symbols or a path to a .txt file with each line a new symbol
+
+The `download_dates` function from `download_iex_pcaps` is **used to download pcap files**. 
+To simply use this function run the following line in your python file:
+```python
+download_dates(download_dir, current_date_str, current_date_str, 'DEEP')
+```
+**After parsing**, original pcap files are **removed** to conserve space. 
+
 
 ### Data Directory
 
