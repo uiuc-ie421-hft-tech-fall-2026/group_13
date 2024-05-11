@@ -147,26 +147,24 @@ Certainly! Here's the Markdown block aligned:
 
 ### IEX Parser source code
 
-In this section, we explain the inner details of our IEX parser. Currently, we only parse Trade report messages and Price level updates. However, it is very straightforward to add other message types. Simply add the message type in [decode_messages.cpp](\group_03_project\server\parsers\IEX\src\decode_messages.cpp) (see [IEX DEEP SPECIFICATIONS][2])and then call the parsing function in [iex_parser.cpp](\group_03_project\server\parsers\IEX\src\iex_parser.cpp).
+In this section, we explain the inner details of our IEX parser. Currently, we only parse Trade report messages and Price level updates. However, it is very straightforward to add other message types. Simply add the message type in [`decode_messages.cpp`](\group_03_project\server\parsers\IEX\src\decode_messages.cpp) (see [IEX DEEP SPECIFICATIONS][2])and then call the parsing function in [`iex_parser.cpp`](\group_03_project\server\parsers\IEX\src\iex_parser.cpp).
 
 
-**IEX Parser**
-=============================
 
-The file `iex_parser.cpp` is a  C++ parser designed to efficiently extract data from DEEP pcap files provided by the Investors Exchange (IEX). Currently, it supports the parsing of:
+The file [`iex_parser.cpp`](\group_03_project\server\parsers\IEX\src\iex_parser.cpp) is a  C++ parser designed to efficiently extract data from DEEP pcap files provided by the Investors Exchange (IEX). Currently, it supports the parsing of:
 
 * **Trade report messages**
 * **Price level updates**
 
-### Compilation
+#### Compilation
 To compile the program, ensure you have a C++ compiler installed (e.g., g++). Execute the following command:
 
 ```bash
 g++ /vagrant/utils/logger.cpp /vagrant/parsers/IEX/src/decode_messages.cpp /vagrant/parsers/IEX/src/iex_parser.cpp -o /vagrant/parsers/IEX/src/iex_parser.out
 ```
-This is dependent on the [`logger.cpp`](\group_03_project\server\utils\logger.cpp) file. If you do not wish to use logger, simply remove all the logging line and compile just the parser. The file 
+This is dependent on the [`logger.cpp`](\group_03_project\server\utils\logger.cpp) file. If you do not wish to use logger, simply remove all the logging line and compile just the parser. The file [`decode_messages.cpp`](\group_03_project\server\parsers\IEX\src\decode_messages.cpp) contains the parsing schema for the trade report messages and price level updates. If you would like to parse other messages from IEX, simply add the parsing code in [`decode_messages.cpp`](\group_03_project\server\parsers\IEX\src\decode_messages.cpp) and call the function in [`iex_parser.cpp`](\group_03_project\server\parsers\IEX\src\iex_parser.cpp).
 
-### How to Use
+#### How to Use
 To utilize the parser, furnish the input pcap file and the output CSV file as command-line arguments:
 
 ```bash
@@ -179,7 +177,7 @@ gunzip -d -c input.pcap.gz | tcpdump -r - -w - -s 0 | /vagrant/parsers/IEX/src/i
             `ALL` for parsing all symbols or
             For select symbols, a path to a .txt file with each line a new symbol
 
-### Output
+#### Output
 
 The resulting CSV file includes parsed trade reports and price level updates (see [Parser README](/group_03_project/server/parsers/IEX/README.md)). If these files become too large to manage, you can utilize iex_parser_split.cpp to divide the files based on the initial letter of the symbol.
 
@@ -217,7 +215,7 @@ Use `/vagrant/OMD/one_market_data/one_tick/bin/ascii_loader_daily.exe` to load d
 
 Note that this script can load multiple symbols, tick types from a single or multiple files. It has features for multi-threaded workloads. Refer to the OneTick documentation for further information.
 
-# IEX-PCAP file format
+### IEX-PCAP file format
 
 Every PCAP file begins with a global PCAP header. 
 For IEX, the magic number is `d4 c3 b2 a1` and the link type is ethernet `01 00 00 00` (see [PCAP FILE SPECIFICATIONS][3]).
@@ -257,7 +255,7 @@ Below we summarize the above in a diagram.
 >   - IEX message 2
 
 
-### Reading the First 500 Bytes from IEX DEEP File for 14 Sep 2023
+#### Reading the First 500 Bytes from IEX DEEP File for 14 Sep 2023
 
 1. **Global PCAP Header (24 bytes)**:
    - `d4 c3 b2 a1 | 02 00 | 04 00 | 00 00 00 00 | 00 00 00 00`
