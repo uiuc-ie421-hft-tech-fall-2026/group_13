@@ -15,8 +15,8 @@ This project facilitates the deployment of OneTick software on a server, automat
 ## Server
 
 In this section, we'll explain how to set up the OneTick server. To proceed, you'll need the following:
-1. Vagrant
-2. Virtual Box
+1. Vagrant (see [instructions](https://gitlab.engr.illinois.edu/ie421_high_frequency_trading_spring_2024/ie421_hft_spring_2024_group_03/group_03_project/-/blob/main/docs/vagrant_setup.pptx?ref_type=heads))
+2. Virtual Box (see [instructions](https://gitlab.engr.illinois.edu/ie421_high_frequency_trading_spring_2024/ie421_hft_spring_2024_group_03/group_03_project/-/blob/main/docs/vagrant_setup.pptx?ref_type=heads))
 3. Access to the OneTick server files, which are available at [OneTick Software](https://ftp.onetick.com/). Please note that these files are password protected.
 4. Contact OneTick support to obtain the license file.
 
