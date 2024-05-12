@@ -28,9 +28,9 @@ To set up this project, follow these steps:
    vagrant ssh
    ```
 
-5. Download the server file `one_market_data_server_64_gcc4.8_Linux_x86_64.tar.gz` from the OneTick website and copy it to the `group_03_project/server/` folder.
+5. Download the server file [`one_market_data_server_64_gcc4.8_Linux_x86_64.tar.gz`](https://uofi.box.com/s/o8exzjngwa2qck39wg45q9c1wltcd9z8) from the OneTick website and copy it to the `group_03_project/server/` folder.
 
-6. Download the license file `onetickdb.zip` and copy it to the `group_03_project/server/` folder. Refer to the OneTick documentation on how to obtain a license.
+6. Download the license file [`onetickdb.zip`](https://uofi.box.com/s/gs9mlcxa6psur441j6g4maew1dy52c7k) and copy it to the `group_03_project/server/` folder. Refer to the OneTick documentation on how to obtain a license.
 
 7. Run the following command to set up the OneTick Database:
 
