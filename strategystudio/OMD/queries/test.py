@@ -4,7 +4,7 @@ import sys
 import statistics
 
 
-dir_home = '/vagrant/strategystudioubuntu2004/OMD' # set appropriately for your machine, e.g. 'C:/onetick'
+dir_home = '/home/vagrant/oneTickClient/OMD' # set appropriately for your machine, e.g. 'C:/onetick'
 dir_python_lib = f'/usr/bin/python3.8' # point to Python distribution on your local machine, e.g. 'C:/Python36'
 dir_onetick = f'{dir_home}/one_market_data/one_tick' # point to OneTick distribution on your local machine
 dir_onetick_bin = f'{dir_onetick}/bin'
