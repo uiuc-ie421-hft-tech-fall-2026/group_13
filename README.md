@@ -32,26 +32,26 @@ To set up a Strategy Studio VM with the OneTick client, refer to the instruction
 - **CI/CD Tools**: (Specific tools to be decided)
 - **Data Sources**: IEX data, OneTick SIP data
 
-# Team Contributions
 
-## Venkata Sai Narayana Bavisetty (Sai) - Team Leader
-- **Responsibilities**:
-    - Contribute to coding efforts across the project.
-    - Develop and execute queries for the OneTick database.
-    - Lead the creation and maintenance of project documentation.
-    - Engage in data collection (DC) and modeling to support project objectives.
-    - Act as the primary maintainer, coding leader, and coordinator for the project, ensuring seamless communication and integration of work across the team.
 
-## Karthik Vasu
-- **Responsibilities**:
-    - Contribute to coding efforts, with a focus on robustness and efficiency.
-    - Develop and execute queries for the OneTick database, ensuring accurate and timely data retrieval.
-    - Participate in the creation of project documentation, including technical guides and user manuals.
-    - Engage in data collection and modeling to enhance the project's analytical capabilities.
+## Team Contributions
 
-## Prathmesh Rathod
-- **Responsibilities**:
-    - Specialize in managing and optimizing the OneTick database, ensuring its performance and reliability for the project's needs.
-    - Contribute to coding efforts, particularly in database interaction and data processing scripts.
-    - Assist in the development and maintenance of project documentation, focusing on database management and operation sections.
-    - Play a key role in data collection and analysis, utilizing the OneTick database's capabilities to support project objectives.
+### Venkata Sai Narayana Bavisetty - Team Leader
+  - Optimized the IEX parser code for efficient performance.
+  - Contributed to cleaning the codebase and added comments for readability.
+  - Authored comprehensive Readme files to explain repository modules.
+  - Developed a logger module for convenient logging and debugging.
+  - Played a role in testing, debugging, and integrating SS for codebase stability.
+
+### Karthik Vasu 
+  - Spearheaded the development of a C++ parser for IEX data.
+  - Automated downloading, parsing, and loading of IEX data with versatile scripts.
+  - Debugged loading issues for seamless system functionality.
+  - Optimized system performance and scalability with best practices.
+
+
+### Prathmesh Rathod 
+  - Automated setup of the OneTick Server to streamline processes.
+  - Enhanced project clarity and navigability with detailed README files.
+  - Conducted thorough code reviews and testing to identify and resolve bugs.
+  - Created demo videos showcasing software capabilities and project functionality.
