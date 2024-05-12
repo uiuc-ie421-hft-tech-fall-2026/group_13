@@ -422,36 +422,23 @@ To check the connection between SS and OneTick, follow these steps:
 ## Team Contributions
 
 ### Venkata Sai Narayana Bavisetty 
-- **Code Optimization and Maintenance:**
   - Optimized the IEX parser code for efficient performance.
   - Contributed to cleaning the codebase and added comments for readability.
-- **Documentation and Communication:**
   - Authored comprehensive Readme files to explain repository modules.
-  - Reviewed OneTick and Strategy Studio documentation for deeper understanding.
-- **Logger Module Development:**
   - Developed a logger module for convenient logging and debugging.
-- **Testing and Debugging:**
   - Played a role in testing, debugging, and integrating SS for codebase stability.
 
 ### Karthik Vasu 
-- **Parser Development and Automation:**
   - Spearheaded the development of a C++ parser for IEX data.
   - Automated downloading, parsing, and loading of IEX data with versatile scripts.
-- **System Setup and Debugging:**
-  - Studied OneTick documentation for server and client setup.
   - Debugged loading issues for seamless system functionality.
-- **Optimization and Scalability:**
   - Optimized system performance and scalability with best practices.
 
 
 ### Prathmesh Rathod 
-- **Automation and Framework Enhancement:**
   - Automated setup of the OneTick Server to streamline processes.
   - Enhanced project clarity and navigability with detailed README files.
-- **Testing and Bug Resolution:**
   - Conducted thorough code reviews and testing to identify and resolve bugs.
-- **Communication and Documentation:**
-  - Communicated project progress effectively through team reports and videos.
   - Created demo videos showcasing software capabilities and project functionality.
 
 ## References
