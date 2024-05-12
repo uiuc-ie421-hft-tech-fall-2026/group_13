@@ -20,7 +20,24 @@ In this section, we'll explain how to set up the OneTick server. To proceed, you
 3. Access to the OneTick server files, which are available at [OneTick Software](https://ftp.onetick.com/). Please note that these files are password protected.
 4. Contact OneTick support to obtain the license file.
 
-### Data Directory
+Before continuing to the setup, we will briefly explain the subdriectories.
+
+### Directories and files
+
+1. dataloaders:
+2. OMD:
+3. parsers:
+4. data:
+5. src:
+6. tests:
+7. utils:
+
+
+Apart from these we have the following files:
+1. [OneTick_Server_performance.csv](\group_03_project\server\OneTick_Server_performance.csv)
+2. [setup.sh](\group_03_project\server\setup.sh)
+3. [.env](\group_03_project\server\.env)
+4. [Vagrantfile](\group_03_project\server\Vagrantfile)
 
 The `data` directory contains two subdirectories: `iex_downloads` (default location for raw IEX data) and `one_tick_parsed` (default directory for parsed data).
 
@@ -57,6 +74,8 @@ To set up this project, follow these steps:
    ```bash
    ./setup.sh
    ```
+
+   ![Alt text](image.png)
 
 ### Server Configuration
 
