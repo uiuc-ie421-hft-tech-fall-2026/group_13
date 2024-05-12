@@ -20,6 +20,10 @@ In this section, we'll explain how to set up the OneTick server. To proceed, you
 3. Access to the OneTick server files, which are available at [OneTick Software](https://ftp.onetick.com/). Please note that these files are password protected.
 4. Contact OneTick support to obtain the license file.
 
+### Data Directory
+
+The `data` directory contains two subdirectories: `iex_downloads` (default location for raw IEX data) and `one_tick_parsed` (default directory for parsed data).
+
 ### Setup
 
 To set up this project, follow these steps:
@@ -272,12 +276,11 @@ gunzip -d -c input.pcap.gz | tcpdump -r - -w - -s 0 | /vagrant/parsers/IEX/src/i
 
 The resulting CSV file includes parsed trade reports and price level updates (see [Parser README](/group_03_project/server/parsers/IEX/README.md)). If these files become too large to manage, you can utilize iex_parser_split.cpp to divide the files based on the initial letter of the symbol.
 
-**Download and Parse**
-======================
+#### Download and Parse
 
 The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth of Book) data for a specified range of dates and symbols, parses the downloaded pcap files, and cleans the data for further analysis. The download portion relies on the `download_dates` function, which is part of the `download_iex_pcaps.py` file (see src folder).
 
-### How to use
+##### How to use
 
 ```bash
 python3 download_and_parse.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory --symbol {symbol}
@@ -294,19 +297,6 @@ To simply use this function run the following line in your python file:
 download_dates(download_dir, current_date_str, current_date_str, 'DEEP')
 ```
 **After parsing**, original pcap files are **removed** to conserve space. 
-
-
-### Data Directory
-
-The `data` directory contains two subdirectories: `iex_downloads` (default location for raw IEX data) and `one_tick_parsed` (default directory for parsed data).
-
-#### Text Files
-
-Use `/vagrant/OMD/one_market_data/one_tick/bin/ascii_loader_daily.exe` to load daily data. Refer to `/vagrant/dataloaders/` for examples of the format file required and for example text data.
-
-Note that this script can load multiple symbols, tick types from a single or multiple files. It has features for multi-threaded workloads. Refer to the OneTick documentation for further information.
-
-
 
 ## Client Setup Instructions
 
