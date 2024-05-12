@@ -77,6 +77,13 @@ To set up this project, follow these steps:
 
    ![Alt text](image.png)
 
+   ![Alt text](image-1.png)
+
+   ![Alt text](image-2.png)
+
+   ![Alt text](image-3.png)
+
+   ![Alt text](image-4.png)
 ### Server Configuration
 
 1. Press Enter to keep all the default options.
