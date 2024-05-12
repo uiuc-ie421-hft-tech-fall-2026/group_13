@@ -29,6 +29,6 @@ If you don't have your own data and want to explore how OneTick works, follow th
 
 1. Copy the code within `<db>` tags from `example_locator.server` to `client_data/config/locator.server` in your OneTick installation. This specifies where to load the database and its name.
 2. Set the OneTick configuration: `export ONE_TICK_CONFIG=/vagrant/OMD/client_data/config/one_tick_config.txt`.
-3. Run: `/vagrant/OMD/one_market_data/one_tick/bin/ascii_loader_daily.exe -dbname EXAMPLE_20220801 -datadate 20220801 -format /vagrant/dataloaders/format.cfg -files /vagrant/dataloaders/example_data/IEX_20220801_example.csv`.
+3. Run: `/vagrant/OMD/one_market_data/one_tick/bin/ascii_loader_daily.exe -dbname IEX -datadate 20231002 -format /vagrant/dataloaders/format.cfg -files /vagrant/dataloaders/example_data/IEX_20231002_trd.csv`.
 4. This should load the file into the OneTick DB (you might need to navigate to the correct folder first). Happy data loading! 🚀📊
-5. To retrieve this data, simply run example.py contained in the `src` folder.
+5. To retrieve this data, simply run example.py contained in the [`src`](\group_03_project\server\src) folder.
