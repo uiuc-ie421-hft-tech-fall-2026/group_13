@@ -79,24 +79,21 @@ This should prompt a input to configure the server as shown below:
 ### Server Configuration
 
 1. Press Enter to keep all the default options.
+![Alt text](image-1.png)
 
 2. For Site ID, use your university name (UIUC).
 
-![Alt text](image-1.png)
-
 3. Use the default Host (onetickdb).
-
-![Alt text](image-2.png)
 
 4. For Server Port, it is recommended to use the default. If you choose a different port, make sure it is forwarded in the Vagrantfile. The default port is 40001.
 
 5. For Component Name, it is recommended to use the default (tick_server_1).
 
-![Alt text](image-3.png)
+![Alt text](image-2.png)
 
 6. You can add a database now by selecting option 1 or refer to the next section.
 
-![Alt text](image-4.png)
+![Alt text](image-3.png)
 
 7. To start the server, run the following command (replace `tick_server_1` with the component name from step 5):
 
