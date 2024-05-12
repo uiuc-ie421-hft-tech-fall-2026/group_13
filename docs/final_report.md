@@ -455,6 +455,7 @@ To check the connection between SS and OneTick, follow these steps:
 1. [IEX-TP specifications](https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4d3604199d7af121cfd3_IEX_Transport_Specification.pdf)
 2. [IEX DEEP specifications](https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4a1cb0d2bef3cbf36bcc_IEX%20DEEP%20Specification%20v1.08.pdf)
 3. [PCAP file specifications](https://datatracker.ietf.org/doc/html/draft-ietf-opsawg-pcap)
+4. [OneTick Academy](https://academy.onetick.com/)
 
 ## Acknowledgements
 
