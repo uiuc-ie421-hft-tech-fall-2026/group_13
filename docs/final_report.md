@@ -73,7 +73,8 @@ To set up this project, follow these steps:
    ```
 
 This should prompt a input to configure the server as shown below:
-![Alt text](image.png)
+<img src="image.png" alt="Alt text" width="300" height="200" />
+
    
 ### Server Configuration
 
