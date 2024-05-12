@@ -421,7 +421,7 @@ To check the connection between SS and OneTick, follow these steps:
 
 ## Team Contributions
 
-### Venkata Sai Narayana Bavisetty 
+### Venkata Sai Narayana Bavisetty - Team Leader
   - Optimized the IEX parser code for efficient performance.
   - Contributed to cleaning the codebase and added comments for readability.
   - Authored comprehensive Readme files to explain repository modules.
