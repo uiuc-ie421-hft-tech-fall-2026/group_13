@@ -330,7 +330,7 @@ OneTick offers client software for connecting to the OneTick server along with t
 
 ### Setting up the OneTick client on Linux
 
-1. Begin by downloading the `one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz` file from [OneTick Software](https://ftp.onetick.com/) into the Client directory. Please note that access to this website requires a password.
+1. Begin by downloading the [`one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz`](https://uofi.box.com/s/o8exzjngwa2qck39wg45q9c1wltcd9z8) file from [OneTick Software](https://ftp.onetick.com/) into the Client directory. Please note that access to this website requires a password.
 2. Extract the downloaded file using the following command:
    ```bash
    tar -zxvf <file.tar.gz> -C OMD
