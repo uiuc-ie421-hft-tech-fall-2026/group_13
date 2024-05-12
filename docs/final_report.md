@@ -72,6 +72,7 @@ To set up this project, follow these steps:
 7. Run the following command to set up the OneTick Database:
 
    ```bash
+   cd /vagrant
    ./setup.sh
    ```
 
