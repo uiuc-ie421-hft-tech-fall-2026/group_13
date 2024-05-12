@@ -132,7 +132,8 @@ Below we give a quick start guide and in a later section we give a detailed expl
 
 #### Usage
 
-- **download_parse_load.sh**: Use this script to download, parse, and load data to OneTick. Edit the database name, start date, and end date within the script.
+- **download_parse_load.sh**: Use this script to download, parse, and load data to OneTick. Edit the database name, start date, and end date within the script. Here is a sample output:
+![Alt text](image-5.png)
 
 #### Filtering Symbols
 
@@ -302,7 +303,7 @@ The resulting CSV file includes parsed trade reports and price level updates (se
 
 The `download_and_parse.py` script automates the downloading of IEX DEEPs (Depth of Book) data for a specified range of dates and symbols, parses the downloaded pcap files, and cleans the data for further analysis. The download portion relies on the `download_dates` function, which is part of the `download_iex_pcaps.py` file (see src folder).
 
-##### How to use
+To use this simply run:
 
 ```bash
 python3 download_and_parse.py --start-date YYYY-MM-DD --end-date YYYY-MM-DD --download-dir /path/to/download/directory --symbol {symbol}
@@ -420,27 +421,38 @@ To check the connection between SS and OneTick, follow these steps:
 
 ## Team Contributions
 
-### Venkata Sai Narayana Bavisetty (Sai) - Team Leader
-- **Responsibilities**:
-    - Contribute to coding efforts across the project.
-    - Develop and execute queries for the OneTick database.
-    - Lead the creation and maintenance of project documentation.
-    - Engage in data collection (DC) and modeling to support project objectives.
-    - Act as the primary maintainer, coding leader, and coordinator for the project, ensuring seamless communication and integration of work across the team.
+### Venkata Sai Narayana Bavisetty 
+- **Code Optimization and Maintenance:**
+  - Optimized the IEX parser code for efficient performance.
+  - Contributed to cleaning the codebase and added comments for readability.
+- **Documentation and Communication:**
+  - Authored comprehensive Readme files to explain repository modules.
+  - Reviewed OneTick and Strategy Studio documentation for deeper understanding.
+- **Logger Module Development:**
+  - Developed a logger module for convenient logging and debugging.
+- **Testing and Debugging:**
+  - Played a role in testing, debugging, and integrating SS for codebase stability.
 
-### Karthik Vasu
-- **Responsibilities**:
-    - Contribute to coding efforts, with a focus on robustness and efficiency.
-    - Develop and execute queries for the OneTick database, ensuring accurate and timely data retrieval.
-    - Participate in the creation of project documentation, including technical guides and user manuals.
-    - Engage in data collection and modeling to enhance the project's analytical capabilities.
+### Karthik Vasu 
+- **Parser Development and Automation:**
+  - Spearheaded the development of a C++ parser for IEX data.
+  - Automated downloading, parsing, and loading of IEX data with versatile scripts.
+- **System Setup and Debugging:**
+  - Studied OneTick documentation for server and client setup.
+  - Debugged loading issues for seamless system functionality.
+- **Optimization and Scalability:**
+  - Optimized system performance and scalability with best practices.
 
-### Prathmesh Rathod
-- **Responsibilities**:
-    - Specialize in managing and optimizing the OneTick database, ensuring its performance and reliability for the project's needs.
-    - Contribute to coding efforts, particularly in database interaction and data processing scripts.
-    - Assist in the development and maintenance of project documentation, focusing on database management and operation sections.
-    - Play a key role in data collection and analysis, utilizing the OneTick database's capabilities to support project objectives.
+
+### Prathmesh Rathod 
+- **Automation and Framework Enhancement:**
+  - Automated setup of the OneTick Server to streamline processes.
+  - Enhanced project clarity and navigability with detailed README files.
+- **Testing and Bug Resolution:**
+  - Conducted thorough code reviews and testing to identify and resolve bugs.
+- **Communication and Documentation:**
+  - Communicated project progress effectively through team reports and videos.
+  - Created demo videos showcasing software capabilities and project functionality.
 
 ## References
 
