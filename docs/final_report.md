@@ -312,11 +312,29 @@ Note that this script can load multiple symbols, tick types from a single or mul
 
 In this section, we will cover how to set up the Client to query the tick server.
 
-# OneTick client Linux setup
+### OneTick client Linux setup
 
-Download the client .tar .gz file from OneTick website. Run 
+1. Download the `one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz` file from [OneTick Software](https://ftp.onetick.com/). Note that this website is password protected. 
+2. Run 
+```
+tar -zxvf <file.tar.gz> -C OMD
+```
 
-`tar -zxvf <file.tar.gz> -C OMD`
+### Checking the installation
+
+1. First make sure that the tick server is running.
+2. Ensure that port forwarding is set up to the IP address hosting the Tick server:
+
+```bash
+ssh -p <tickserverport> -L 40001:localhost:40001 <tickserverIP>
+```
+3. Now simply run the sample queries in [`queries`](\group_03_project\client\OMD\queries). Edit the database name, symbol and dates as required.
+
+### Directories
+OMD : This directory is very the OneTick client will be installed. It has two subdirectories
+   1. Client_data : This directory contains information pertianing to the OneTick client. It has further subderectoies config, otqs  and scripts. The directory we will be concerned mainly with is the config directory as it contains the locations of the tickserver and the one_tick_config.txt which is crucial for OneTick to work.
+
+   2. queries: This directory contains a python script test.py that can used to check that client is working as intended.
 
 
 
