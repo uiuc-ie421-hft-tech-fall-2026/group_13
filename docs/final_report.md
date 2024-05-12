@@ -308,43 +308,44 @@ Note that this script can load multiple symbols, tick types from a single or mul
 
 
 
-## Client
+## Client Setup Instructions
 
-In this section, we will cover how to set up the Client to query the tick server.
+This section provides a guide on setting up the Client to query the tick server.
 
-### OneTick client Linux setup
+### Setting up the OneTick client on Linux
 
-1. Download the `one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz` file from [OneTick Software](https://ftp.onetick.com/). Note that this website is password protected. 
-2. Run 
-```
-tar -zxvf <file.tar.gz> -C OMD
-```
+1. Begin by downloading the `one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz` file from [OneTick Software](https://ftp.onetick.com/) into the Client directory. Please note that access to this website requires a password.
+2. Extract the downloaded file using the following command:
+   ```bash
+   tar -zxvf <file.tar.gz> -C OMD
+   ```
 
-### Checking the installation
+### Verifying the Installation
 
-1. First make sure that the tick server is running.
-2. Ensure that port forwarding is set up to the IP address hosting the Tick server:
+1. Before proceeding, ensure that the tick server is running.
+2. Set up port forwarding to the IP address hosting the Tick server using the following SSH command:
+   ```bash
+   ssh -p <tickserverport> -L 40001:localhost:40001 <tickserverIP>
+   ```
+3. To confirm the setup, execute the sample queries located in [`queries`](\group_03_project\client\OMD\queries). Adjust the database name, symbol, and dates as needed.
 
-```bash
-ssh -p <tickserverport> -L 40001:localhost:40001 <tickserverIP>
-```
-3. Now simply run the sample queries in [`queries`](\group_03_project\client\OMD\queries). Edit the database name, symbol and dates as required.
+### Directory Structure
 
-### Directories
-OMD : This directory is very the OneTick client will be installed. It has two subdirectories
-   1. Client_data : This directory contains information pertianing to the OneTick client. It has further subderectoies config, otqs  and scripts. The directory we will be concerned mainly with is the config directory as it contains the locations of the tickserver and the one_tick_config.txt which is crucial for OneTick to work.
+The Client directory comprises the following key components:
 
-   2. queries: This directory contains a python script test.py that can used to check that client is working as intended.
+- **OMD**: This directory is where the OneTick client is installed. It contains two subdirectories:
+  1. **Client_data**: Holds information related to the OneTick client, including subdirectories such as config, otqs, and scripts. The `config` directory is particularly important as it stores the locations of the tick server and the `one_tick_config.txt` file, vital for OneTick's functionality.
+  2. **queries**: Contains a Python script `test.py` that can be used to verify the correct functioning of the client.
 
 
 
 ## Strategy Studio
 
-# Strategy Studio with OneTick Connector
+### Strategy Studio with OneTick Connector
 
 This folder sets up a Strategy Studio instance in a vagrant VM with OneTick connecter installed
 
-## Install Instructions
+#### Install Instructions
 
 1. Clone this Repository.
 2. Download the Strategy Studio setup files into this folder, namely
@@ -360,9 +361,8 @@ one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz
 4. Run `vagrant up`
 5. Run `vagrant ssh` to get into the VM
 
-## Installation Configuration
 
-### OneTick DB Connection
+#### OneTick DB Connection
 
 To configure the connection to the OneTick Server, update the IP address and port number in `OMD/client_data/config/one_tick_config.txt`. By default, we use `localhost` for the IP address and `40001` for the port. Ensure that port forwarding is set up to the IP address hosting the Tick server:
 
@@ -376,7 +376,7 @@ To test the connection to the DB, edit `OMD/queries/test.py` with the correct da
 python3 OMD/queries/test.py
 ```
 
-### SS and OneTick Connector
+#### SS and OneTick Connector
 
 Edit the OneTick part of `backup_files/backtester_config.txt` for your OneTick installation. If you wish to use the default install, leave this unchanged.
 
@@ -398,7 +398,7 @@ To check the connection between SS and OneTick, follow these steps:
 
    If the connection to the DB is successful, you will see the ticks printed in the terminal.
 
-## Technologies and Tools
+#### Technologies and Tools
 
 - **Software and Libraries**: OneTick, Python, C++, Bash, RCM-X Strategy Studio
 - **Virtualization Tools**: Vagrant, VirtualBox
@@ -406,9 +406,9 @@ To check the connection between SS and OneTick, follow these steps:
 - **CI/CD Tools**: (Specific tools to be decided)
 - **Data Sources**: IEX data, OneTick SIP data
 
-# Team Contributions
+## Team Contributions
 
-## Venkata Sai Narayana Bavisetty (Sai) - Team Leader
+### Venkata Sai Narayana Bavisetty (Sai) - Team Leader
 - **Responsibilities**:
     - Contribute to coding efforts across the project.
     - Develop and execute queries for the OneTick database.
@@ -416,14 +416,14 @@ To check the connection between SS and OneTick, follow these steps:
     - Engage in data collection (DC) and modeling to support project objectives.
     - Act as the primary maintainer, coding leader, and coordinator for the project, ensuring seamless communication and integration of work across the team.
 
-## Karthik Vasu
+### Karthik Vasu
 - **Responsibilities**:
     - Contribute to coding efforts, with a focus on robustness and efficiency.
     - Develop and execute queries for the OneTick database, ensuring accurate and timely data retrieval.
     - Participate in the creation of project documentation, including technical guides and user manuals.
     - Engage in data collection and modeling to enhance the project's analytical capabilities.
 
-## Prathmesh Rathod
+### Prathmesh Rathod
 - **Responsibilities**:
     - Specialize in managing and optimizing the OneTick database, ensuring its performance and reliability for the project's needs.
     - Contribute to coding efforts, particularly in database interaction and data processing scripts.

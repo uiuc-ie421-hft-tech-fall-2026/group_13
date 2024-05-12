@@ -1,16 +1,28 @@
-# OneTick client Linux setup
+## Client Setup Instructions
 
-Download the client .tar .gz file from OneTick website. Run 
+This section provides a guide on setting up the Client to query the tick server.
 
-`tar -zxvf <file.tar.gz> -C OMD`
+### Setting up the OneTick client on Linux
 
-# Strategy Studio connector
+1. Begin by downloading the `one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz` file from [OneTick Software](https://ftp.onetick.com/) into the Client directory. Please note that access to this website requires a password.
+2. Extract the downloaded file using the following command:
+   ```bash
+   tar -zxvf <file.tar.gz> -C OMD
+   ```
 
-Copy the following test to the `backtester_config.txt` in strategy studio
+### Verifying the Installation
 
-```
-BACKTEST_SOURCE=OneTick
-ONE_TICK_CONFIG_DIR=/home/vagrant/oneTickClient/OMD/client_data/config/one_tick_config.txt
-ONE_TICK_TABLE_NAME=IEX
-ONE_TICK_TICK_TYPES=T,PRL
-```
+1. Before proceeding, ensure that the tick server is running.
+2. Set up port forwarding to the IP address hosting the Tick server using the following SSH command:
+   ```bash
+   ssh -p <tickserverport> -L 40001:localhost:40001 <tickserverIP>
+   ```
+3. To confirm the setup, execute the sample queries located in [`queries`](\group_03_project\client\OMD\queries). Adjust the database name, symbol, and dates as needed.
+
+### Directory Structure
+
+The Client directory comprises the following key components:
+
+- **OMD**: This directory is where the OneTick client is installed. It contains two subdirectories:
+  1. **Client_data**: Holds information related to the OneTick client, including subdirectories such as config, otqs, and scripts. The `config` directory is particularly important as it stores the locations of the tick server and the `one_tick_config.txt` file, vital for OneTick's functionality.
+  2. **queries**: Contains a Python script `test.py` that can be used to verify the correct functioning of the client.
