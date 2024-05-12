@@ -458,4 +458,6 @@ To check the connection between SS and OneTick, follow these steps:
 
 ## Acknowledgements
 
+We recognize and acknowledge that the U of I System carries out its mission in its namesake state, Illinois, which includes ancestral lands of the Peoria, Kaskaskia, Piankashaw, Wea, Miami, Mascoutin, Odawa, Sauk, Mesquaki, Kickapoo, Potawatomi, Ojibwe, and Chickasaw Nations. ​We have a responsibility to acknowledge these Native Nations and to work with them as we move forward as a vibrant, inclusive institution.
+
 We extend our gratitude to OneMarketData for granting us access to and supporting their OneTick software, and we appreciate RCM for providing access to Strategy Studio.
