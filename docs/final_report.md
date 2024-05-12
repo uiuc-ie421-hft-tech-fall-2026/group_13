@@ -73,8 +73,7 @@ To set up this project, follow these steps:
    ```
 
 This should prompt a input to configure the server as shown below:
-
-   ![Alt text](image.png)
+![Alt text](image.png)
    
 ### Server Configuration
 
@@ -88,11 +87,9 @@ This should prompt a input to configure the server as shown below:
 4. For Server Port, it is recommended to use the default. If you choose a different port, make sure it is forwarded in the Vagrantfile. The default port is 40001.
 
 5. For Component Name, it is recommended to use the default (tick_server_1).
-
 ![Alt text](image-2.png)
 
 6. You can add a database now by selecting option 1 or refer to the next section.
-
 ![Alt text](image-3.png)
 
 7. To start the server, run the following command (replace `tick_server_1` with the component name from step 5):
