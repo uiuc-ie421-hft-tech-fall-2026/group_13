@@ -14,32 +14,28 @@ This project facilitates the deployment of OneTick software on a server, automat
 
 ## Server
 
-OneTick offers a robust tick database, facilitating the efficient storage and retrieval of time series data, boasting a myriad of features. This section delineates the process of configuring the OneTick database server, enabling the seamless storage and accessible retrieval of your institution's data for clients. To proceed, you'll need the following:
-1. Vagrant (see [instructions](https://gitlab.engr.illinois.edu/ie421_high_frequency_trading_spring_2024/ie421_hft_spring_2024_group_03/group_03_project/-/blob/main/docs/vagrant_setup.pptx?ref_type=heads))
-2. Virtual Box (see [instructions](https://gitlab.engr.illinois.edu/ie421_high_frequency_trading_spring_2024/ie421_hft_spring_2024_group_03/group_03_project/-/blob/main/docs/vagrant_setup.pptx?ref_type=heads))
-3. Access to the OneTick server files, which are available at [OneTick Software](https://ftp.onetick.com/). Please note that these files are password protected.
-4. Contact OneTick support to obtain the license file.
+OneTick provides a powerful tick database for efficiently storing and accessing time series data. This section outlines how to configure the OneTick database server for market data storage and retrieval for clients. To get started, you'll need:
 
-Before continuing to the setup, we will briefly explain the subdriectories.
+1. Vagrant and Virtual Box (see instructions [here](https://gitlab.engr.illinois.edu/ie421_high_frequency_trading_spring_2024/ie421_hft_spring_2024_group_03/group_03_project/-/blob/main/docs/vagrant_setup.pptx?ref_type=heads))
+2. Access to the OneTick server files, available at [OneTick Software](https://ftp.onetick.com/). Note that these files require a password.
+3. A license file from OneTick support.
 
-### Directories and files
+Before diving into the setup, we briefly explain the directories and files:
 
-1. dataloaders:
-2. OMD:
-3. parsers:
-4. data:
-5. src:
-6. tests:
-7. utils:
+- **Directories**:
+  1. `dataloaders`: Contains config files for data loading into OneTick.
+  2. `OMD`: Installation directory for OneTick software.
+  3. `parsers`: Code for market data parsers.
+  4. `data`: Stores data, with subdirectories `iex_downloads` (for raw IEX data) and `one_tick_parsed` (for parsed data).
+  5. `src`: Location for OneTick queries and example queries.
+  6. `tests`: Contains various tests for system functionality.
+  7. `utils`: Includes the logging module source.
 
-
-Apart from these we have the following files:
-1. [OneTick_Server_performance.csv](\group_03_project\server\OneTick_Server_performance.csv)
-2. [setup.sh](\group_03_project\server\setup.sh)
-3. [.env](\group_03_project\server\.env)
-4. [Vagrantfile](\group_03_project\server\Vagrantfile)
-
-The `data` directory contains two subdirectories: `iex_downloads` (default location for raw IEX data) and `one_tick_parsed` (default directory for parsed data).
+- **Files**:
+  1. [OneTick_Server_performance.csv](\group_03_project\server\OneTick_Server_performance.csv): Details server performance across different compression types.
+  2. [setup.sh](\group_03_project\server\setup.sh): Sets up the OneTick server.
+  3. [.env](\group_03_project\server\.env): Contains environmental variables.
+  4. [Vagrantfile](\group_03_project\server\Vagrantfile): Sets up the Linux environment required for OneTick.
 
 ### Setup
 
@@ -76,28 +72,31 @@ To set up this project, follow these steps:
    ./setup.sh
    ```
 
+This should prompt a input to configure the server as shown below:
+
    ![Alt text](image.png)
-
-   ![Alt text](image-1.png)
-
-   ![Alt text](image-2.png)
-
-   ![Alt text](image-3.png)
-
-   ![Alt text](image-4.png)
+   
 ### Server Configuration
 
 1. Press Enter to keep all the default options.
 
 2. For Site ID, use your university name (UIUC).
 
+![Alt text](image-1.png)
+
 3. Use the default Host (onetickdb).
+
+![Alt text](image-2.png)
 
 4. For Server Port, it is recommended to use the default. If you choose a different port, make sure it is forwarded in the Vagrantfile. The default port is 40001.
 
 5. For Component Name, it is recommended to use the default (tick_server_1).
 
+![Alt text](image-3.png)
+
 6. You can add a database now by selecting option 1 or refer to the next section.
+
+![Alt text](image-4.png)
 
 7. To start the server, run the following command (replace `tick_server_1` with the component name from step 5):
 
