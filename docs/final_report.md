@@ -128,7 +128,7 @@ Our [IEX Parser](server\parsers\IEX\src\iex_parser.cpp) offers several key benef
 	+ **Packet send timestamp**
 	+ **Packet capture timestamp**
 
-Below we give a quick start guide and in next section we give a detailed explanation of the source files underlying the IEX Parser.
+Below we give a quick start guide and in a later section we give a detailed explanation of the source files underlying the IEX Parser.
 
 #### Usage
 
@@ -170,6 +170,7 @@ Certainly! Here's the Markdown block aligned:
     1696249295813316096,1696249295813302703,104927,1696249295813269151,PRL,AAPL,171.130000,243,R,1,1
     ```
 
+Before, we move the IEX parser source code, we explain the IEX-PCAP file format.
 ### IEX-PCAP file format
 
 Every PCAP file begins with a global PCAP header. 
@@ -356,7 +357,7 @@ The Client directory comprises the following key components:
 
 Strategy Studio is a platform that allows users to design, test, and implement trading strategies in financial markets. This section delineates the set up of a Strategy Studio instance in a vagrant VM with OneTick connecter installed
 
-#### Install Instructions
+### Install Instructions
 
 1. Clone this Repository.
 2. Download the Strategy Studio setup files into this folder, namely
@@ -373,7 +374,7 @@ one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz
 5. Run `vagrant ssh` to get into the VM
 
 
-#### OneTick DB Connection
+### OneTick DB Connection
 
 To configure the connection to the OneTick Server, update the IP address and port number in `OMD/client_data/config/one_tick_config.txt`. By default, we use `localhost` for the IP address and `40001` for the port. Ensure that port forwarding is set up to the IP address hosting the Tick server:
 
@@ -387,7 +388,7 @@ To test the connection to the DB, edit `OMD/queries/test.py` with the correct da
 python3 OMD/queries/test.py
 ```
 
-#### SS and OneTick Connector
+### SS and OneTick Connector
 
 Edit the OneTick part of `backup_files/backtester_config.txt` for your OneTick installation. If you wish to use the default install, leave this unchanged.
 
@@ -409,7 +410,7 @@ To check the connection between SS and OneTick, follow these steps:
 
    If the connection to the DB is successful, you will see the ticks printed in the terminal.
 
-#### Technologies and Tools
+## Technologies and Tools
 
 - **Software and Libraries**: OneTick, Python, C++, Bash, RCM-X Strategy Studio
 - **Virtualization Tools**: Vagrant, VirtualBox
