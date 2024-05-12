@@ -14,7 +14,7 @@ This project facilitates the deployment of OneTick software on a server, automat
 
 ## Server
 
-In this section, we'll explain how to set up the OneTick server. To proceed, you'll need the following:
+OneTick offers a robust tick database, facilitating the efficient storage and retrieval of time series data, boasting a myriad of features. This section delineates the process of configuring the OneTick database server, enabling the seamless storage and accessible retrieval of your institution's data for clients. To proceed, you'll need the following:
 1. Vagrant (see [instructions](https://gitlab.engr.illinois.edu/ie421_high_frequency_trading_spring_2024/ie421_hft_spring_2024_group_03/group_03_project/-/blob/main/docs/vagrant_setup.pptx?ref_type=heads))
 2. Virtual Box (see [instructions](https://gitlab.engr.illinois.edu/ie421_high_frequency_trading_spring_2024/ie421_hft_spring_2024_group_03/group_03_project/-/blob/main/docs/vagrant_setup.pptx?ref_type=heads))
 3. Access to the OneTick server files, which are available at [OneTick Software](https://ftp.onetick.com/). Please note that these files are password protected.
@@ -326,7 +326,7 @@ download_dates(download_dir, current_date_str, current_date_str, 'DEEP')
 
 ## Client Setup Instructions
 
-This section provides a guide on setting up the Client to query the tick server.
+OneTick offers client software for connecting to the OneTick server along with tools for querying the database. This section delineates the process of configuring the OneTick client.
 
 ### Setting up the OneTick client on Linux
 
@@ -359,7 +359,7 @@ The Client directory comprises the following key components:
 
 ### Strategy Studio with OneTick Connector
 
-This folder sets up a Strategy Studio instance in a vagrant VM with OneTick connecter installed
+Strategy Studio is a platform that allows users to design, test, and implement trading strategies in financial markets. This section delineates the set up of a Strategy Studio instance in a vagrant VM with OneTick connecter installed
 
 #### Install Instructions
 
@@ -456,3 +456,6 @@ To check the connection between SS and OneTick, follow these steps:
 2. [IEX DEEP specifications](https://assets-global.website-files.com/635ad1b3d188c10deb1ebcba/63bd4a1cb0d2bef3cbf36bcc_IEX%20DEEP%20Specification%20v1.08.pdf)
 3. [PCAP file specifications](https://datatracker.ietf.org/doc/html/draft-ietf-opsawg-pcap)
 
+## Acknowledgements
+
+We extend our gratitude to OneMarketData for granting us access to and supporting their OneTick software, and we appreciate RCM for providing access to Strategy Studio.
