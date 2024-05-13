@@ -374,7 +374,7 @@ Strategy Studio is a platform that allows users to design, test, and implement t
 
 [`one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz`](https://uofi.box.com/s/16rq1u63wlpua0m4cuhoweeexvrbd6uw)
 
-![Alt text](https://uofi.box.com/s/5cpvfufcovbjp7l6irsn4p5esrmgrq1f)
+![Alt text](image-6.png)
 
 
 4. Run `vagrant up`
