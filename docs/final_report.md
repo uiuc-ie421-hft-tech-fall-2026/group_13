@@ -366,14 +366,14 @@ Strategy Studio is a platform that allows users to design, test, and implement t
  [Strategy_studio_ubuntu20_gcc940_server_backtesting_upgrade.3.4.0.0.tar.gz](https://uofi.box.com/s/peg3sxg73chbwcsxwy2eo2ric0tqyus1)
 
  [Strategy_studio_ubuntu20_gcc940_sdk.3.4.0.0.tar.gz](https://uofi.box.com/s/rt3l3svtgymqn9jjbw7001hb6mk2kj3y) 
- 
+
  [License.txt](https://uofi.box.com/s/44g6w2naprbhr3w7k6qf2h4hy12z1fiz) 
 
 
 3. Download the OneTick linux client file to this folder, namely
-```
-one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz
-```
+
+[`one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz`](https://uofi.box.com/s/16rq1u63wlpua0m4cuhoweeexvrbd6uw)
+
 4. Run `vagrant up`
 5. Run `vagrant ssh` to get into the VM
 
