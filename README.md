@@ -22,7 +22,7 @@ To set up the OneTick Client, refer to the instructions in [Client](/client).
 
 ## Strategy Studio
 
-To set up a Strategy Studio VM with the OneTick client, refer to the instructions in [Strategy Studio](/strategystudioubuntu2004).
+To set up a Strategy Studio VM with the OneTick client, refer to the instructions in [Strategy Studio](/strategystudio).
 
 ## Technologies and Tools
 
