@@ -1,6 +1,8 @@
 ## Client Setup Instructions
 
-This section provides a guide on setting up the Client to query the tick server.
+OneTick servers require a OneTick Client installation to connect and query. This section provides a guide on setting up the Client to query the tick server.
+
+OneTick offers numerous methods to query from a database. We provide python queries to connect to a OneTick database and query the data into pandas dataframe [queries](\group_03_project\client\OMD\queries). To learn about using the other forms visit the [OneTick Academy](https://academy.onetick.com/)
 
 ### Setting up the OneTick client on Linux
 
