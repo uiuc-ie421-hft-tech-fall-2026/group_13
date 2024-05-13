@@ -28,9 +28,9 @@ To set up a Strategy Studio VM with the OneTick client, refer to the instruction
 
 - **Software and Libraries**: OneTick, Python, C++, Bash, RCM-X Strategy Studio
 - **Virtualization Tools**: Vagrant, VirtualBox
+- **Data Sources**: [IEX Market Data](https://iextrading.com/trading/market-data/)
 - **Hardware**: HFT lab Machine 08; Machine Specifications: 6TB of space spread across eight 900GB hard drives configured in RAID6 format
-- **CI/CD Tools**: (Specific tools to be decided)
-- **Data Sources**: IEX data, OneTick SIP data
+
 
 
 

@@ -417,13 +417,23 @@ To check the connection between SS and OneTick, follow these steps:
 
    If the connection to the DB is successful, you will see the ticks printed in the terminal.
 
+Here's your formatted information:
+
 ## Technologies and Tools
 
 - **Software and Libraries**: OneTick, Python, C++, Bash, RCM-X Strategy Studio
 - **Virtualization Tools**: Vagrant, VirtualBox
-- **Hardware**: HFT lab Machine 08; Machine Specifications: 6TB of space spread across eight 900GB hard drives configured in RAID6 format
-- **CI/CD Tools**: (Specific tools to be decided)
-- **Data Sources**: IEX data, OneTick SIP data
+- **Data Sources**: [IEX Market Data](https://iextrading.com/trading/market-data/)
+- **Hardware Specifications**:
+  - **Processor Name**: Intel(R) Xeon(R) CPU E5-2620 0 @ 2.00GHz
+  - **Execution Technology**: 6 cores and 12 threads
+  - **Memory Technology**: 64-bit
+  - **Processor Cache**:
+    - Internal L1 cache: 192 KB
+    - Internal L2 cache: 1536 KB
+    - Internal L3 cache: 15360 KB
+  - **Memory**: 8 x 900GB WD9001BKHG-02D22 drives in RAID 5
+
 
 ## Team Contributions
 
