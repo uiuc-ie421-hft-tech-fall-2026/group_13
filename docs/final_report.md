@@ -327,7 +327,7 @@ OneTick offers client software for connecting to the OneTick server along with t
 
 ### Setting up the OneTick client on Linux
 
-1. Begin by downloading the [`one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz`](https://uofi.box.com/s/o8exzjngwa2qck39wg45q9c1wltcd9z8) file from [OneTick Software](https://ftp.onetick.com/) into the Client directory. Please note that access to this website requires a password.
+1. Begin by downloading the [`one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz`](https://davidl.web.illinois.edu/dropbox/one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz) file from [OneTick Software](https://ftp.onetick.com/) into the Client directory. Please note that access to this website requires a password.
 2. Extract the downloaded file using the following command:
    ```bash
    tar -zxvf <file.tar.gz> -C OMD
@@ -363,16 +363,16 @@ Strategy Studio is a platform that allows users to design, test, and implement t
 1. Clone this Repository.
 2. Download the Strategy Studio setup files into this folder, namely
 
- [`Strategy_studio_ubuntu20_gcc940_server_backtesting_upgrade.3.4.0.0.tar.gz`](https://uofi.box.com/s/peg3sxg73chbwcsxwy2eo2ric0tqyus1)
+ [`Strategy_studio_ubuntu20_gcc940_server_backtesting_upgrade.3.4.0.0.tar.gz`](https://davidl.web.illinois.edu/dropbox/downloads/strategystudio/strategy_studio_ubuntu20_gcc940_server_backtesting_upgrade.3.4.0.0.tar.gz)
 
- [`Strategy_studio_ubuntu20_gcc940_sdk.3.4.0.0.tar.gz`](https://uofi.box.com/s/rt3l3svtgymqn9jjbw7001hb6mk2kj3y) 
+ [`Strategy_studio_ubuntu20_gcc940_sdk.3.4.0.0.tar.gz`](https://davidl.web.illinois.edu/dropbox/downloads/strategystudio/strategy_studio_ubuntu20_gcc940_sdk.3.4.0.0.tar.gz) 
 
  [`License.txt`](https://uofi.box.com/s/44g6w2naprbhr3w7k6qf2h4hy12z1fiz) 
 
 
 3. Download the OneTick linux client file to this folder, namely
 
-[`one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz`](https://uofi.box.com/s/16rq1u63wlpua0m4cuhoweeexvrbd6uw)
+[`one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz`](https://davidl.web.illinois.edu/dropbox/one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz)
 
 ![Alt text](image-6.png)
 
