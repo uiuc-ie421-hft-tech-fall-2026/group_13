@@ -362,10 +362,11 @@ Strategy Studio is a platform that allows users to design, test, and implement t
 
 1. Clone this Repository.
 2. Download the Strategy Studio setup files into this folder, namely
-```
-strategy_studio_ubuntu20_gcc940_server_backtesting_upgrade.3.4.0.0.tar.gz
-strategy_studio_ubuntu20_gcc940_sdk.3.4.0.0.tar.gz
-license.txt
+
+ [Strategy_studio_ubuntu20_gcc940_server_backtesting_upgrade.3.4.0.0.tar.gz](https://uofi.box.com/s/peg3sxg73chbwcsxwy2eo2ric0tqyus1)
+ [Strategy_studio_ubuntu20_gcc940_sdk.3.4.0.0.tar.gz](https://uofi.box.com/s/rt3l3svtgymqn9jjbw7001hb6mk2kj3y) 
+ [License.txt](https://uofi.box.com/s/44g6w2naprbhr3w7k6qf2h4hy12z1fiz) 
+
 ```
 3. Download the OneTick linux client file to this folder, namely
 ```
