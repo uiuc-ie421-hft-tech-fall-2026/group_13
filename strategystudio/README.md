@@ -14,9 +14,9 @@ This folder sets up a Strategy Studio instance in a vagrant VM with OneTick conn
 [license.txt](https://uofi.box.com/s/c5ce68ycd6jp7c7fzgltgpyuaxqlnmnf)
 
 3. Download the OneTick linux client file to this folder, namely
-```
-one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz
-```
+
+[one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz](https://davidl.web.illinois.edu/dropbox/one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz)
+
 4. Run `vagrant up`
 5. Run `vagrant ssh` to get into the VM
 
