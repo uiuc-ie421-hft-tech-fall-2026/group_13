@@ -4,7 +4,7 @@ This section provides a guide on setting up the Client to query the tick server.
 
 ### Setting up the OneTick client on Linux
 
-1. Begin by downloading the `one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz` file from [OneTick Software](https://ftp.onetick.com/) into the Client directory. Please note that access to this website requires a password.
+1. Begin by downloading the [`one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz`](https://davidl.web.illinois.edu/dropbox/one_market_data_client_64_gcc4.8_Linux_x86_64.tar.gz) file into the Client directory. Please note that access to this website requires a password.
 2. Extract the downloaded file using the following command:
    ```bash
    tar -zxvf <file.tar.gz> -C OMD
