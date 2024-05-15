@@ -432,7 +432,7 @@ Here's your formatted information:
     - Internal L1 cache: 192 KB
     - Internal L2 cache: 1536 KB
     - Internal L3 cache: 15360 KB
-  - **Memory**: 8 x 900GB WD9001BKHG-02D22 drives in RAID 5
+  - **Storage**: 8 x 900GB WD9001BKHG-02D22 drives in RAID 5
 
 
 ## Team Contributions
