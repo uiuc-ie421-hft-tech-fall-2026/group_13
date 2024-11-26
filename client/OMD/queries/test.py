@@ -33,7 +33,7 @@ def run_q(symbol):
     query = otq.Passthrough().tick_type('T')
     #print(f"Query: {query}")
     g = otq.Graph(query)
-    result = otq.run(g,symbols=symbol,start=datetime(2023,10,2,5,30),end=datetime(2023,10,2,16))
+    result = otq.run(g,symbols=symbol,start=datetime(2024,10,5,5,30),end=datetime(2024,10,6,16))
     print(pd.DataFrame(result.output(symbol).data).head())
 
 

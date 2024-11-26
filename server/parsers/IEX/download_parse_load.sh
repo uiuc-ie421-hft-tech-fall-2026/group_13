@@ -15,8 +15,8 @@ source /vagrant/.env
 
 
 # Set start and end dates
-start_date="2023-10-02"
-end_date="2023-10-03"
+start_date="2024-11-03"
+end_date="2024-11-04"
 
 $BASH_LOGGER "Starting download and parsing"
 python3 $DOWNLOAD_AND_PARSE --start-date "$start_date" --end-date "$end_date" --download-dir $IEX_DOWNLOADS --symbol sym.txt --split False
