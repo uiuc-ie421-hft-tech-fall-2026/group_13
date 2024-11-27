@@ -1,5 +1,5 @@
 # group_02_project
-Members: Danny Silverstein (captain), Anton Charov, Aditya Dalal, Rishi Mulchandani
+Members: Danny Silverstein (captain, dannys2 & dansi), Anton Charov, Aditya Dalal, Rishi Mulchandani
 
 ## Getting started
 
