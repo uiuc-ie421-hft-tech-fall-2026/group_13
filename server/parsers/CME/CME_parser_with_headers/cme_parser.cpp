@@ -80,17 +80,27 @@ class cme_parser{
                 cout << "Error opening file " << inputFile << endl;
                 //add exception handling
             }
-            char byte;
-            while(input.get(byte)){
-                bytes.push_back(byte);
-            }
 
+            input.seekg(0, ios::end);
+            streamsize fileSize = input.tellg();
+            input.seekg(0, ios::beg);
+            vector<uint8_t> tempBytes(fileSize,0);
+            char byte;
+            bytes.reserve(fileSize);
+            //read and insert to vector
+            vector<char> buffer(1024);
+            while (input.read(buffer.data(), buffer.size())) {
+                bytes.insert(bytes.end(), buffer.begin(), buffer.begin() + input.gcount());
+            }
+            bytes.insert(bytes.end(), buffer.begin(), buffer.begin() + input.gcount());
+            
             //erase global header - 24 bytes
             bytes.erase(bytes.begin(),bytes.begin()+24);
             char* buf = new char[bytes.size()];
+            //Assign to help keep track of allocated memory. Assign bufPointer to buf since that will be used to represent the buffer in rest of program
             packetBuffer = buf;
             bufPointer= buf;
-            for(int i = 0; i<bytes.size();i++) buf[i]=bytes[i];
+            copy(bytes.begin(), bytes.end(), buf);
             input.close();
         }
 
@@ -184,14 +194,14 @@ class cme_parser{
 };
 
 //use for testing the time
-int main(){
-    string in = "CME_Example.pcap";
-    string out = "orderbookHeader.csv";
-    auto start = chrono::high_resolution_clock::now();
-    cme_parser pcap(10000,in,out);
-    pcap.parse();
-    auto end = chrono::high_resolution_clock::now();
-    std::chrono::duration<double> struct_duration = end - start;
-    std::cout << "Time: " << struct_duration.count() << " seconds\n";
-    return 0 ;
-}
+// int main(){
+//     string in = "CME_Example.pcap";
+//     string out = "orderbookHeader.csv";
+//     auto start = chrono::high_resolution_clock::now();
+//     cme_parser pcap(10000,in,out);
+//     pcap.parse();
+//     auto end = chrono::high_resolution_clock::now();
+//     std::chrono::duration<double> struct_duration = end - start;
+//     std::cout << "Time: " << struct_duration.count() << " seconds\n";
+//     return 0 ;
+// }
