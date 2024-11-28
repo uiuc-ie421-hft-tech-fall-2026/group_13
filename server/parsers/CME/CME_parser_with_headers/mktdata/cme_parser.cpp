@@ -196,7 +196,7 @@ class cme_parser{
 //use for testing the time
 // int main(){
 //     string in = "CME_Example.pcap";
-//     string out = "orderbookHeader.csv";
+//     string out = "../orderbookHeader.csv";
 //     auto start = chrono::high_resolution_clock::now();
 //     cme_parser pcap(10000,in,out);
 //     pcap.parse();
