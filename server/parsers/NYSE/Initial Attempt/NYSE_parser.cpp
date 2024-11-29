@@ -19,7 +19,7 @@ struct packHeader{
     uint32_t sendTime;
     uint32_t sendTimeNS;
     uint32_t seqNum;
-    uint32_t pcapLen;
+    // uint32_t pcapLen;
     uint16_t packetSize;
     uint8_t numMsgs;
     uint8_t flag;
@@ -28,7 +28,7 @@ struct packHeader{
 void writeToFile(const vector<packHeader>& packList, ofstream& outputFile){
     stringstream content;
     for(const packHeader& temp: packList){
-        content << temp.pcapLen << "," << temp.packetSize << "," << static_cast<int>(temp.flag) << "," << static_cast<int>(temp.numMsgs) << "," << temp.seqNum << "," << temp.sendTime << "," << temp.sendTimeNS << "\n";
+        content << temp.packetSize << "," << static_cast<int>(temp.flag) << "," << static_cast<int>(temp.numMsgs) << "," << temp.seqNum << "," << temp.sendTime << "," << temp.sendTimeNS << "\n";
     }
     outputFile << content.str();
 
@@ -44,7 +44,7 @@ int main(){
         return 1;
     }
     
-    output << "PcapLen,PktSize,DeliveryFlag,NumberMsgs,SeqNum,SendTime,SendTimeNs" << endl;
+    output << "PktSize,DeliveryFlag,NumberMsgs,SeqNum,SendTime,SendTimeNs" << endl;
     ifstream input(input_file,ios::binary);
     if(!input.is_open()){
         cout << "Could not open file " << input_file << "."<< endl;
