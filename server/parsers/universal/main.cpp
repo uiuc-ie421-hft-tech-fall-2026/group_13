@@ -8,17 +8,23 @@
 #include <vector>
 #include <iostream>
 
+#include "src/exchanges/nyse/NYSEParser.h"
+
 int main() {
     try {
-        Logger logger;
-        logger.info("C++ PCAP Parser runner starting...");
+        cout << ("C++ PCAP Parser runner starting...\n\n");
+
+        const string& NYSE_FILE_INPUT = "C:/data/dev/OneTickPersonal/CMEDecoder/PCAPParser/data/ny4-xchi-pillar-b-20230822T133000.pcap";
+        const string& CME_FILE_INPUT = "C:/data/dev/OneTickPersonal/CMEDecoder/PCAPParser/data/dc3-glbx-a-20230716T110000.pcap";
+
+        const string& NYSE_FILE_OUTPUT = "C:/data/dev/OneTickPersonal/CMEDecoder/PCAPParser/src/exchanges/nyse/output/results.csv";
 
         // Set I/O
-        string input_file = "C:/data/dev/OneTickPersonal/CMEDecoder/PCAPParser/data/dc3-glbx-a-20230716T110000.pcap";
-        string output_file = "C:/data/dev/OneTickPersonal/CMEDecoder/PCAPParser/output/result.csv";
+        string input_file = NYSE_FILE_INPUT;
+        string output_file = NYSE_FILE_OUTPUT;
 
         // Specify allowed template IDs
-        std::set<uint16_t> allowed_templates = {};
+        std::set<uint16_t> allowed_messages = {};
 
         // Specify custom header (OPTIONAL)
         std::vector<std::string> custom_header = {
@@ -28,13 +34,14 @@ int main() {
             "highLimitPrice", "lowLimitPrice"
         };
 
-        CMEParser parser(input_file, output_file, allowed_templates, custom_header);
+        // ENABLE DEBUG LEVELS IN ParserBase.cpp CONSTRUCTOR
+        NYSEParser parser(input_file, output_file, allowed_messages, custom_header);
         // parser.process_nth_packet(5);
 
-        size_t total_packets = 600000;
+        size_t total_packets = 10000000;
         size_t batch_size = 25000;
-        size_t start_packet = 10000;
-        size_t end_packet = 590000;
+        size_t start_packet = 1;
+        size_t end_packet = 10000000;
         const size_t OPTIMAL_HARDWARE_THREAD_COUNT = std::thread::hardware_concurrency();
         size_t num_threads = OPTIMAL_HARDWARE_THREAD_COUNT; // Adjust based on your system's capabilities
 
@@ -47,19 +54,24 @@ int main() {
         << "\n" << "end_packet: " << end_packet
         << "\n" << "num_threads: " << num_threads
         << "\n" << "Recommended thread count: " << OPTIMAL_HARDWARE_THREAD_COUNT << "\n";
-        logger.info(user_stream.str());
 
         // Single-threaded processing
-        logger.info("Starting single-threaded processing...");
+        cout << ("\nStarting single-threaded processing...");
+        // for NYSE look 589349, looks like a problem packet
+        // parser.process_nth_packet(2); // NOTE DEBUG and EXTRACT_DEBUG need to be ENABLED in ParserBase.cpp constructor
         parser.process_packets(total_packets, batch_size, start_packet, end_packet);
 
+
+
+
         // Multi-threaded processing
-        logger.info("Starting multithreaded processing...");
+        // logger.info("Starting multithreaded processing...");
         // parser.process_packets_multithreaded(total_packets, batch_size, start_packet, end_packet, num_threads);
 
         // Multi-threaded pool
         // parser.process_packets_with_thread_pool(total_packets, batch_size, start_packet, end_packet, num_threads);
 
+        // parser.process_packets_with_priority_queue(total_packets, batch_size, start_packet, end_packet, num_threads);
 
         // // parser.process_nth_packet(10);
         // parser.process_nth_packet(21);
