@@ -23,7 +23,7 @@ ParserBase::ParserBase(const std::string& input_file,
     // logger_.enable_level(Logger::DEBUG);
     // logger_.enable_level(Logger::EXTRACT_DEBUG);
     logger_.enable_level(Logger::WARNING);
-    logger_.enable_level(Logger::ERROR);
+    // logger_.enable_level(Logger::ERROR);
 
     logger_.info("Logger initialized for ParserBase");
 }
@@ -32,7 +32,7 @@ void ParserBase::write_header(const std::vector<std::string>& custom_header) {
     if (!custom_header.empty()) {
         csv_builder_.write_row(custom_header);
     } else {
-        std::vector<std::string> default_header = { "PacketNumber", "Timestamp", "ExampleField1", "ExampleField2", "ExampleField3" };
+        std::vector<std::string> default_header = CUSTOM_HEADER_;
         csv_builder_.write_row(default_header);
     }
 }
@@ -114,11 +114,11 @@ void ParserBase::process_packets(size_t total_packets, size_t batch_size, size_t
         try {
             std::vector<std::string> row = parse_payload(packet_data, current_packet, pcap_header);
             // add packet number and timestamp before packet -- packet metadata
-            row.insert(row.begin(),{
-                std::to_string(current_packet), // Packet num
-                format_timestamp(pcap_header.ts_sec, pcap_header.ts_usec) // Time stamp
-            });
             if (!row.empty()) {// Only add rows for allowed templates
+                row.insert(row.begin(),{
+                    std::to_string(current_packet), // Packet num
+                    format_timestamp(pcap_header.ts_sec, pcap_header.ts_usec) // Time stamp
+                });
                 batch_data.push_back(row);
             }
         } catch (const std::exception& e) {
@@ -467,6 +467,133 @@ void ParserBase::process_packets_with_thread_pool(
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
     logger_.info("Finished thread-pool processing in " + std::to_string(duration) + " ms.");
 }
+
+void ParserBase::process_packets_with_priority_queue(
+    size_t total_packets,
+    size_t batch_size,
+    size_t start_packet,
+    size_t end_packet,
+    size_t num_threads)
+{
+    // Start overall timing
+    auto start_time = std::chrono::high_resolution_clock::now();
+
+    logger_.info("Starting thread-pool-based packet processing with " + std::to_string(num_threads) + " threads.");
+
+    if (end_packet == 0 || end_packet > total_packets) {
+        end_packet = total_packets;
+    }
+
+    // Safety checks
+    if (batch_size > total_packets || batch_size < 1 || total_packets < 1) {
+        throw std::runtime_error("Invalid batch size or total packet count.");
+    }
+    if (end_packet < start_packet) {
+        throw std::runtime_error("End packet must be greater than or equal to start packet.");
+    }
+
+    // Split packet range among threads
+    size_t packets_per_thread = (end_packet - start_packet + 1) / num_threads;
+    size_t remainder_packets = (end_packet - start_packet + 1) % num_threads;
+
+    ThreadPool pool(num_threads);
+    std::priority_queue<std::pair<size_t, std::vector<std::string>>, std::vector<std::pair<size_t, std::vector<std::string>>>, std::greater<>> result_queue;
+    std::mutex queue_mutex;
+    std::condition_variable queue_cv;
+    bool done_parsing = false;
+
+    // Writer thread
+    std::thread writer_thread([&]() {
+        std::ofstream csv_file(output_file_, std::ios::out | std::ios::trunc);
+        if (!csv_file.is_open()) {
+            throw std::runtime_error("Failed to open CSV file: " + output_file_);
+        }
+
+        while (true) {
+            std::unique_lock<std::mutex> lock(queue_mutex);
+            queue_cv.wait(lock, [&]() { return !result_queue.empty() || done_parsing; });
+
+            while (!result_queue.empty()) {
+                auto [packet_number, row] = result_queue.top();
+                result_queue.pop();
+
+                csv_builder_.write_row(csv_file, row);
+            }
+
+            if (done_parsing && result_queue.empty()) {
+                break;
+            }
+        }
+
+        csv_file.close();
+    });
+
+    // Parsing threads
+    for (size_t i = 0; i < num_threads; ++i) {
+        size_t thread_start_packet = start_packet + i * packets_per_thread + std::min(i, remainder_packets);
+        size_t thread_end_packet = thread_start_packet + packets_per_thread - 1;
+        if (i < remainder_packets) thread_end_packet += 1;
+
+        pool.enqueue([&, thread_start_packet, thread_end_packet]() {
+            std::ifstream local_input_file(input_file_, std::ios::binary);
+            if (!local_input_file.is_open()) {
+                logger_.error("Failed to open input file.");
+                return;
+            }
+
+            local_input_file.ignore(GLOBAL_HEADER_NUM_BYTES_);
+
+            // Seek to the starting packet for this thread
+            size_t current_packet = 1;
+            while (current_packet < thread_start_packet) {
+                PcapPacketHeader pcap_header;
+                local_input_file.read(reinterpret_cast<char*>(&pcap_header), sizeof(PcapPacketHeader));
+                local_input_file.ignore(pcap_header.incl_len);
+                ++current_packet;
+            }
+
+            while (current_packet <= thread_end_packet) {
+                PcapPacketHeader pcap_header;
+                local_input_file.read(reinterpret_cast<char*>(&pcap_header), sizeof(PcapPacketHeader));
+                if (local_input_file.eof()) break;
+
+                std::vector<uint8_t> packet_data(pcap_header.incl_len);
+                local_input_file.read(reinterpret_cast<char*>(packet_data.data()), pcap_header.incl_len);
+                if (local_input_file.eof()) break;
+
+                try {
+                    std::vector<std::string> row = parse_payload(packet_data, current_packet, pcap_header);
+                    if (!row.empty()) {
+                        std::lock_guard<std::mutex> lock(queue_mutex);
+                        result_queue.emplace(current_packet, row);
+                        queue_cv.notify_one();
+                    }
+                } catch (const std::exception& e) {
+                    logger_.error("Failed to process packet " + std::to_string(current_packet) + ": " + e.what());
+                }
+
+                ++current_packet;
+            }
+        });
+    }
+
+    // Wait for parsing threads to finish
+    pool.~ThreadPool();
+
+    // Signal writer thread to finish
+    {
+        std::lock_guard<std::mutex> lock(queue_mutex);
+        done_parsing = true;
+        queue_cv.notify_one();
+    }
+
+    writer_thread.join();
+
+    auto end_time = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
+    logger_.info("Finished thread-pool processing in " + std::to_string(duration) + " ms.");
+}
+
 
 
 void ParserBase::process_nth_packet(size_t packet_number) {

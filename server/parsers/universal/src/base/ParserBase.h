@@ -44,8 +44,9 @@ private:
     const int VALUE_WIDTH_ = 30;      // Width for aligning field values
     const bool SHOW_BYTES_ = true;    // Toggle for showing byte representation
     const bool SPECIAL_FORMATTING_ = true; // Toggle for special formatting of uint8_t and int8_t
-
     const int EXTRA_BYTE_PADDING_ = 25;
+
+
 
     std::string format_timestamp(uint32_t ts_sec, uint32_t ts_usec);
 
@@ -68,6 +69,14 @@ protected:
     std::set<uint16_t> allowed_message_ids_;   // Allowed Message IDs / Allowed Template IDs
     std::map<uint16_t, size_t> message_count_; // Message ID / Template ID usage count
     CSVBuilder csv_builder_;
+
+    // Used as default CSV header for X parser
+    std::vector<std::string> CUSTOM_HEADER_ = {
+        "PacketNumber", "Timestamp", "msgSeqNum", "sendingTime",
+        "msgSize", "blockLength", "templateID", "schemaID", "version",
+        "transactTime", "matchEventIndicator", "noMDEntries", "numInGroup",
+        "highLimitPrice", "lowLimitPrice"
+    };
 
     std::mutex csv_mutex; // Mutex for thread-safe CSV writing
 
@@ -206,6 +215,13 @@ public:
 
     // Multithreaded-pool processing
     void process_packets_with_thread_pool(
+    size_t total_packets,
+    size_t batch_size,
+    size_t start_packet,
+    size_t end_packet,
+    size_t num_threads);
+
+    void process_packets_with_priority_queue(
     size_t total_packets,
     size_t batch_size,
     size_t start_packet,
