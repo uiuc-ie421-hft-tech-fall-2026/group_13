@@ -41,8 +41,9 @@ def parse_itch_message(udp_data, offset=0):
         return None, len(udp_data)
 
     msg_type = udp_data[offset:offset + 1].decode('ascii', errors='ignore')
-    offset += 1
+    print(f"[DEBUG] Attempting to parse message type '{msg_type}' at offset {offset}")
 
+    offset += 1  # Move past the message type byte
     if msg_type == "S":
         return system_event_message(udp_data, offset)
     elif msg_type == "R":
@@ -53,11 +54,11 @@ def parse_itch_message(udp_data, offset=0):
         return order_executed_message(udp_data, offset)
     elif msg_type == "Q":
         return cross_trade_message(udp_data, offset)
-    elif msg_type == "H":  
+    elif msg_type == "H":
         return stock_trading_action_message(udp_data, offset)
-    elif msg_type == "P": 
+    elif msg_type == "P":
         return non_cross_trade_message(udp_data, offset)
-    elif msg_type == "J": 
+    elif msg_type == "J":
         return luld_auction_collar_message(udp_data, offset)
     elif msg_type == "Y":
         return short_sale_price_test_message(udp_data, offset)
@@ -95,108 +96,53 @@ def decode_pcap_itch(file_path, output_csv, packet_limit=100):
     """Decode ITCH messages from a PCAP file and output all fields to a CSV."""
     with open(file_path, 'rb') as f:
         pcap = dpkt.pcap.Reader(f)
-        csv_file = open(output_csv, 'w', newline='')
-        csv_writer = csv.writer(csv_file)
+        with open(output_csv, 'w', newline='') as csv_file:
+            csv_writer = csv.writer(csv_file)
 
-        headers = [
-            'msg_type', 'stock_locate', 'tracking_number', 'timestamp', 
-            'order_ref_number', 'executed_shares', 'match_number'
-        ]
-        csv_writer.writerow(headers)
+            # Headers dynamically based on possible fields
+            headers = [
+                'msg_type', 'stock_locate', 'tracking_number', 'timestamp', 'event_code',
+                'order_ref_number', 'buy_sell_indicator', 'shares', 'stock', 'price',
+                'market_category', 'financial_status_indicator', 'executed_shares', 'match_number'
+            ]
+            csv_writer.writerow(headers)
 
-        packet_count = 0
-        for timestamp, buf in pcap:
-            if packet_count >= packet_limit:
-                print(f"\n[INFO] Reached packet limit of {packet_limit}. Stopping processing.")
-                break
-
-            packet_count += 1
-            eth = dpkt.ethernet.Ethernet(buf)
-            if not isinstance(eth.data, dpkt.ip.IP):
-                continue
-
-            ip = eth.data
-            if not isinstance(ip.data, dpkt.udp.UDP):
-                continue
-
-            udp = ip.data
-            udp_data = udp.data
-
-            offset = 0
-            offset = find_start_of_itch_message(udp_data, offset)
-            if offset is None:
-                continue
-
-            while offset < len(udp_data):
-                message, offset = parse_itch_message(udp_data, offset)
-                if message is None:
+            packet_count = 0
+            for timestamp, buf in pcap:
+                if packet_count >= packet_limit:
+                    print(f"[INFO] Packet limit of {packet_limit} reached. Stopping.")
                     break
 
-                row = [
-                    message.get('msg_type', ''),
-                    message.get('stock_locate', ''),
-                    message.get('tracking_number', ''),
-                    message.get('timestamp', ''),
-                    message.get('order_ref_number', ''),
-                    message.get('executed_shares', ''),
-                    message.get('match_number', '')
-                ]
-                csv_writer.writerow(row)
+                try:
+                    eth = dpkt.ethernet.Ethernet(buf)
+                    ip = eth.data if isinstance(eth.data, dpkt.ip.IP) else None
+                    udp = ip.data if isinstance(ip.data, dpkt.udp.UDP) else None
+                    udp_data = udp.data if udp else None
+                    if not udp_data:
+                        continue
+                except Exception as e:
+                    print(f"[ERROR] Failed to parse packet: {e}")
+                    continue
 
-        csv_file.close()
-        print(f"\n[INFO] Decoding complete. Output saved to {output_csv}. Parsed {packet_count} packets.")
-    """Decode ITCH messages from a PCAP file and output all fields to a CSV."""
-    with open(file_path, 'rb') as f:
-        pcap = dpkt.pcap.Reader(f)
-        csv_file = open(output_csv, 'w', newline='')
-        csv_writer = csv.writer(csv_file)
+                offset = find_start_of_itch_message(udp_data, 0)
+                if offset is None:
+                    continue
 
-        # Write header for CSV dynamically based on all possible fields
-        headers = [
-            'msg_type', 'stock_locate', 'tracking_number', 'timestamp', 'event_code',
-            'order_ref_number', 'buy_sell_indicator', 'shares', 'stock', 'price',
-            'market_category', 'financial_status_indicator', 'executed_shares', 'match_number'
-        ]
-        csv_writer.writerow(headers)
+                while offset < len(udp_data):
+                    message, offset = parse_itch_message(udp_data, offset)
+                    if message is None:
+                        break
 
-        packet_count = 0
-        for timestamp, buf in pcap:
-            if packet_count >= packet_limit:
-                print(f"\n[INFO] Reached packet limit of {packet_limit}. Stopping processing.")
-                break
+                    # Write CSV row
+                    row = [message.get(key, '') for key in headers]
+                    csv_writer.writerow(row)
 
-            packet_count += 1
-            eth = dpkt.ethernet.Ethernet(buf)
-            if not isinstance(eth.data, dpkt.ip.IP):
-                continue
+                packet_count += 1
 
-            ip = eth.data
-            if not isinstance(ip.data, dpkt.udp.UDP):
-                continue
-
-            udp = ip.data
-            udp_data = udp.data
-
-            offset = 0
-            offset = find_start_of_itch_message(udp_data, offset)
-            if offset is None:
-                continue
-
-            while offset < len(udp_data):
-                message, offset = parse_itch_message(udp_data, offset)
-                if message is None:
-                    break
-
-                # Prepare row based on parsed message fields
-                row = [message.get(key, '') for key in headers]
-                csv_writer.writerow(row)
-
-        csv_file.close()
-        print(f"\n[INFO] Decoding complete. Output saved to {output_csv}. Parsed {packet_count} packets.")
-
+            print(f"[INFO] Decoding complete. Saved {packet_count} packets to {output_csv}.")
 
 if __name__ == '__main__':
     input_pcap = 'C:\\Users\\dansi\\OneDrive\\School\\CS\\HFT\\HFTRepo\\sample_NASDAQ_ITCH.pcap' 
     output_csv = 'decoded_messages.csv'
-    packet_limit = 10
+    packet_limit = 1000
     decode_pcap_itch(input_pcap, output_csv, packet_limit)

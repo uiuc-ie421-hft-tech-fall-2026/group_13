@@ -238,6 +238,28 @@ protected:
         return field;
     }
 
+    template <typename T>
+    T extract_field_with_length(const std::vector<uint8_t>& data, size_t& offset, const std::string& fieldName, size_t byteLength) {
+        if (byteLength > sizeof(T)) {
+            if (SAFE_MODE_PARSE_)
+                throw std::invalid_argument("extract_field_with_length: Specified byteLength exceeds the size of the destination type. fieldName: " + fieldName);
+        }
+
+        if (offset + byteLength > data.size()) {
+            if (SAFE_MODE_PARSE_)
+                throw std::out_of_range("extract_field_with_length: Attempt to read beyond data bounds for field: " + fieldName);
+        }
+
+        T value = 0;
+
+        for (size_t i = 0; i < byteLength; ++i) {
+            value = (value << 8) | data[offset + i];
+        }
+
+        offset += byteLength;
+
+        return value;
+    }
 
 
     // Extract fixed-length strings
