@@ -1,7 +1,3 @@
-//
-// Created by Anton Charov on 11/30/2024.
-//
-
 #ifndef NASDAQPARSER_H
 #define NASDAQPARSER_H
 

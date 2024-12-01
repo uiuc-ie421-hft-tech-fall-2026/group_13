@@ -1,7 +1,3 @@
-//
-// Created by hruks on 11/30/2024.
-//
-
 #ifndef CBOEPARSER_H
 #define CBOEPARSER_H
 
@@ -18,19 +14,26 @@ class CBOEParser : public ParserBase {
 private:
 
     struct CBOEPacketHeader {
-        // UPDATE WITH CBOE SETTINGS
-        uint16_t pktSize;
-        uint8_t deliveryFlag;
-        uint8_t numberMsgs;
-        uint32_t seqNum;
-        uint32_t sendTime;
-        uint32_t sendTimeNS;
+        uint16_t length;      
+        uint8_t messageCount;  
+        uint8_t unit;          
+        uint32_t sequence;  
     };
 
     struct CBOEMessageHeader {
-        // UPDATE WITH CBOE SETTINGS
         uint16_t msgSize;
         uint16_t msgType;
+    };
+        
+    enum MessageType : uint16_t {
+        CLEAR_QUOTE = 0xA2,
+        MARKET_STATUS = 0xA6,
+        ADAP_MESSAGE = 0xA7,
+        RPI_MESSAGE = 0xA8,
+        TRADE_MESSAGE = 0xA9,
+        TRADE_BREAK = 0xAA,
+        TRADING_STATUS = 0xAB,
+        HEARTBEAT = 0x00
     };
 
 
@@ -59,6 +62,15 @@ protected:
     // Control Message Types
     std::vector<std::string> parse_message_1_sequenceNumberReset(const std::vector<uint8_t>& data, size_t& offset);
 
+    // CBOE parsers
+    std::vector<std::string> parse_clear_quote(const std::vector<uint8_t>& data, size_t& offset);
+    std::vector<std::string> parse_market_status(const std::vector<uint8_t>& data, size_t& offset);
+    std::vector<std::string> parse_adap_message(const std::vector<uint8_t>& data, size_t& offset);
+    std::vector<std::string> parse_rpi_message(const std::vector<uint8_t>& data, size_t& offset);
+    std::vector<std::string> parse_trade_message(const std::vector<uint8_t>& data, size_t& offset);
+    std::vector<std::string> parse_trade_break(const std::vector<uint8_t>& data, size_t& offset);
+    std::vector<std::string> parse_trading_status(const std::vector<uint8_t>& data, size_t& offset);
+    
 
     // Add any additional MESSAGES here
 };

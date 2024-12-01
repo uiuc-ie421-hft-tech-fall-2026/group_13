@@ -27,7 +27,7 @@ CBOEParser::CBOEParser(
     "msgType", "sourceTimeNS", "symbolIndex", "symbolSeqNum",
     "orderID", "price", "volume","side","firmID","reserved"}
     ) {
-    setBigEndian(false);
+    setBigEndian(true); // CBOE uses big-endian
 }
 
 std::vector<std::string> CBOEParser::parse_payload(const std::vector<uint8_t>& packet_data,
@@ -56,13 +56,11 @@ std::vector<std::string> CBOEParser::parse_payload(const std::vector<uint8_t>& p
 
     // Parse general CBOE packet header
     CBOEPacketHeader cboe_packet_header;
-    cboe_packet_header.pktSize = extract_field<uint16_t>(payload_data, offset, "pktSize");
-    cboe_packet_header.deliveryFlag = extract_field<uint8_t>(payload_data, offset, "deliveryFlag");
-    cboe_packet_header.numberMsgs = extract_field<uint8_t>(payload_data, offset, "numberMsgs");
-    cboe_packet_header.seqNum = extract_field<uint32_t>(payload_data, offset, "seqNum");
-    cboe_packet_header.sendTime = extract_field<uint32_t>(payload_data, offset, "sendTime");
-    cboe_packet_header.sendTimeNS = extract_field<uint32_t>(payload_data, offset, "sendTimeNS");
-
+    cboe_packet_header.unit = extract_field<uint8_t>(payload_data, offset, "unit");
+    cboe_packet_header.sequence = extract_field<uint32_t>(payload_data, offset, "sequence");
+    cboe_packet_header.length = extract_field<uint16_t>(payload_data, offset, "length");
+    cboe_packet_header.messageCount = extract_field<uint8_t>(payload_data, offset, "messageCount");
+    
     // Parse common message specific header
     CBOEMessageHeader cboe_message_header;
     cboe_message_header.msgSize = extract_field<uint16_t>(payload_data, offset, "msgSize");
@@ -81,12 +79,10 @@ std::vector<std::string> CBOEParser::parse_payload(const std::vector<uint8_t>& p
 
     // Build row with core fields
     row = {
-        to_string(cboe_packet_header.pktSize),
-        to_string(cboe_packet_header.deliveryFlag),
-        to_string(cboe_packet_header.numberMsgs),
-        to_string(cboe_packet_header.seqNum),
-        to_string(cboe_packet_header.sendTime),
-        to_string(cboe_packet_header.sendTimeNS),
+        to_string(cboe_packet_header.length),
+        to_string(cboe_packet_header.messageCount),
+        to_string(cboe_packet_header.unit),
+        to_string(cboe_packet_header.sequence),
         to_string(cboe_message_header.msgSize),
         to_string(message_type)
     };
