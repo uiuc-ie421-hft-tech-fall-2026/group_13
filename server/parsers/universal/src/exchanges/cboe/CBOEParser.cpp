@@ -152,29 +152,136 @@ std::vector<std::string> CBOEParser::parse_message_1_sequenceNumberReset(const s
 
 }
 
-std::vector<std::string> parse_clear_quote(const std::vector<uint8_t>& data, size_t& offset) {
-    return std::vector<std::string>();
-}
+std::vector<std::string> CBOEParser::parse_clear_quote(const std::vector<uint8_t>& data, size_t& offset) {
+    struct ClearQuoteMessage {
+        uint64_t lastUpdateTimestamp;
+        std::string symbol;
+        uint8_t reserved;
+    };
 
-std::vector<std::string> parse_market_status(const std::vector<uint8_t>& data, size_t& offset){
+    ClearQuoteMessage msg;
+    msg.lastUpdateTimestamp = extract_field<uint64_t>(data, offset, "lastUpdateTimestamp");
+    msg.symbol = extract_fixed_length_string(8, data, offset, "symbol");
+    msg.reserved = extract_field<uint8_t>(data, offset, "reserved");
+
+    // return to csv
+    return {
+        to_string(msg.lastUpdateTimestamp),
+        msg.symbol,
+        to_string(msg.reserved)
+    };  
+}
+std::vector<std::string> CBOEParser::parse_market_status(const std::vector<uint8_t>& data, size_t& offset){
+    struct MarketStatusMessage {
+            uint64_t timestamp;
+            uint8_t reserved;
+            char marketStatus;
+            char sessionIndicator;
+        };
+
+    MarketStatusMessage msg;
+    msg.timestamp = extract_field<uint64_t>(data, offset, "timestamp");
+    msg.reserved = extract_field<uint8_t>(data, offset, "reserved");
+    msg.marketStatus = extract_field<char>(data, offset, "marketStatus");
+    msg.sessionIndicator = extract_field<char>(data, offset, "sessionIndicator");
+
+    // return to csv
+    return {
+        to_string(msg.timestamp),
+        to_string(msg.reserved),
+        std::string(1, msg.marketStatus),
+        std::string(1, msg.sessionIndicator)
+    };
+}
+std::vector<std::string> CBOEParser::parse_adap_message(const std::vector<uint8_t>& data, size_t& offset){
+    struct ADAPMessage {
+            uint64_t lastUpdateTimestamp;
+            std::string symbol;
+            uint8_t flags;
+        };
+
+    ADAPMessage msg;
+    msg.lastUpdateTimestamp = extract_field<uint64_t>(data, offset, "lastUpdateTimestamp");
+    msg.symbol = extract_fixed_length_string(8, data, offset, "symbol");
+    msg.flags = extract_field<uint8_t>(data, offset, "flags");
+    // are Spare or ADAP Blocks fields needed?
+
+    // return to csv
+        return {
+        to_string(msg.lastUpdateTimestamp),
+        msg.symbol,
+        to_string(msg.flags)
+    };
+}
+std::vector<std::string> CBOEParser::parse_rpi_message(const std::vector<uint8_t>& data, size_t& offset){
+    struct RPIMessage {
+        uint64_t timestamp;
+        std::string symbol;
+        uint8_t reserved;
+        char retailPriceImprovement;
+    };
+
+    RPIMessage msg;
+    msg.timestamp = extract_field<uint64_t>(data, offset, "timestamp");
+    msg.symbol = extract_fixed_length_string(8, data, offset, "symbol");
+    msg.reserved = extract_field<uint8_t>(data, offset, "reserved");
+    msg.retailPriceImprovement = extract_field<char>(data, offset, "retailPriceImprovement");
+
+    // return to csv
+    return {
+        to_string(msg.timestamp),
+        msg.symbol,
+        to_string(msg.reserved),
+        std::string(1, msg.retailPriceImprovement)
+    };
+    }
+std::vector<std::string> CBOEParser::parse_trade_message(const std::vector<uint8_t>& data, size_t& offset){
     return std::vector<std::string>();
 }
-std::vector<std::string> parse_adap_message(const std::vector<uint8_t>& data, size_t& offset){
-    return std::vector<std::string>();
+std::vector<std::string> CBOEParser::parse_trade_break(const std::vector<uint8_t>& data, size_t& offset){
+    struct TradeBreakMessage {
+        uint64_t transactionTime;
+        std::string symbol;
+        uint64_t executionId;
+        uint64_t cumulativeVolume;
+        uint8_t flags;
+    };
+
+    TradeBreakMessage msg;
+    msg.transactionTime = extract_field<uint64_t>(data, offset, "transactionTime");
+    msg.symbol = extract_fixed_length_string(8, data, offset, "symbol");
+    msg.executionId = extract_field<uint64_t>(data, offset, "executionId");
+    msg.cumulativeVolume = extract_field<uint64_t>(data, offset, "cumulativeVolume");
+    msg.flags = extract_field<uint8_t>(data, offset, "flags");
+
+    // return to csv
+    return {
+        to_string(msg.transactionTime),
+        msg.symbol,
+        to_string(msg.executionId),
+        to_string(msg.cumulativeVolume),
+        to_string(msg.flags)
+    };
 }
-std::vector<std::string> parse_rpi_message(const std::vector<uint8_t>& data, size_t& offset){
-    return std::vector<std::string>();
-}
-std::vector<std::string> parse_trade_message(const std::vector<uint8_t>& data, size_t& offset){
-    return std::vector<std::string>();
-}
-std::vector<std::string> parse_trade_break(const std::vector<uint8_t>& data, size_t& offset){
-    return std::vector<std::string>();
-}
-std::vector<std::string> parse_trading_status(const std::vector<uint8_t>& data, size_t& offset){
-    return std::vector<std::string>();
-}
-std::vector<std::string> parse_heartbeat_message(const std::vector<uint8_t>& data, size_t& offset){
-    return std::vector<std::string>();
-}
-    
+std::vector<std::string> CBOEParser::parse_trading_status(const std::vector<uint8_t>& data, size_t& offset){
+    struct TradingStatusMessage {
+        uint64_t timestamp;
+        std::string symbol;
+        char haltStatus;
+        char regSHOAction;
+    };
+
+    TradingStatusMessage msg;
+    msg.timestamp = extract_field<uint64_t>(data, offset, "timestamp");
+    msg.symbol = extract_fixed_length_string(8, data, offset, "symbol");
+    msg.haltStatus = extract_field<char>(data, offset, "haltStatus");
+    msg.regSHOAction = extract_field<char>(data, offset, "regSHOAction");
+
+    // return to csv
+    return {
+        to_string(msg.timestamp),
+        msg.symbol,
+        std::string(1, msg.haltStatus),
+        std::string(1, msg.regSHOAction)
+    };
+}    
