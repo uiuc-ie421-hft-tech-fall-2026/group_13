@@ -56,7 +56,7 @@ protected:
     std::vector<std::string> parse_payload(const std::vector<uint8_t>& packet_data,
         size_t packet_number,
         const PcapPacketHeader& pcap_header) override;
-    std::vector<std::string> parse_by_message_id(uint16_t messageID, const std::vector<uint8_t>& data, size_t& offset);
+    std::vector<std::string> parse_by_message_type(uint16_t messageType, const std::vector<uint8_t>& data, size_t& offset);
 
     // CBOE-specific template parsers
     // Control Message Types
@@ -70,6 +70,7 @@ protected:
     std::vector<std::string> parse_trade_message(const std::vector<uint8_t>& data, size_t& offset);
     std::vector<std::string> parse_trade_break(const std::vector<uint8_t>& data, size_t& offset);
     std::vector<std::string> parse_trading_status(const std::vector<uint8_t>& data, size_t& offset);
+    std::vector<std::string> parse_heartbeat_message(const std::vector<uint8_t>& data, size_t& offset);
     
 
     // Add any additional MESSAGES here

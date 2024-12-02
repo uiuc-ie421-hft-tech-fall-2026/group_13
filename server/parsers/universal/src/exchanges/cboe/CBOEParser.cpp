@@ -38,13 +38,13 @@ std::vector<std::string> CBOEParser::parse_payload(const std::vector<uint8_t>& p
 
     // Check for minimum packet size (46 bytes for payload)
     // @TODO; UPDATE WITH CBOE UDP SIZE (LOOK AT WIRESHARK, NEED TO SKIP BYTES BEFORE YOU GET TO ACTUAL DATA)
-    const size_t UDP_HEADER_SIZE = 46;
+    const size_t UDP_HEADER_SIZE = 46; // figure out min packet size ################
 
     if (packet_data.size() < UDP_HEADER_SIZE) {
         std::cerr << "Packet too small, skipping.\n";
         row.push_back(std::to_string(packet_number)); // Packet number
         // row.push_back(format_timestamp(pcap_header.ts_sec, pcap_header.ts_usec)); // Timestamp
-        row.insert(row.end(), 12, ""); // Fill the rest with blanks
+        row.insert(row.end(), 12, ""); // Fill the rest with blanks // does this need to be changed? ################
         return row;
     }
 
@@ -88,18 +88,33 @@ std::vector<std::string> CBOEParser::parse_payload(const std::vector<uint8_t>& p
     };
 
     // Parse template-specific fields and append to row
-    std::vector<std::string> additional_fields = parse_by_message_id(message_type, payload_data, offset);
+    std::vector<std::string> additional_fields = parse_by_message_type(message_type, payload_data, offset);
     row.insert(row.end(), additional_fields.begin(), additional_fields.end());
 
     return row;
 }
 
-std::vector<std::string> CBOEParser::parse_by_message_id(uint16_t messageID, const std::vector<uint8_t>& data, size_t& offset) {
-    switch (messageID) {
+std::vector<std::string> CBOEParser::parse_by_message_type(uint16_t messageType, const std::vector<uint8_t>& data, size_t& offset) {
+    switch (messageType) {
         // Control messages...
-        case 1:
-            return parse_message_1_sequenceNumberReset(data, offset);
+        case CLEAR_QUOTE:
+            return parse_clear_quote(data, offset);
+        case MARKET_STATUS:
+            return parse_market_status(data, offset);
+        case ADAP_MESSAGE:
+            return parse_adap_message(data, offset);
+        case RPI_MESSAGE: 
+            return parse_rpi_message(data, offset);
+        case TRADE_MESSAGE: 
+            return parse_trade_message(data, offset);
+        case TRADE_BREAK: 
+            return parse_trade_break(data, offset);
+        case TRADING_STATUS:
+            return parse_trading_status(data, offset);
+        case HEARTBEAT:
+            return parse_heartbeat_message(data, offset);
         default:
+        logger_.debug("Unknown message type: " + std::to_string(messageType));
             return {}; // Unknown message ID
     }
 }
@@ -136,3 +151,30 @@ std::vector<std::string> CBOEParser::parse_message_1_sequenceNumberReset(const s
     };
 
 }
+
+std::vector<std::string> parse_clear_quote(const std::vector<uint8_t>& data, size_t& offset) {
+    return std::vector<std::string>();
+}
+
+std::vector<std::string> parse_market_status(const std::vector<uint8_t>& data, size_t& offset){
+    return std::vector<std::string>();
+}
+std::vector<std::string> parse_adap_message(const std::vector<uint8_t>& data, size_t& offset){
+    return std::vector<std::string>();
+}
+std::vector<std::string> parse_rpi_message(const std::vector<uint8_t>& data, size_t& offset){
+    return std::vector<std::string>();
+}
+std::vector<std::string> parse_trade_message(const std::vector<uint8_t>& data, size_t& offset){
+    return std::vector<std::string>();
+}
+std::vector<std::string> parse_trade_break(const std::vector<uint8_t>& data, size_t& offset){
+    return std::vector<std::string>();
+}
+std::vector<std::string> parse_trading_status(const std::vector<uint8_t>& data, size_t& offset){
+    return std::vector<std::string>();
+}
+std::vector<std::string> parse_heartbeat_message(const std::vector<uint8_t>& data, size_t& offset){
+    return std::vector<std::string>();
+}
+    
