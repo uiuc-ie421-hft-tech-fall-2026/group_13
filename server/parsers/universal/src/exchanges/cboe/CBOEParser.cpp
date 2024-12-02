@@ -27,7 +27,7 @@ CBOEParser::CBOEParser(
     "msgType", "sourceTimeNS", "symbolIndex", "symbolSeqNum",
     "orderID", "price", "volume","side","firmID","reserved"}
     ) {
-    setBigEndian(true); // CBOE uses big-endian
+    setBigEndian(false);
 }
 
 std::vector<std::string> CBOEParser::parse_payload(const std::vector<uint8_t>& packet_data,
