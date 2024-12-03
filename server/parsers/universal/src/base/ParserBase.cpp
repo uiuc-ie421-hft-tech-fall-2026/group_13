@@ -150,12 +150,17 @@ void ParserBase::process_packets(size_t total_packets, size_t batch_size, size_t
         throw std::runtime_error("Your end packet number must be greater then your start packet number.");
     }
 
-
+    // Open input file
     std::ifstream input_file(input_file_, std::ios::binary);
     // Does the file even exist?
     if (!input_file.is_open()) {
         throw std::runtime_error("Unable to open input file: " + input_file_);
     }
+
+    // Buffer file reading
+    const size_t buffer_size = 16 * 1024 * 1024; // 16MB buffer
+    char* buffer = new char[buffer_size];
+    input_file.rdbuf()->pubsetbuf(buffer, buffer_size);
 
     input_file.ignore(GLOBAL_HEADER_NUM_BYTES_); // Skip PCAP global header
 
@@ -174,6 +179,7 @@ void ParserBase::process_packets(size_t total_packets, size_t batch_size, size_t
     }
 
     std::vector<std::vector<std::string>> batch_data;
+    batch_data.reserve(batch_size);
 
     while (processed_packets < total_packets && current_packet <= end_packet) {
         // Read packet header
@@ -232,6 +238,9 @@ void ParserBase::process_packets(size_t total_packets, size_t batch_size, size_t
             csv_builder_.write_rows(batch_data);
         }
     }
+
+    // Clean up buffer
+    delete[] buffer;
 
     input_file.close();
     cout << endl;
