@@ -30,6 +30,15 @@ CBOEParser::CBOEParser(
     setBigEndian(false);
 }
 
+// helper function to format price values
+std::string CBOEParser::format_price(uint64_t raw_price, int decimals) {
+    double divisor = std::pow(10, decimals);
+    double price = raw_price / divisor;
+    std::ostringstream oss;
+    oss << std::fixed << std::setprecision(decimals) << price;
+    return oss.str();
+}
+
 std::vector<std::string> CBOEParser::parse_payload(const std::vector<uint8_t>& packet_data,
         size_t packet_number,
         const PcapPacketHeader& pcap_header) {
@@ -111,8 +120,6 @@ std::vector<std::string> CBOEParser::parse_by_message_type(uint16_t messageType,
             return parse_trade_break(data, offset);
         case TRADING_STATUS:
             return parse_trading_status(data, offset);
-        case HEARTBEAT:
-            return parse_heartbeat_message(data, offset);
         default:
         logger_.debug("Unknown message type: " + std::to_string(messageType));
             return {}; // Unknown message ID
@@ -194,24 +201,42 @@ std::vector<std::string> CBOEParser::parse_market_status(const std::vector<uint8
     };
 }
 std::vector<std::string> CBOEParser::parse_adap_message(const std::vector<uint8_t>& data, size_t& offset){
-    struct ADAPMessage {
-            uint64_t lastUpdateTimestamp;
-            std::string symbol;
-            uint8_t flags;
-        };
+    struct ADAPMessageHeader {
+        uint64_t lastUpdateTimestamp;
+        std::string symbol;
+        uint8_t flags;
+        uint8_t adapBlocks;
+        uint8_t blockSize;
+    };
 
-    ADAPMessage msg;
+    ADAPMessageHeader msg;
     msg.lastUpdateTimestamp = extract_field<uint64_t>(data, offset, "lastUpdateTimestamp");
     msg.symbol = extract_fixed_length_string(8, data, offset, "symbol");
     msg.flags = extract_field<uint8_t>(data, offset, "flags");
-    // are Spare or ADAP Blocks fields needed?
+    msg.adapBlocks = extract_field<uint8_t>(data, offset, "adapBlocks");
+    msg.blockSize = extract_field<uint8_t>(data, offset, "blockSize");
 
     // return to csv
-        return {
+    std::vector<std::string> rows = {
         to_string(msg.lastUpdateTimestamp),
         msg.symbol,
-        to_string(msg.flags)
+        to_string(msg.flags),
+        to_string(msg.adapBlocks),
+        to_string(msg.blockSize)
     };
+
+    // Parse ADAP Blocks
+    for (size_t i = 0; i < msg.adapBlocks; ++i) {
+        if (msg.blockSize == sizeof(uint32_t) + sizeof(uint32_t) + 2) {
+            auto block_row = parse_short_update_adap_block(data, offset);
+            rows.insert(rows.end(), block_row.begin(), block_row.end());
+        } else {
+            auto block_row = parse_long_update_adap_block(data, offset);
+            rows.insert(rows.end(), block_row.begin(), block_row.end());
+        }
+    }
+
+    return rows;
 }
 std::vector<std::string> CBOEParser::parse_rpi_message(const std::vector<uint8_t>& data, size_t& offset){
     struct RPIMessage {
@@ -236,7 +261,35 @@ std::vector<std::string> CBOEParser::parse_rpi_message(const std::vector<uint8_t
     };
     }
 std::vector<std::string> CBOEParser::parse_trade_message(const std::vector<uint8_t>& data, size_t& offset){
-    return std::vector<std::string>();
+    struct TradeMessage {
+        uint64_t transactionTime;
+        std::string symbol;
+        uint64_t executionId;
+        uint64_t lastPrice;
+        uint64_t lastQuantity;
+        uint64_t cumulativeVolume;
+        uint8_t flags;
+    };
+
+    TradeMessage msg;
+    msg.transactionTime = extract_field<uint64_t>(data, offset, "transactionTime");
+    msg.symbol = extract_fixed_length_string(8, data, offset, "symbol");
+    msg.executionId = extract_field<uint64_t>(data, offset, "executionId");
+    msg.lastPrice = extract_field<uint64_t>(data, offset, "lastPrice");
+    msg.lastQuantity = extract_field<uint64_t>(data, offset, "lastQuantity");
+    msg.cumulativeVolume = extract_field<uint64_t>(data, offset, "cumulativeVolume");
+    msg.flags = extract_field<uint8_t>(data, offset, "flags");
+
+    //return to csv
+    return {
+        to_string(msg.transactionTime),
+        msg.symbol,
+        to_string(msg.executionId),
+        to_string(msg.lastPrice),
+        to_string(msg.lastQuantity),
+        to_string(msg.cumulativeVolume),
+        to_string(msg.flags)
+    };
 }
 std::vector<std::string> CBOEParser::parse_trade_break(const std::vector<uint8_t>& data, size_t& offset){
     struct TradeBreakMessage {
@@ -285,3 +338,46 @@ std::vector<std::string> CBOEParser::parse_trading_status(const std::vector<uint
         std::string(1, msg.regSHOAction)
     };
 }    
+std::vector<std::string> CBOEParser::parse_short_update_adap_block(const std::vector<uint8_t>& data, size_t& offset) {
+    struct ShortADAPBlock {
+        uint8_t reserved;
+        char side;
+        uint32_t price; // 4.4 Price
+        uint32_t quantity;
+    };
+
+    ShortADAPBlock block;
+    block.reserved = extract_field<uint8_t>(data, offset, "reserved");
+    block.side = extract_field<char>(data, offset, "side");
+    block.price = extract_field<uint32_t>(data, offset, "price");
+    block.quantity = extract_field<uint32_t>(data, offset, "quantity");
+
+    return {
+        to_string(block.reserved),
+        std::string(1, block.side),
+        format_price(block.price, 4),
+        to_string(block.quantity)
+    };
+}
+
+std::vector<std::string> CBOEParser::parse_long_update_adap_block(const std::vector<uint8_t>& data, size_t& offset) {
+    struct LongADAPBlock {
+        uint8_t reserved;
+        char side;
+        uint64_t price; // 8.4 Price
+        uint64_t quantity;
+    };
+
+    LongADAPBlock block;
+    block.reserved = extract_field<uint8_t>(data, offset, "reserved");
+    block.side = extract_field<char>(data, offset, "side");
+    block.price = extract_field<uint64_t>(data, offset, "price");
+    block.quantity = extract_field<uint64_t>(data, offset, "quantity");
+
+    return {
+        to_string(block.reserved),
+        std::string(1, block.side),
+        format_price(block.price, 4),
+        to_string(block.quantity)
+    };
+}

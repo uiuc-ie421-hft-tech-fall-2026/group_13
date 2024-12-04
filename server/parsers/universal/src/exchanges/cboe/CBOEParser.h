@@ -70,11 +70,12 @@ protected:
     std::vector<std::string> parse_trade_message(const std::vector<uint8_t>& data, size_t& offset);
     std::vector<std::string> parse_trade_break(const std::vector<uint8_t>& data, size_t& offset);
     std::vector<std::string> parse_trading_status(const std::vector<uint8_t>& data, size_t& offset);
-    std::vector<std::string> parse_heartbeat_message(const std::vector<uint8_t>& data, size_t& offset);
-    
-
+    std::vector<std::string> parse_short_update_adap_block(const std::vector<uint8_t>& data, size_t& offset);
+    std::vector<std::string> parse_long_update_adap_block(const std::vector<uint8_t>& data, size_t& offset);
     // Add any additional MESSAGES here
-};
+    std::string format_price(uint64_t raw_price, int decimals);
+
+};  
 
 
 
