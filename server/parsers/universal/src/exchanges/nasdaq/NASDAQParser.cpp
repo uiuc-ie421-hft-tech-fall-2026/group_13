@@ -94,7 +94,7 @@ std::vector<std::vector<std::string>> NASDAQParser::parse_multimessage_payload(c
     std::vector<std::vector<std::string>> rows;
 
     // Adjust the UDP header size if necessary
-    const size_t UDP_HEADER_SIZE = 42; // Ethernet (14) + IP (20) + UDP (8)
+    const size_t UDP_HEADER_SIZE = 46; // Ethernet (14) + IP (20) + UDP (8)
 
     if (packet_data.size() < UDP_HEADER_SIZE) {
         std::cerr << "Packet too small, skipping.\n";
