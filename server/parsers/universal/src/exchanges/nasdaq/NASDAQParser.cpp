@@ -87,6 +87,72 @@ std::vector<std::string> NASDAQParser::parse_payload(const std::vector<uint8_t>&
     return row;
 }
 
+std::vector<std::vector<std::string>> NASDAQParser::parse_multimessage_payload(const std::vector<uint8_t>& packet_data,
+        size_t packet_number,
+        const PcapPacketHeader& pcap_header) {
+
+    std::vector<std::vector<std::string>> rows;
+
+    // Adjust the UDP header size if necessary
+    const size_t UDP_HEADER_SIZE = 42; // Ethernet (14) + IP (20) + UDP (8)
+
+    if (packet_data.size() < UDP_HEADER_SIZE) {
+        std::cerr << "Packet too small, skipping.\n";
+        return rows; // Return empty vector
+    }
+
+    size_t offset = UDP_HEADER_SIZE; // Start after headers
+
+    while (offset < packet_data.size()) {
+
+        size_t message_start_offset = offset;
+
+        // Extract message type
+        uint8_t message_type = extract_field<uint8_t>(packet_data, offset, "msgType");
+
+        // Parse common fields
+        uint16_t stockLocate = extract_field<uint16_t>(packet_data, offset, "stockLocate");
+        uint16_t trackingNumber = extract_field<uint16_t>(packet_data, offset, "trackingNumber");
+        uint64_t timestamp = extract_field_with_length<uint64_t>(packet_data, offset, "timestamp", 6);
+
+        // Count occurrences of message type
+        message_count_[message_type]++;
+
+        // Filter non-allowed message types
+        if (!allowed_message_ids_.empty() && allowed_message_ids_.find(message_type) == allowed_message_ids_.end()) {
+            logger_.debug("Skipping messageID: " + std::to_string(message_type));
+            continue; // Skip this message
+        }
+
+        // Build row with core fields
+        std::vector<std::string> row = {
+            std::to_string(packet_number),
+            ParserBase::format_timestamp(pcap_header.ts_sec, pcap_header.ts_usec),
+            std::to_string(message_type),
+            std::to_string(stockLocate),
+            std::to_string(trackingNumber),
+            std::to_string(timestamp)
+        };
+
+        // Parse message-specific fields
+        std::vector<std::string> additional_fields = parse_by_message_type(message_type, packet_data, offset);
+
+        row.insert(row.end(), additional_fields.begin(), additional_fields.end());
+
+        // Append row to rows
+        rows.push_back(row);
+
+        // Ensure that the offset has advanced to prevent infinite loops
+        if (offset <= message_start_offset) {
+            logger_.error("Offset did not advance for message type " + std::to_string(message_type));
+            break;
+        }
+    }
+
+    return rows;
+}
+
+
 std::vector<std::string> NASDAQParser::parse_by_message_type(uint8_t messageType, const std::vector<uint8_t>& data, size_t& offset) {
     switch (messageType) {
         case SYSTEM_EVENT:

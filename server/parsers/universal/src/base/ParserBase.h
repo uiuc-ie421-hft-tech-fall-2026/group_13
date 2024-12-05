@@ -28,7 +28,7 @@
 // #include "MKTData/MessageHeader.h"
 #include "../utils/Logger.h"
 #include "CSVBuilder.h"
-#include "../../tools/DebugUtil.h"
+// #include "../../tools/DebugUtil.h"
 
 using namespace std;
 
@@ -51,7 +51,6 @@ private:
 
     bool BIG_ENDIAN_ = false;                   // Toggle big endian parsing for this parser class (set per child parser)
 
-    std::string format_timestamp(uint32_t ts_sec, uint32_t ts_usec);
 
 
     static constexpr size_t average_packet_size_ = 1500; // Adjust based on your needs
@@ -324,6 +323,11 @@ protected:
         size_t packet_number,
         const PcapPacketHeader& pcap_header) = 0;
 
+    // Additional parse payload method designed for exchanges with more than one message per packet
+    virtual std::vector<std::vector<std::string>> parse_multimessage_payload(const std::vector<uint8_t>& packet_data,
+        size_t packet_number,
+        const PcapPacketHeader& pcap_header) = 0;
+
 public:
     ParserBase(const std::string& input_file,
         const std::string& output_file,
@@ -336,6 +340,8 @@ public:
         const std::vector<std::string>& custom_header = {},
         const std::string& log_file = "parser.log");
     virtual ~ParserBase() = default;
+    
+    std::string format_timestamp(uint32_t ts_sec, uint32_t ts_usec);
 
     // Main processing methods
     void process_packets(size_t total_packets, size_t batch_size, size_t start_packet = 1, size_t end_packet = 0);
