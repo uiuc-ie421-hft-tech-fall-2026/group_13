@@ -130,13 +130,14 @@ void ParserBase::add_to_trd(const std::string& packet_capture_time,
 }
 
 
-void ParserBase::process_packets(size_t total_packets, size_t batch_size, size_t start_packet, size_t end_packet) {
+void ParserBase::process_packets(size_t total_packets, size_t batch_size, size_t start_packet, size_t end_packet, bool multiMessage) {
     // Start timing
     auto start_time = std::chrono::high_resolution_clock::now();
 
     cout << endl;
     logger_.info("process_packets: Processing " + std::to_string(total_packets) + " packets from " + std::to_string(start_packet) +
-                 " to " + std::to_string(end_packet) + " in batches of " + std::to_string(batch_size));
+                 " to " + std::to_string(end_packet) + " in batches of " + std::to_string(batch_size) +
+                 (multiMessage ? " (Multi-message enabled)" : " (Single-message mode)"));
     cout << endl;
 
     // Safety checks
@@ -202,15 +203,28 @@ void ParserBase::process_packets(size_t total_packets, size_t batch_size, size_t
 
         // Process packet
         try {
-            std::vector<std::string> row = parse_payload(packet_data, current_packet, pcap_header);
-            // add packet number and timestamp before packet -- packet metadata
-            if (enable_full_writer_) {
-                if (!row.empty()) {// Only add rows for allowed templates
-                    row.insert(row.begin(),{
-                        std::to_string(current_packet), // Packet num
-                        format_timestamp(pcap_header.ts_sec, pcap_header.ts_usec) // Time stamp
-                    });
-                    batch_data.push_back(row);
+            if (multiMessage) {
+                auto rows = parse_multimessage_payload(packet_data, current_packet, pcap_header);
+                if (!rows.empty() && enable_full_writer_) {
+                    for (auto& row : rows) {
+                        row.insert(row.begin(), {
+                            std::to_string(current_packet),
+                            format_timestamp(pcap_header.ts_sec, pcap_header.ts_usec)
+                        });
+                        batch_data.push_back(row);
+                    }
+                }
+            } else {
+                std::vector<std::string> row = parse_payload(packet_data, current_packet, pcap_header);
+                // add packet number and timestamp before packet -- packet metadata
+                if (enable_full_writer_) {
+                    if (!row.empty()) {// Only add rows for allowed templates
+                        row.insert(row.begin(),{
+                            std::to_string(current_packet), // Packet num
+                            format_timestamp(pcap_header.ts_sec, pcap_header.ts_usec) // Time stamp
+                        });
+                        batch_data.push_back(row);
+                    }
                 }
             }
         } catch (const std::exception& e) {

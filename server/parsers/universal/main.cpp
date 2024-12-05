@@ -113,6 +113,8 @@ int main() {
 
         // cme_parser.process_packets(total_packets, batch_size, start_packet, end_packet);
 
+
+        // @todo: NASDAQ parser should override parserbase process packets to use multimessage payload
         nasdaq_parser.process_packets(total_packets, batch_size, start_packet, end_packet);
 
 

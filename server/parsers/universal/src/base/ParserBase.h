@@ -344,7 +344,7 @@ public:
     std::string format_timestamp(uint32_t ts_sec, uint32_t ts_usec);
 
     // Main processing methods
-    void process_packets(size_t total_packets, size_t batch_size, size_t start_packet = 1, size_t end_packet = 0);
+    void process_packets(size_t total_packets, size_t batch_size, size_t start_packet = 1, size_t end_packet = 0, bool multiMessage = false);
     void process_nth_packet(size_t packet_number);
 
     // Multithreaded-processing
