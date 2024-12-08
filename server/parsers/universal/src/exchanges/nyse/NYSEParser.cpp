@@ -30,21 +30,21 @@ NYSEParser::NYSEParser(
     setBigEndian(false);
 }
 
-std::vector<std::string> NYSEParser::parse_payload(const std::vector<uint8_t>& packet_data,
-        size_t packet_number,
-        const PcapPacketHeader& pcap_header) {
-
-    std::vector<std::string> row;
+std::vector<std::vector<std::string>> NYSEParser::parse_multimessage_payload(const std::vector<uint8_t> &packet_data,
+    size_t packet_number, const PcapPacketHeader &pcap_header) {
+    // Store multiple message entries
+    std::vector<std::vector<std::string>> rows;
 
     // Check for minimum packet size (46 bytes for payload)
     const size_t UDP_HEADER_SIZE = 46;
 
     if (packet_data.size() < UDP_HEADER_SIZE) {
         std::cerr << "Packet too small, skipping.\n";
-        row.push_back(std::to_string(packet_number)); // Packet number
+        // row.push_back(std::to_string(packet_number)); // Packet number
         // row.push_back(format_timestamp(pcap_header.ts_sec, pcap_header.ts_usec)); // Timestamp
-        row.insert(row.end(), 12, ""); // Fill the rest with blanks
-        return row;
+        // row.insert(row.end(), 12, ""); // Fill the rest with blanks
+        // return row;
+        return {};
     }
 
     // Parse the packet (we have reached the UDP payload -- at byte 46)
@@ -61,6 +61,95 @@ std::vector<std::string> NYSEParser::parse_payload(const std::vector<uint8_t>& p
     nyse_packet_header.seqNum = extract_field<uint32_t>(payload_data, offset, "seqNum");
     nyse_packet_header.sendTime = extract_field<uint32_t>(payload_data, offset, "sendTime");
     nyse_packet_header.sendTimeNS = extract_field<uint32_t>(payload_data, offset, "sendTimeNS");
+
+    // Parse each message within the packet
+    logger_.info("message amount: " + static_cast<size_t>(nyse_packet_header.numberMsgs));
+    cout << "message amount :" << nyse_packet_header.numberMsgs << endl;
+    for (size_t i = 0; i < nyse_packet_header.numberMsgs; ++i) {
+        if (offset >= packet_data.size()) {
+            logger_.error("Message offset exceeds packet size. Skipping remaining messages.");
+            break;
+        }
+
+        // Parse common message specific header
+        NYSEMessageHeader nyse_message_header;
+        nyse_message_header.msgSize = extract_field<uint16_t>(payload_data, offset, "msgSize");
+        nyse_message_header.msgType = extract_field<uint16_t>(payload_data, offset, "msgType");
+
+        const uint16_t& message_type = nyse_message_header.msgType;
+
+        // Count occurrences of templateID / messageID
+        message_count_[message_type]++;
+
+        // Filter non-allowed template/message IDs
+        if (!allowed_message_ids_.empty() && allowed_message_ids_.find(message_type) == allowed_message_ids_.end()) {
+            logger_.debug("Skipping messageID: " + std::to_string(message_type));
+            offset += nyse_message_header.msgSize; // Skip this message
+            continue;
+        }
+
+        // Build row with core fields
+        std::vector<std::string> row = {
+            to_string(nyse_packet_header.pktSize),
+            to_string(nyse_packet_header.deliveryFlag),
+            to_string(nyse_packet_header.numberMsgs),
+            to_string(nyse_packet_header.seqNum),
+            to_string(nyse_packet_header.sendTime),
+            to_string(nyse_packet_header.sendTimeNS),
+            to_string(nyse_message_header.msgSize),
+            to_string(message_type)
+        };
+
+        // Parse template-specific fields and append to row
+        std::vector<std::string> additional_fields = parse_by_message_id(message_type, payload_data, offset);
+        row.insert(row.end(), additional_fields.begin(), additional_fields.end());
+
+        // Add the row to the list of rows
+        rows.push_back(std::move(row));
+
+        // Move to the next message
+        // message_offset += nyse_message_header.msgSize;
+    }
+    return rows;
+}
+
+std::vector<std::string> NYSEParser::parse_payload(const std::vector<uint8_t>& packet_data,
+                                                                size_t packet_number,
+                                                                const PcapPacketHeader& pcap_header) {
+
+    std::vector<std::string> row;
+
+    // Check for minimum packet size (46 bytes for payload)
+    const size_t UDP_HEADER_SIZE = 46;
+
+    if (packet_data.size() < UDP_HEADER_SIZE) {
+        std::cerr << "Packet too small, skipping.\n";
+        // row.push_back(std::to_string(packet_number)); // Packet number
+        // row.push_back(format_timestamp(pcap_header.ts_sec, pcap_header.ts_usec)); // Timestamp
+        // row.insert(row.end(), 12, ""); // Fill the rest with blanks
+        // return row;
+        return {};
+    }
+
+    // Parse the packet (we have reached the UDP payload -- at byte 46)
+    const std::vector<uint8_t>& payload_data = packet_data;
+
+
+    size_t offset = UDP_HEADER_SIZE; // Start after Ethernet header
+
+    // Parse general NYSE packet header
+    NYSEPacketHeader nyse_packet_header;
+    nyse_packet_header.pktSize = extract_field<uint16_t>(payload_data, offset, "pktSize");
+    nyse_packet_header.deliveryFlag = extract_field<uint8_t>(payload_data, offset, "deliveryFlag");
+    nyse_packet_header.numberMsgs = extract_field<uint8_t>(payload_data, offset, "numberMsgs");
+    nyse_packet_header.seqNum = extract_field<uint32_t>(payload_data, offset, "seqNum");
+    nyse_packet_header.sendTime = extract_field<uint32_t>(payload_data, offset, "sendTime");
+    nyse_packet_header.sendTimeNS = extract_field<uint32_t>(payload_data, offset, "sendTimeNS");
+
+    // Parse each message within the packet
+    size_t message_offset = offset;
+    for (size_t i = 0; i < nyse_packet_header.numberMsgs; ++i) {
+    }
 
     // Parse common message specific header
     NYSEMessageHeader nyse_message_header;

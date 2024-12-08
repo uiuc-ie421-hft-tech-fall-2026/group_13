@@ -50,6 +50,9 @@ public:
 
 protected:
     // Overrides from ParserBase
+    std::vector<std::vector<std::string>> parse_multimessage_payload(const std::vector<uint8_t>& packet_data,
+    size_t packet_number,
+    const PcapPacketHeader& pcap_header) override;
     std::vector<std::string> parse_payload(const std::vector<uint8_t>& packet_data,
         size_t packet_number,
         const PcapPacketHeader& pcap_header) override;
