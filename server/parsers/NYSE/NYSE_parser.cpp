@@ -27,6 +27,7 @@ class nyse_parser{
             uint8_t flag;
         };
         struct message{
+            uint64_t packetCaptureTime;
             uint64_t sendTime;
             uint64_t sendTimeNS;
             unsigned char* buffer;
@@ -40,7 +41,6 @@ class nyse_parser{
         string input_file;
         string output_file;
         int batch_size = 10000;
-        
         //functions for parsing each message type:
         void parse100(stringstream& content, const message& message100){
             uint32_t sourceTimeNS = static_cast<uint32_t>(message100.buffer[7] << 24) | static_cast<uint32_t>(message100.buffer[6] << 16) | static_cast<uint32_t>(message100.buffer[5] << 8) | message100.buffer[4];
@@ -191,7 +191,8 @@ class nyse_parser{
             while(byteNum > 0){
                 //get packet length to avoid having to check for VLAN trailer:
                 uint32_t pcapLength = (static_cast<uint32_t>((static_cast<uint16_t>(bufPointer[11])<<8) | bufPointer[10])<<16) | ((static_cast<uint16_t>(bufPointer[9])<<8) | bufPointer[8]);
-                //skip pcap packet header - 16 bytes
+                uint64_t packetCaptureTimeTotal = (static_cast<uint32_t>((static_cast<uint16_t>(bufPointer[3])<<8) | bufPointer[2])<<16) | ((static_cast<uint16_t>(bufPointer[1])<<8) | bufPointer[0]) + (static_cast<uint32_t>((static_cast<uint16_t>(bufPointer[7])<<8) | bufPointer[6])<<16) | ((static_cast<uint16_t>(bufPointer[5])<<8) | bufPointer[4]);
+                //skip pcap packet header - 16 bytes and skip network headers:
                 bufPointer+=16;
                 byteNum-=16;
 
@@ -200,15 +201,22 @@ class nyse_parser{
                 byteNum-=46;
                 
                 //NYSE packet header-16 bytes
+                // temp.pcapLen = pcapLength;
                 temp.packetSize = static_cast<uint16_t>(bufPointer[1] << 8) | bufPointer[0];
+                // temp.flag = bufPointer[2];
+                // temp.numMsgs = bufPointer[3];
+                // temp.seqNum = static_cast<uint32_t>(bufPointer[7] << 24) | static_cast<uint32_t>(bufPointer[6] << 16) | static_cast<uint32_t>(bufPointer[5] << 8) | bufPointer[4];
                 temp.sendTime = static_cast<uint32_t>(bufPointer[11] << 24) | static_cast<uint32_t>(bufPointer[10] << 16) | static_cast<uint32_t>(bufPointer[9] << 8) | bufPointer[8];
                 temp.sendTimeNS = static_cast<uint32_t>(bufPointer[15] << 24) | static_cast<uint32_t>(bufPointer[14] << 16) | static_cast<uint32_t>(bufPointer[13] << 8) | bufPointer[12];
+                // headerList.push_back(temp);
                 //parse each specific message type:
+                // cout << "Parsed message " <<temp.packetSize <<" " << pcapLength << endl;
                 int count = 0;
                 message tempMessage;
                 unsigned char* tempPointer = bufPointer;
                 tempPointer+=16;
                 while(count <(temp.packetSize-16)){
+                    tempMessage.packetCaptureTime = packetCaptureTimeTotal;
                     tempMessage.sendTime = temp.sendTime;
                     tempMessage.sendTimeNS = temp.sendTimeNS;
                     tempMessage.buffer = tempPointer;
@@ -243,7 +251,7 @@ class nyse_parser{
         void writeToFile(const vector<message>& messList, ofstream& outputFile){
             stringstream content;
             for(const message& tempM: messList){
-                content << tempM.sendTime << "," << tempM.sendTimeNS << "," << tempM.msgSize << "," << tempM.msgType << ",";
+                content <<tempM.packetCaptureTime << "," << tempM.sendTime << "," << tempM.sendTimeNS << "," << tempM.msgSize << "," << tempM.msgType << ",";
                 if(tempM.msgType==100) parse100(content,tempM);
                 if(tempM.msgType==101) parse101(content,tempM);
                 if(tempM.msgType==102) parse102(content,tempM);
