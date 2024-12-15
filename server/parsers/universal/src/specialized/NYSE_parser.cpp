@@ -64,6 +64,7 @@ class nyse_parser{
             // Add to main content
             content << "," << sourceTimeNS << "," << symbolIDX << "," << symbolSeqNum << "," << orderID << "," << price << "," << volume << "," << static_cast<char>(message100.buffer[32]) << "," << firm;
             // Populate PRL content
+            // PacketCaptureTime,SendTime,Price,Side,Symbol,Size,RecordType,OrderID,NumParticipants,EventFlag,TickType
             prl_content << sourceTimeNS << "," // PacketCaptureTime
                         << message100.sendTime << message100.sendTimeNS << "," // SendTime
                         << symbolSeqNum << ","  // MessageID
@@ -223,7 +224,7 @@ class nyse_parser{
 
             // Write CSV Headers
             output << "SendTime,SendTimeNS,MsgSize,MsgType,SourceTime,SourceTimeNS,SymbolIndex,SymbolSeqNum,OrderID,Price,Volume,Side,Firm,PositionChange,PrintFlag,Trd1,Trd2,Trd3,Trd4,TradeID\n";
-            prl_output << "PacketCaptureTime,SendTime,MessageID,RawTimestamp,TickType,Symbol,Price,Size,RecordType,Flag,Ask\n";
+            prl_output << "PacketCaptureTime,SendTime,Price,Side,Symbol,Size,RecordType,OrderID,NumParticipants,EventFlag,TickType\n";
             /* PRL SCHEMA BREAKDOWN
              * PacketCaptureTime -- use arrival timestamp
              * SendTime -- timestamp when NYSE message was sent
