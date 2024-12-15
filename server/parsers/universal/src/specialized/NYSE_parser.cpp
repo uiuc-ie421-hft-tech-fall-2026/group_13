@@ -27,6 +27,7 @@ class nyse_parser{
             uint8_t flag;
         };
         struct message {
+            uint64_t packetCaptureTime;
             uint64_t sendTime;
             uint64_t sendTimeNS;
             unsigned char* buffer;
@@ -223,7 +224,7 @@ class nyse_parser{
             }
 
             // Write CSV Headers
-            output << "SendTime,SendTimeNS,MsgSize,MsgType,SourceTime,SourceTimeNS,SymbolIndex,SymbolSeqNum,OrderID,Price,Volume,Side,Firm,PositionChange,PrintFlag,Trd1,Trd2,Trd3,Trd4,TradeID\n";
+            output << "PacketCaptureTime,SendTime,SendTimeNS,MsgSize,MsgType,SourceTime,SourceTimeNS,SymbolIndex,SymbolSeqNum,OrderID,Price,Volume,Side,Firm,PositionChange,PrintFlag,Trd1,Trd2,Trd3,Trd4,TradeID\n";
             prl_output << "PacketCaptureTime,SendTime,Price,Side,Symbol,Size,RecordType,OrderID,NumParticipants,EventFlag,TickType\n";
             /* PRL SCHEMA BREAKDOWN
              * PacketCaptureTime -- use arrival timestamp
@@ -249,6 +250,7 @@ class nyse_parser{
             while(byteNum > 0){
                 // get packet length to avoid having to check for VLAN trailer:
                 uint32_t pcapLength = (static_cast<uint32_t>((static_cast<uint16_t>(bufPointer[11])<<8) | bufPointer[10])<<16) | ((static_cast<uint16_t>(bufPointer[9])<<8) | bufPointer[8]);
+                uint64_t packetCaptureTimeTotal = (static_cast<uint32_t>((static_cast<uint16_t>(bufPointer[3])<<8) | bufPointer[2])<<16) | ((static_cast<uint16_t>(bufPointer[1])<<8) | bufPointer[0]) + (static_cast<uint32_t>((static_cast<uint16_t>(bufPointer[7])<<8) | bufPointer[6])<<16) | ((static_cast<uint16_t>(bufPointer[5])<<8) | bufPointer[4]);
 
                 // skip pcap packet header - 16 bytes
                 bufPointer+=16;
@@ -270,6 +272,7 @@ class nyse_parser{
                 tempPointer += 16;
 
                 while(count < (temp.packetSize - 16)){
+                    tempMessage.packetCaptureTime = packetCaptureTimeTotal;
                     tempMessage.sendTime = temp.sendTime;
                     tempMessage.sendTimeNS = temp.sendTimeNS;
                     tempMessage.buffer = tempPointer;
@@ -310,7 +313,7 @@ class nyse_parser{
             stringstream content, prlContent, trdContent;
 
             for(const message& tempM: messList) {
-                content << tempM.sendTime << "," << tempM.sendTimeNS << "," << tempM.msgSize << "," << tempM.msgType << ",";
+                content << tempM.packetCaptureTime << "," << tempM.sendTime << "," << tempM.sendTimeNS << "," << tempM.msgSize << "," << tempM.msgType << ",";
                 if(tempM.msgType==100) parse100(content,prlContent,trdContent,tempM);
                 if(tempM.msgType==101) parse101(content,prlContent,trdContent,tempM);
                 if(tempM.msgType==102) parse102(content,prlContent,trdContent,tempM);
