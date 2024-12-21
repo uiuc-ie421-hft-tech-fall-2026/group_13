@@ -16,6 +16,7 @@ Date: 11/23/2024
 #include "DebugUtil.h"
 #include "MessageHeader.h"
 #include "MDInstrumentDefinitionSpread56.h"
+#include "MDIncrementalRefreshOrderBook47.h"
 #include "MDInstrumentDefinitionOption55.h"
 #include "MDInstrumentDefinitionFuture54.h"
 #include "MDIncrementalRefreshBook46.h"
@@ -28,6 +29,7 @@ class cme_parser{
             mktdata::MessageHeader mh;
             char* buffer;
             int bufSize;
+            int packetNum;
         };
         vector<uint8_t> bytes;
         vector<packet> packetList;
@@ -46,6 +48,14 @@ class cme_parser{
         void template46(char* buffer, uint64_t blocklength ,uint64_t bufferlength,uint64_t version,stringstream& message){
             string result = "";
             mktdata::MDIncrementalRefreshBook46 temp2;
+            temp2.wrapForDecode(buffer,10,blocklength,version,bufferlength);
+            mktdata::MDIncrementalRefreshBook46::NoMDEntries mbofd = temp2.noMDEntries(); 
+            message << "," << temp2;
+        }
+
+        void template47(char* buffer, uint64_t blocklength ,uint64_t bufferlength,uint64_t version,stringstream& message){
+            string result = "";
+            mktdata::MDIncrementalRefreshOrderBook47 temp2;
             temp2.wrapForDecode(buffer,10,blocklength,version,bufferlength);
             message << "," << temp2;
         }
@@ -88,12 +98,11 @@ class cme_parser{
             char byte;
             bytes.reserve(fileSize);
             //read and insert to vector
-            vector<char> buffer(1024);
+            vector<char> buffer(2048);
             while (input.read(buffer.data(), buffer.size())) {
                 bytes.insert(bytes.end(), buffer.begin(), buffer.begin() + input.gcount());
             }
             bytes.insert(bytes.end(), buffer.begin(), buffer.begin() + input.gcount());
-            
             //erase global header - 24 bytes
             bytes.erase(bytes.begin(),bytes.begin()+24);
             char* buf = new char[bytes.size()];
@@ -116,7 +125,6 @@ class cme_parser{
                 //add exception handling;
             }
             output << "BlockLength,TemplateID,SchemaID,Version,TemplateInfo" << endl;
-
             int byteNum = bytes.size();
             uint16_t version = 0;
             uint16_t messageSize = 0x0000;
@@ -126,6 +134,7 @@ class cme_parser{
             int packetNum = 1;
 
             while(byteNum>0){
+                uint32_t pcapLength = (static_cast<uint32_t>((static_cast<uint16_t>(bytes[bytes.size()-byteNum+11])<<8) | bytes[bytes.size()-byteNum+10])<<16) | ((static_cast<uint16_t>(bytes[bytes.size()-byteNum+9])<<8) | bytes[bytes.size()-byteNum+8]);
                 //remove packet headers. Has time stamps in seconds and microseconds, captured length, and original length. Total 16 bytes:
                 bufPointer+=16;
                 byteNum-=16;
@@ -145,8 +154,8 @@ class cme_parser{
                 tempPacket.mh = temp;
                 tempPacket.buffer = bufPointer;
                 tempPacket.bufSize = byteNum;
-                //used to only output packets with templates 55 and 46
-                // if(temp.templateId()==55 || temp.templateId()==46) packetList.push_back(tempPacket);
+                tempPacket.packetNum = packetNum;
+                int changePosition = pcapLength-42-12;
                 packetList.push_back(tempPacket);
   
                 if(packetList.size()>batchSize){
@@ -155,11 +164,11 @@ class cme_parser{
                     cout << "Batch " << batchNum << " completed" << endl;
                     batchNum++;
                 }
-                bufPointer+=msgSize;
-                byteNum-=msgSize;
+                bufPointer+=changePosition;
+                byteNum-=changePosition;
                 packetNum++;
             }
-
+            cout << "Phase 4" << endl;
             //write remaining packets to output
             if(!packetList.empty()){
                 writeToFile(packetList,output);
@@ -171,22 +180,25 @@ class cme_parser{
         void writeToFile(const vector<packet>& packList, ofstream& outputFile){
             stringstream content;
             for(const packet& packet1: packList){
-                content <<packet1.mh.blockLength()<<","<<packet1.mh.templateId()<<","<<packet1.mh.schemaId()<<","<<packet1.mh.version();
+                content << packet1.packetNum <<"," <<packet1.mh.blockLength()<<","<<packet1.mh.templateId()<<","<<packet1.mh.schemaId()<<","<<packet1.mh.version();
+                if(packet1.mh.templateId()==47){
+                    template47(packet1.buffer,packet1.mh.blockLength(),packet1.bufSize,packet1.mh.version(),content);
+                }
                 if(packet1.mh.templateId()==55){
                     template55(packet1.buffer,packet1.mh.blockLength(),packet1.bufSize,packet1.mh.version(),content);
                 }
-                // else if(packet1.mh.templateId()==12){
-                //     template12(packet1.buffer,packet1.mh.blockLength(),packet1.bufSize,packet1.mh.version(),content);
-                // }
+                else if(packet1.mh.templateId()==12){
+                    template12(packet1.buffer,packet1.mh.blockLength(),packet1.bufSize,packet1.mh.version(),content);
+                }
                 else if(packet1.mh.templateId()==46){
                     template46(packet1.buffer,packet1.mh.blockLength(),packet1.bufSize,packet1.mh.version(),content);
                 }
-                // // else if(packet1.mh.templateId()==54){
-                // //     template54(packet1.buffer,packet1.mh.blockLength(),packet1.bufSize,packet1.mh.version(),content);
-                // // }
-                // // else if(packet1.mh.templateId()==56){
-                // //     template56(packet1.buffer,packet1.mh.blockLength(),packet1.bufSize,packet1.mh.version(),content);
-                // // }
+                else if(packet1.mh.templateId()==54){
+                    template54(packet1.buffer,packet1.mh.blockLength(),packet1.bufSize,packet1.mh.version(),content);
+                }
+                else if(packet1.mh.templateId()==56){
+                    template56(packet1.buffer,packet1.mh.blockLength(),packet1.bufSize,packet1.mh.version(),content);
+                }
                 content<<"\n";
             }
             outputFile << content.str();
