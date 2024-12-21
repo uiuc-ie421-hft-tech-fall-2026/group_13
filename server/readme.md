@@ -99,6 +99,10 @@ Download the data from Databento to get example data. Parser located in `parsers
 
 Download the data from Databento to get example data. Parser located in `parsers/universal/src/exchanges/nasdaq`.
 
+#### Universal Parser - For Supported Exchanges
+
+Download the data from Databento to get example data. Look at the parser located in `parsers/universal/src/exchanges` and run `main.cpp`. Example usage in `main.cpp` itself.
+
 #### Text Files
 
 Use `/vagrant/OMD/one_market_data/one_tick/bin/ascii_loader_daily.exe` to load daily data. Refer to `/vagrant/dataloaders/` for examples of the format file required and for example text data.
