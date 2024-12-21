@@ -10,7 +10,7 @@ counter=0;
 for pcap_file in "$INPUT_DIR"/*.pcap; do
 	filename=$(basename "$pcap_file")
 	echo "Processing pcap: $filename"
-	/vagrant/OMD/one_market_data/one_tick/bin/pcap_decoder.exe -input_file $pcap_file -output_file /vagrant/parsers/CME/fullDay/fullDayExtracted/processed$counter -packets_type udp
+	/vagrant/OMD/one_market_data/one_tick/bin/pcap_decoder.exe -input_file $pcap_file -output_file /vagrant/parsers/CME/Data$counter -packets_type udp
 	((counter++)) 
 done
 
