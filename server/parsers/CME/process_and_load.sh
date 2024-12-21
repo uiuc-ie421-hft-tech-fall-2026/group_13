@@ -10,7 +10,7 @@ counter=0;
 for pcap_file in "$INPUT_DIR"/*.pcap; do
 	filename=$(basename "$pcap_file")
 	echo "Processing pcap: $filename"
-	/vagrant/OMD/one_market_data/one_tick/bin/pcap_decoder.exe -input_file $pcap_file -output_file /vagrant/parsers/CME/Data$counter -packets_type udp
+	/vagrant/OMD/one_market_data/one_tick/bin/pcap_decoder.exe -input_file $pcap_file -output_file /vagrant/parsers/CME/Data/processed$counter -packets_type udp
 	((counter++)) 
 done
 
@@ -29,4 +29,4 @@ done
 
 echo "Running CME native loader"
 
-/vagrant/OMD/one_market_data/one_tick/bin/cme_mdp_loader_daily.exe -dbname CME -datadate 20230716 -input_format mdp3_pcap -ir_files /vagrant/parsers/CME/Data/templates_FixBinary_v12.sbeir -input_files @/vagrant/parsers/CME/Data/"$FILE_LIST"
+/vagrant/OMD/one_market_data/one_tick/bin/cme_mdp_loader_daily.exe -dbname CME -datadate 20230716 -input_format mdp3_pcap -ir_files /vagrant/parsers/CME/templates_FixBinary_v12.sbeir -input_files @/vagrant/parsers/CME/"$FILE_LIST"
