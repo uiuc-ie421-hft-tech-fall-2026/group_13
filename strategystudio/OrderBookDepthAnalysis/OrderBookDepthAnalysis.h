@@ -13,6 +13,7 @@
 
 // need to figure out how to connect to ss and utilize group3 structure
 // basic ob strat - obviously not functional yet
+// run ss using vm 
 
 #include <Strategy.h>
 #include <MarketModels/Instrument.h>
