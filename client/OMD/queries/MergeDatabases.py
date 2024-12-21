@@ -63,7 +63,8 @@ print(df)
 # db_list = otq.run(stage2_graph, symbols=None, start=start, end=end)
 # print(pd.DataFrame(db_list.output('').data).head())
 
-#Has 1951 entries-> CME::UD:1N: 12 2892166
+#Has 1951 entries-> "CME::UD:1N: 12 2892166". Good to use to see the queries run on 2 databases as entire CME database is too large 
+# to run queries on efficiently in current setup. Helps to use a subset of the symbols instead.
 
 # # merging two seperate databases:
 stage3_graph = otq.Graph(otq.Passthrough(fields='PRICE').tick_type('PRL') >> otq.Merge().symbols(combo.tolist()) >> otq.WhereClause(where='PRICE = 15 or PRICE = 193.4'))
