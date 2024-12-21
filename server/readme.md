@@ -2,7 +2,7 @@
 
 © 2023 University of Illinois Board of Trustees. All Rights Reserved. Licensed under the MIT license.
 
-This project facilitates the deployment of OneTick software on a virtual machine (VM). It automates the deployment and logging of a OneTick server on a Vagrant VM. Currently, it supports the integration of historical IEX data.
+This project facilitates the deployment of OneTick software on a virtual machine (VM). It automates the deployment and logging of a OneTick server on a Vagrant VM. Currently, it supports the integration of historical IEX and CME data.
 
 ### Setup
 
@@ -61,7 +61,7 @@ To set up this project, follow these steps:
 
 ### Database Configuration
 
-Use the following template to set up a historical database. Copy the snippet below to `/vagrant/OMD/client_data/config/locator.server` to add a database. This example adds a database named *IEX* which uses GZIP with NATIVE compression. Refer to the OneTick documentation for other compression methods.
+Use the following template to set up a historical database. Copy the snippet below to `/vagrant/OMD/client_data/config/locator.server` to add a database. This example adds a database named *IEX* which uses GZIP with NATIVE compression. The example below adds a database named *CME*. Refer to the OneTick documentation for other compression methods and more details regarding database setup.
 
 ```xml
    <db ID="IEX" SYMBOLOGY="IEX" 
@@ -73,11 +73,31 @@ Use the following template to set up a historical database. Copy the snippet bel
    </db>
 ```
 
+```xml
+   <db ID="CME" SYMBOLOGY="TICKER_CME" ARCHIVE_COMPRESSION_TYPE="NATIVE_PLUS_GZIP" TICK_TIMESTAMP_TYPE="NANOS">
+      <locations>
+         <location access_method="file" location="/vagrant/parsers/CME/Data" start_time="19930101000000" end_time="20151025000000" DAY_BOUNDARY_TZ="CST6CDT" DAY_BOUNDARY_OFFSET_HHMMSS="-73000" />
+         <location access_method="file" location="/vagrant/parsers/CME/Data" start_time="20151025000000" end_time="20301231000000" DAY_BOUNDARY_TZ="CST6CDT" DAY_BOUNDARY_OFFSET_HHMMSS="-071500" TICK_TIMESTAMP_TYPE="NANOS" />
+      </locations>
+   </db>
+```
 ### Downloading and Loading Data
 
 #### IEX Data
 
 Downloading, parsing, and loading instructions for IEX data are stored in `parser/IEX`.
+
+#### CME Data
+
+Download the data from Databento to get example data. Parsing and loading instructions are in `parsers/CME`.
+
+#### NYSE Data
+
+Download the data from Databento to get example data. Parser located in `parsers/NYSE`.
+
+#### NASDAQ Data
+
+Download the data from Databento to get example data. Parser located in `parsers/universal/src/exchanges/nasdaq`.
 
 #### Text Files
 
