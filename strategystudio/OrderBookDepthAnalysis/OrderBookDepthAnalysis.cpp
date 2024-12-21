@@ -7,6 +7,9 @@
 using namespace RCM::StrategyStudio;
 using namespace RCM::StrategyStudio::MarketModels;
 
+// how to make use of imbalance in order book? : involves identifying moments when buy or sell orders dominate
+// using this information to predict near future price movements; inform entry and exit points
+
 OrderBookDepthAnalysis::OrderBookDepthAnalysis(StrategyID strategyID, const string& strategyName, const string& groupName) :
     Strategy(strategyID, strategyName, groupName),
     depth_map_(),
