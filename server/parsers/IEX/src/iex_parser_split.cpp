@@ -9,7 +9,7 @@
 #include <iomanip>
 #include <string>
 #include <algorithm>
-#include "/vagrant/utils/logger.h"
+#include "../../../utils/logger.h"
 #include "decode_messages.h"
 using namespace std;
 
@@ -108,13 +108,13 @@ public:
         int num_packets = 0;
 
         // Open a file to store output filenames
-        output_filenames.open(output_filename + ".txt");
+        output_filenames.open(output_filename + ".txt", ios::binary);
 
         for (int i = 0; i < 26; i++) {
             ofstream file;
             string output_file = output_filename + "_trd_" + char('a' + i) + ".csv";
             output_filenames << output_file << endl;
-            file.open(output_file);
+            file.open(output_file, ios::binary);
             file << "Packet Capture Time,Send Time,Raw Timestamp,Tick Type,Symbol,Size,Price,Trade ID,Sale Condition\n";
             trades_output_file.push_back(std::move(file));
         }
@@ -123,7 +123,7 @@ public:
             ofstream file;
             string output_file = output_filename + "_prl_" + char('a' + i) + ".csv";
             output_filenames << output_file << endl;
-            file.open(output_file);
+            file.open(output_file, ios::binary);
             file << "Packet Capture Time,Send Time,Raw Timestamp,Tick Type,Symbol,Price,Size,Record Type,Flag,ASK\n";
             prl_output_file.push_back(std::move(file));
         }

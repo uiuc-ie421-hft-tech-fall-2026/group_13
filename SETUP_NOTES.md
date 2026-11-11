@@ -1,0 +1,116 @@
+# SETUP_NOTES
+
+How to build and run the **IEX DEEP parser** (`server/parsers/IEX/src/iex_parser.cpp`) **without the Vagrant VM**, plus every problem hit along the way.
+
+Written by Evan Carl (Group 13), week 1, Nov 11 2026. Tested on Windows 11 with MSYS2 UCRT64 g++ 13.2.0. The same Makefile works on Linux and in the Vagrant VM with `make`.
+
+Benchmark numbers are in [`server/benchmarks/BASELINE.md`](server/benchmarks/BASELINE.md).
+
+---
+
+## 1. Dependencies
+
+| What | Needed for | Notes |
+|---|---|---|
+| g++ with C++17 (tested: MSYS2 UCRT64 g++ 13.2.0) | building the parser | **The parser uses only the C++ standard library.** No Boost, no libpcap, no OneTick headers. |
+| `mingw32-make` (Windows) or `make` (Linux) | the Makefile | Ships with the MSYS2 UCRT64 toolchain: `pacman -S mingw-w64-ucrt-x86_64-make` |
+| `gprof` | profiling (optional) | Ships with binutils in MSYS2 and Linux |
+| Wireshark CLI tools: `editcap`, `capinfos` | converting pcapng to pcap, slicing captures, counting packets | Windows: `winget install --id WiresharkFoundation.Wireshark -e` (installs to `C:\Program Files\Wireshark`). Linux: `apt install wireshark-common`, or use `tcpdump` as the original pipeline did. |
+| OneTick, Strategy Studio | loading and backtesting | **Not needed to build or run the parser.** Linux-only; see the Vagrant docs in `server/readme.md` and `strategystudio/README.md`. |
+
+## 2. Build (Windows / MSYS2)
+
+```powershell
+$env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"   # g++, mingw32-make AND the runtime DLLs
+cd server\parsers\IEX\src
+mingw32-make release          # -> iex_parser.exe  (-O2, the official build)
+mingw32-make all              # also iex_parser_o0.exe, iex_parser_prof.exe, iex_parser_split.exe
+mingw32-make clean
+```
+On Linux or in the VM, run `make release` instead. The binaries are named `iex_parser.out` etc., as before.
+
+Makefile targets:
+
+| Target | Flags | Purpose |
+|---|---|---|
+| `release` | `-O2` | Official build and baseline |
+| `debug-o0` | (no `-O`) | Same flags as the original Vagrantfile build |
+| `profile` | `-O2 -g -pg` | For gprof |
+| `split` | `-O2` | `iex_parser_split.cpp`, which writes 26 files per type split by the symbol's first letter |
+
+## 3. Run
+
+```powershell
+iex_parser.exe <input.pcap> <output_prefix> <ALL | symbols.txt>
+```
+- **Output:** `<output_prefix>_trd.csv` (trades), `<output_prefix>_prl.csv` (price level updates), and `<output_prefix>.txt` (a list of the two CSVs, read by OneTick's `ascii_loader`).
+- **Symbols:** `ALL` keeps every symbol. `server/parsers/IEX/sym.txt` keeps AAPL, MSFT, NVDA, META and GOOGL, which is what the original pipeline used.
+- **Messages decoded:** IEX DEEP (IEX-TP v1) types `T` (trade report), `8` (price level update, buy side) and `5` (price level update, sell side). Every other message type is skipped.
+
+## 4. Getting a capture the parser can read
+
+**The parser only reads classic libpcap files with microsecond timestamps.** It skips a 24-byte global header and then expects 16-byte record headers. IEX distributes DEEP captures as **pcapng**, even when the file is named `.pcap`. Check the first four bytes:
+- `0a 0d 0d 0a` means pcapng and **must be converted**.
+- `d4 c3 b2 a1` means classic pcap (microsecond), which is fine.
+
+The original pipeline (`download_and_parse.py`) converted with `tcpdump -r - -w -`. On Windows, use `editcap` instead:
+```powershell
+$ws = "C:\Program Files\Wireshark"
+& "$ws\capinfos.exe" -M input.pcap                       # type, packet count, link type (must be Ethernet)
+& "$ws\editcap.exe" -F pcap input.pcap full.pcap          # pcapng -> classic microsecond pcap
+& "$ws\editcap.exe" -F pcap -A "2026-11-03 09:00:00" -B "2026-11-03 09:30:00" full.pcap window.pcap   # time window (LOCAL time)
+& "$ws\editcap.exe" -F pcap -r window.pcap slice.pcap 1-10000    # first 10k packets
+```
+- **Always pass `-F pcap` to *every* editcap command.** editcap writes **pcapng by default**, even when the input is classic pcap. Leave it off and the parser crashes with `Invalid parser state; the length of UDP packet payload should be forty plus the payload_len within IEX header`.
+- `editcap -A/-B` and `capinfos` show **local machine time**, not exchange time. On a US Central machine, 08:30 is the 9:30 ET open.
+- Keep captures **outside the repo**. `.gitignore` blocks `*.pcap*` as a safety net.
+
+## 5. Compile/runtime errors hit, and fixes (all on branch `evan/week1-build-baseline`)
+
+| # | Symptom | Cause | Fix |
+|---|---|---|---|
+| 1 | `fatal error: /vagrant/utils/logger.h: No such file or directory` (in `iex_parser.cpp`, `iex_parser_split.cpp` and `decode_messages.cpp`, line 12) | Absolute include path that only exists inside the Vagrant VM | Changed to `#include "../../../utils/logger.h"`. This still resolves to `/vagrant/utils` inside the VM. |
+| 2 | At runtime: `Unable to open file` on stderr, log lost | `server/utils/logger.cpp` hardcoded `/vagrant/logfile.log` | Now uses `$LOG_FILE_PATH` (the same variable `logger.py` and `server/.env` use), falling back to `./logfile.log` |
+| 3 | Output CSVs on Windows have `\r\n` line endings, so they don't byte-match Linux output | Output `ofstream`s were opened in text mode | Added `ios::binary` to the output `open()` calls in `iex_parser.cpp` and `iex_parser_split.cpp`. No change on Linux. |
+| 4 | Exe exits instantly with code `-1073741515` (`0xC0000135`, DLL not found) | MinGW binaries need `libstdc++-6.dll`, `libgcc_s_seh-1.dll` and `libwinpthread-1.dll` | Put `C:\msys64\ucrt64\bin` on PATH. `server/benchmarks/run_baseline.ps1` does this itself. |
+| 5 | Compiler warnings: `-Wsign-compare` at `iex_parser.cpp:247`, unused `message_id` at lines 260 and 290 | Pre-existing in the original code | Left as-is on purpose, so the baselined code is unchanged. Harmless. |
+| 6 | `gprof` on Windows prints an **empty** flat profile and call graph | MinGW-w64's gprof can't map samples when the exe uses ASLR (dynamic base / high-entropy VA, on by default in recent binutils). Time inside the libstdc++ DLL is also never attributed. | The `profile` target now links with `-static -no-pie -Wl,--disable-dynamicbase,--disable-high-entropy-va` on Windows. Even so, gprof on Windows under-samples (≈2 s of samples for ≈10 s of CPU), so use its *ranking* and *call counts*, not its absolute seconds. |
+| 7 | Parser crashed: `Invalid parser state; the length of UDP packet payload should be forty plus the payload_len...` | The input was pcapng, because `editcap` writes pcapng unless given `-F pcap` | Re-cut with `editcap -F pcap ...` (section 4) |
+| 8 | No build system | Only a `g++` line in `server/Vagrantfile` (no `-O`, so unoptimized) | Added `server/parsers/IEX/src/Makefile` |
+| 9 | `mingw32-make clean` from plain PowerShell: `CreateProcess(NULL, rm -f ...) failed` | No `rm` unless MSYS2 or Git `usr/bin` is on PATH | The Makefile uses `rm -f` when it exists and falls back to `del /Q` otherwise |
+
+## 6. Environment variables (`server/.env`)
+
+`server/.env` is only read by the Python and shell pipeline scripts. **The C++ parser reads only `LOG_FILE_PATH`, and that one is optional.** Every value in `.env` is a `/vagrant/...` path, so outside the VM all of them are wrong. When you run the scripts outside the VM, override the ones they use:
+
+| Variable | Used by | Outside the VM |
+|---|---|---|
+| `LOG_FILE_PATH` | `logger.cpp`, `logger.py` | Optional; defaults to `./logfile.log` |
+| `IEX_PARSER`, `IEX_PARSER_SPLIT` | `download_and_parse.py` | Point at the built `.exe` |
+| `ONE_TICK_PARSED` | `download_and_parse.py` | The output folder |
+| `UTILS_DIR_PATH` | `download_and_parse.py`, `load.py` (`sys.path`) | `server` (the folder containing `utils/`) |
+| `IEX_DOWNLOADS`, `DOWNLOAD`, `DOWNLOAD_AND_PARSE` | the download scripts | Only if downloading from IEX |
+| `INSTALL_DIR`, `ASCII_LOADER`, `ONE_TICK_CONFIG`, `FORMAT_FILE`, `LOAD` | `load.py` (OneTick) | OneTick only, so they need the Linux VM |
+| `BASH_PATH`, `BASH_LOGGER` | shell scripts | Linux only |
+
+## 7. Linux-only pieces (out of scope for week 1)
+
+- **`download_and_parse.py`** pipes `gunzip | tcpdump | iex_parser.out /dev/stdin`. `tcpdump` and `/dev/stdin` don't exist on Windows. Use `editcap` (section 4) and pass a file path instead.
+- **`server/parsers/IEX/download_parse_load.sh`** has a broken shebang (`#!/vagrant/.env BASH_PATH`). Run it as `bash download_parse_load.sh`.
+- **OneTick** (`ascii_loader_daily.exe` and the server) and **Strategy Studio** are Linux x86_64 only and need the Vagrant VMs or a Linux box.
+- **`client/OMD/.../one_tick_config.txt`** hardcodes `/home/vagrant/oneTickClient/OMD`.
+
+## 8. Known parser quirks (documented, *not* fixed, so the baseline stays the original code)
+
+- **⚠ Header/data column mismatch, which affects OneTick loading.**
+  - Both CSV headers include `Message ID`, but data rows never contain it: `message_id` is computed at lines 260 and 290 and never written, hence the "unused variable" warning. Trade rows have 9 fields under a 10-column header, and price-level rows have 10 under an 11-column header.
+  - `server/dataloaders/format.cfg` has `symbol_index=5`. In the current output the symbol is at index **4**, so OneTick would key on Size/Price.
+  - The older `dataloaders/example_data/*.csv` *do* contain Message ID, so this regressed after those files were generated.
+- **Capture clock is about 37 s ahead of IEX send time** in the Nov 3 2026 capture. This matches the TAI–UTC offset, so the capture host was probably on TAI. Confirm with the data source before relying on "Packet Capture Time".
+- **Output buffered in memory:** output rows are kept in a `std::string` and only written every 10M packets ([iex_parser.cpp:156-167](server/parsers/IEX/src/iex_parser.cpp)), so peak memory grows with output volume.
+- **Timestamp precision lost:** capture time is computed as a `double` ([line 209](server/parsers/IEX/src/iex_parser.cpp)), which loses nanosecond precision. The nanosecond value at line 210 is built from microseconds anyway.
+- **Length check in the wrong place:** the `incl_len < 42` check (line 217) runs *after* 42 bytes have already been skipped. On a short packet the stream gets out of sync.
+- **Fixed headers assumed:** Ethernet + IPv4 with no options + UDP (42 bytes). There is no VLAN tag handling and the link type isn't checked.
+- **Coarse built-in timer:** it uses `time()` (1 s resolution). Use `server/benchmarks/run_baseline.ps1` for real timing.
+- **`exit(0)` inside `parse()`,** so destructors and cleanup after the parse loop never run.
+- **Per-packet copies:** a fresh `std::vector` is allocated for every packet and message (lines 222, 236, 252, 268). See the profile in BASELINE.md.
