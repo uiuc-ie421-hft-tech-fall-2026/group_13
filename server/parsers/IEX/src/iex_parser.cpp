@@ -9,7 +9,7 @@
 #include <iomanip>
 #include <string>
 #include <algorithm>
-#include "/vagrant/utils/logger.h"
+#include "../../../utils/logger.h"
 #include "decode_messages.h"
 using namespace std;
 
@@ -299,7 +299,7 @@ public:
             {
 
                 // Construct the message string
-                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + parsed_message.first + "\n";
+                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "\n";
                 trade_messages += message_string;
             }
 
@@ -313,7 +313,7 @@ public:
             if (symbols_of_interest_file=="ALL" || std::find(symbols_list.begin(), symbols_list.end(), parsed_message.second) != symbols_list.end())
             {
                 // Construct the message string
-                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time)    + "," + parsed_message.first + "," + bid + "\n";
+                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + bid + "\n";
                 prl_messages += message_string;
             }
         } 
@@ -326,7 +326,7 @@ public:
             if (symbols_of_interest_file=="ALL" || std::find(symbols_list.begin(), symbols_list.end(), parsed_message.second) != symbols_list.end())
             {
                 // Construct the message string
-                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time)  + "," + parsed_message.first + "," + ask + "\n";
+                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "," + ask + "\n";
 
                 prl_messages += message_string;
             }
