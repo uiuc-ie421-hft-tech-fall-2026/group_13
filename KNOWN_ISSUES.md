@@ -2,7 +2,7 @@
 
 Problems found while getting Group 13's first IEX run working (2026-11-03, AAPL).
 
-All of this code comes from the **Fall 2024 Group 02** project. Nobody on Group 13 has changed or verified it yet, so none of these are anyone's mistakes. Each item is listed under the person who owns **future changes** to that area. Apart from the two minimal unblocking fixes marked **[LOCAL FIX APPLIED]** (details in SETUP_NOTES.md), nothing here has been fixed.
+All of this code comes from the **Fall 2024 Group 02** project. Nobody on Group 13 has changed or verified it yet, so none of these are anyone's mistakes. Each item is listed under the person who owns **future changes** to that area. Apart from the two minimal unblocking fixes marked **[LOCAL FIX APPLIED]** (details in `docs/ONETICK_SS_SETUP_NOTES.md`), nothing here has been fixed.
 
 Status key: **BLOCKER** stopped Asher's run · **HIGH** wrong data, or will hurt later · **LOW** cosmetic or rare.
 
@@ -64,7 +64,7 @@ Last updated: 2026-11-10 (Asher / Claude Code session).
 ## Will: Python docs and query tools
 
 ### W1. `client/OMD/queries/test.py` queries a weekend. **HIGH (for testing the load)**
-- Line 36 uses 2024-10-05 → 2024-10-06 (Saturday and Sunday), so it will return nothing. The copy in `strategystudio/OMD/queries/test.py` uses 2023-10-02. Asher may make a one-line date change to test the 2026-11-03 load. If he does, it will be noted in SETUP_NOTES.md.
+- Line 36 uses 2024-10-05 → 2024-10-06 (Saturday and Sunday), so it will return nothing. The copy in `strategystudio/OMD/queries/test.py` uses 2023-10-02. Asher may make a one-line date change to test the 2026-11-03 load. If he does, it will be noted in `docs/ONETICK_SS_SETUP_NOTES.md`.
 
 ### W2. `server/src/example.py`: wrong database name, and a crash path. **LOW**
 - The only active example (line 228) queries `IEX_DATA::AAPL`; the database is named `IEX` everywhere else.
