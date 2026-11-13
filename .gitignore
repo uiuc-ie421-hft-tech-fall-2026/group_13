@@ -1,0 +1,19 @@
+# Build outputs (server/parsers/IEX/src/Makefile)
+*.out
+*.exe
+*.o
+gmon.out
+
+# Market data captures: multi-GB, never commit (keep them outside the repo)
+*.pcap
+*.pcap.gz
+*.pcapng
+
+# Parser output and logs
+server/parsers/IEX/data/one_tick_parsed/*.csv
+server/parsers/IEX/data/one_tick_parsed/*.txt
+logfile.log
+
+# Python
+__pycache__/
+*.pyc

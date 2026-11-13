@@ -1,0 +1,259 @@
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  ns/call  ns/call  name    
+ 15.38      0.30     0.30  8778339    34.18    59.24  BasicPcapParser::parse_iex_message(std::vector<char, std::allocator<char> > const&, long long, long long)
+ 10.26      0.50     0.20  8849859    22.60    22.60  parse_price_level_update[abi:cxx11](std::vector<char, std::allocator<char> > const&)
+  9.74      0.69     0.19                             _mcount_private
+  7.69      0.84     0.15                             __gdtoa
+  6.67      0.97     0.13                             std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_append(char const*, unsigned long long)
+  5.13      1.07     0.10                             __quorem_D2A
+  4.62      1.16     0.09                             std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_mutate(unsigned long long, unsigned long long, char const*, unsigned long long)
+  3.59      1.23     0.07                             __pformat_putc
+  2.56      1.28     0.05                             std::istream::read(char*, long long)
+  2.56      1.33     0.05                             __multadd_D2A
+  2.56      1.38     0.05                             memcpy
+  2.05      1.42     0.04                             std::basic_filebuf<char, std::char_traits<char> >::xsgetn(char*, long long)
+  2.05      1.46     0.04                             std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_create(unsigned long long&, unsigned long long)
+  2.05      1.50     0.04                             __mingw_pformat
+  2.05      1.54     0.04                             malloc
+  1.54      1.57     0.03                             std::istream::sentry::sentry(std::istream&, bool)
+  1.54      1.60     0.03                             std::basic_streambuf<char, std::char_traits<char> >::xsgetn(char*, long long)
+  1.54      1.63     0.03                             __cmp_D2A
+  1.54      1.66     0.03                             __fentry__
+  1.54      1.69     0.03                             __lshift_D2A
+  1.54      1.72     0.03                             dtoa_lock
+  1.03      1.74     0.02                             vsnprintf(char*, unsigned long long, char const*, char*)
+  1.03      1.76     0.02                             std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_replace(unsigned long long, unsigned long long, char const*, unsigned long long)
+  1.03      1.78     0.02                             std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_construct(unsigned long long, char)
+  1.03      1.80     0.02                             __pformat_emit_radix_point
+  0.51      1.81     0.01  7340000     1.36    72.21  BasicPcapParser::parse_iex_payload(std::vector<char, std::allocator<char> > const&, unsigned long long)
+  0.51      1.82     0.01   204924    48.80    48.80  void std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >::_M_realloc_insert<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >(__gnu_cxx::__normal_iterator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >&&)
+  0.51      1.83     0.01   110672    90.36   222.66  parse_trade_report_message[abi:cxx11](std::vector<char, std::allocator<char> > const&)
+  0.51      1.84     0.01                             std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::find(char, unsigned long long) const
+  0.51      1.85     0.01                             std::codecvt<char, char, _Mbstatet>::do_always_noconv() const
+  0.51      1.86     0.01                             operator delete(void*, unsigned long long)
+  0.51      1.87     0.01                             operator new(unsigned long long)
+  0.51      1.88     0.01                             __Balloc_D2A
+  0.51      1.89     0.01                             ___chkstk_ms
+  0.51      1.90     0.01                             __b2d_D2A
+  0.51      1.91     0.01                             __freedtoa
+  0.51      1.92     0.01                             __pformat_cvt
+  0.51      1.93     0.01                             __pformat_emit_float
+  0.51      1.94     0.01                             __rshift_D2A
+  0.51      1.95     0.01                             free
+  0.00      1.95     0.00 52530649     0.00     0.00  __gcc_deregister_frame
+  0.00      1.95     0.00  8755105     0.00     0.00  std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > __gnu_cxx::__to_xstring<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, char>(int (*)(char*, unsigned long long, char const*, char*), unsigned long long, char const*, ...)
+  0.00      1.95     0.00  7340001     0.00    72.21  BasicPcapParser::read_packet()
+  0.00      1.95     0.00   110672     0.00   132.31  convert_trade_sale_condition_to_string[abi:cxx11](char)
+  0.00      1.95     0.00        2     0.00     0.00  std::vector<int, std::allocator<int> >::~vector()
+  0.00      1.95     0.00        2     0.00     0.00  std::basic_ostream<char, std::char_traits<char> >& std::operator<< <char, std::char_traits<char> >(std::basic_ostream<char, std::char_traits<char> >&, std::_Put_time<char>)
+  0.00      1.95     0.00        1     0.00     0.00  BasicPcapParser::BasicPcapParser(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >)
+  0.00      1.95     0.00        1     0.00     0.00  Log::write(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&)
+  0.00      1.95     0.00        1     0.00     0.00  std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >* std::__copy_move<false, false, std::random_access_iterator_tag>::__copy_m<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*>(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*)
+
+			Call graph
+
+
+granularity: each sample hit covers 4 byte(s) for 0.51% of 1.95 seconds
+
+index % time    self  children    called     name
+                                                 <spontaneous>
+[1]     27.2    0.00    0.53                 main [1]
+                0.00    0.53 7340001/7340001     BasicPcapParser::read_packet() [2]
+                0.00    0.00      16/52530649     __gcc_deregister_frame [367]
+                0.00    0.00       2/2           std::vector<int, std::allocator<int> >::~vector() [369]
+                0.00    0.00       1/1           BasicPcapParser::BasicPcapParser(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) [371]
+                0.00    0.00       1/2           std::basic_ostream<char, std::char_traits<char> >& std::operator<< <char, std::char_traits<char> >(std::basic_ostream<char, std::char_traits<char> >&, std::_Put_time<char>) [370]
+                0.00    0.00       1/1           Log::write(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&) [372]
+                0.00    0.00       1/1           std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >* std::__copy_move<false, false, std::random_access_iterator_tag>::__copy_m<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*>(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*) [373]
+-----------------------------------------------
+                0.00    0.53 7340001/7340001     main [1]
+[2]     27.2    0.00    0.53 7340001         BasicPcapParser::read_packet() [2]
+                0.01    0.52 7340000/7340000     BasicPcapParser::parse_iex_payload(std::vector<char, std::allocator<char> > const&, unsigned long long) [3]
+                0.00    0.00       1/2           std::basic_ostream<char, std::char_traits<char> >& std::operator<< <char, std::char_traits<char> >(std::basic_ostream<char, std::char_traits<char> >&, std::_Put_time<char>) [370]
+-----------------------------------------------
+                0.01    0.52 7340000/7340000     BasicPcapParser::read_packet() [2]
+[3]     27.2    0.01    0.52 7340000         BasicPcapParser::parse_iex_payload(std::vector<char, std::allocator<char> > const&, unsigned long long) [3]
+                0.30    0.22 8778339/8778339     BasicPcapParser::parse_iex_message(std::vector<char, std::allocator<char> > const&, long long, long long) [4]
+-----------------------------------------------
+                0.30    0.22 8778339/8778339     BasicPcapParser::parse_iex_payload(std::vector<char, std::allocator<char> > const&, unsigned long long) [3]
+[4]     26.7    0.30    0.22 8778339         BasicPcapParser::parse_iex_message(std::vector<char, std::allocator<char> > const&, long long, long long) [4]
+                0.20    0.00 8644433/8849859     parse_price_level_update[abi:cxx11](std::vector<char, std::allocator<char> > const&) [5]
+                0.01    0.01  110672/110672      parse_trade_report_message[abi:cxx11](std::vector<char, std::allocator<char> > const&) [25]
+-----------------------------------------------
+                0.00    0.00  205426/8849859     convert_trade_sale_condition_to_string[abi:cxx11](char) [30]
+                0.20    0.00 8644433/8849859     BasicPcapParser::parse_iex_message(std::vector<char, std::allocator<char> > const&, long long, long long) [4]
+[5]     10.3    0.20    0.00 8849859         parse_price_level_update[abi:cxx11](std::vector<char, std::allocator<char> > const&) [5]
+                0.00    0.00 34577732/52530649     __gcc_deregister_frame [367]
+                0.00    0.00 8644433/8755105     std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > __gnu_cxx::__to_xstring<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, char>(int (*)(char*, unsigned long long, char const*, char*), unsigned long long, char const*, ...) [368]
+-----------------------------------------------
+                                                 <spontaneous>
+[6]      9.7    0.19    0.00                 _mcount_private [6]
+-----------------------------------------------
+                                                 <spontaneous>
+[7]      7.7    0.15    0.00                 __gdtoa [7]
+-----------------------------------------------
+                                                 <spontaneous>
+[8]      6.7    0.13    0.00                 std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_append(char const*, unsigned long long) [8]
+-----------------------------------------------
+                                                 <spontaneous>
+[9]      5.1    0.10    0.00                 __quorem_D2A [9]
+-----------------------------------------------
+                                                 <spontaneous>
+[10]     4.6    0.09    0.00                 std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_mutate(unsigned long long, unsigned long long, char const*, unsigned long long) [10]
+-----------------------------------------------
+                                                 <spontaneous>
+[11]     3.6    0.07    0.00                 __pformat_putc [11]
+-----------------------------------------------
+                                                 <spontaneous>
+[12]     2.6    0.05    0.00                 memcpy [12]
+-----------------------------------------------
+                                                 <spontaneous>
+[13]     2.6    0.05    0.00                 std::istream::read(char*, long long) [13]
+-----------------------------------------------
+                                                 <spontaneous>
+[14]     2.6    0.05    0.00                 __multadd_D2A [14]
+-----------------------------------------------
+                                                 <spontaneous>
+[15]     2.1    0.04    0.00                 malloc [15]
+-----------------------------------------------
+                                                 <spontaneous>
+[16]     2.1    0.04    0.00                 std::basic_filebuf<char, std::char_traits<char> >::xsgetn(char*, long long) [16]
+-----------------------------------------------
+                                                 <spontaneous>
+[17]     2.1    0.04    0.00                 std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_create(unsigned long long&, unsigned long long) [17]
+-----------------------------------------------
+                                                 <spontaneous>
+[18]     2.1    0.04    0.00                 __mingw_pformat [18]
+-----------------------------------------------
+                                                 <spontaneous>
+[19]     1.5    0.03    0.00                 dtoa_lock [19]
+-----------------------------------------------
+                                                 <spontaneous>
+[20]     1.5    0.03    0.00                 std::istream::sentry::sentry(std::istream&, bool) [20]
+-----------------------------------------------
+                                                 <spontaneous>
+[21]     1.5    0.03    0.00                 std::basic_streambuf<char, std::char_traits<char> >::xsgetn(char*, long long) [21]
+-----------------------------------------------
+                                                 <spontaneous>
+[22]     1.5    0.03    0.00                 __cmp_D2A [22]
+-----------------------------------------------
+                                                 <spontaneous>
+[23]     1.5    0.03    0.00                 __fentry__ [23]
+-----------------------------------------------
+                                                 <spontaneous>
+[24]     1.5    0.03    0.00                 __lshift_D2A [24]
+-----------------------------------------------
+                0.01    0.01  110672/110672      BasicPcapParser::parse_iex_message(std::vector<char, std::allocator<char> > const&, long long, long long) [4]
+[25]     1.3    0.01    0.01  110672         parse_trade_report_message[abi:cxx11](std::vector<char, std::allocator<char> > const&) [25]
+                0.00    0.01  110672/110672      convert_trade_sale_condition_to_string[abi:cxx11](char) [30]
+                0.00    0.00  442688/52530649     __gcc_deregister_frame [367]
+                0.00    0.00  110672/8755105     std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > __gnu_cxx::__to_xstring<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, char>(int (*)(char*, unsigned long long, char const*, char*), unsigned long long, char const*, ...) [368]
+-----------------------------------------------
+                                                 <spontaneous>
+[26]     1.0    0.02    0.00                 vsnprintf(char*, unsigned long long, char const*, char*) [26]
+-----------------------------------------------
+                                                 <spontaneous>
+[27]     1.0    0.02    0.00                 std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_replace(unsigned long long, unsigned long long, char const*, unsigned long long) [27]
+-----------------------------------------------
+                                                 <spontaneous>
+[28]     1.0    0.02    0.00                 std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_construct(unsigned long long, char) [28]
+-----------------------------------------------
+                                                 <spontaneous>
+[29]     1.0    0.02    0.00                 __pformat_emit_radix_point [29]
+-----------------------------------------------
+                0.00    0.01  110672/110672      parse_trade_report_message[abi:cxx11](std::vector<char, std::allocator<char> > const&) [25]
+[30]     0.8    0.00    0.01  110672         convert_trade_sale_condition_to_string[abi:cxx11](char) [30]
+                0.01    0.00  204924/204924      void std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >::_M_realloc_insert<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >(__gnu_cxx::__normal_iterator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >&&) [32]
+                0.00    0.00  205426/8849859     parse_price_level_update[abi:cxx11](std::vector<char, std::allocator<char> > const&) [5]
+-----------------------------------------------
+                                                 <spontaneous>
+[31]     0.5    0.01    0.00                 free [31]
+-----------------------------------------------
+                0.01    0.00  204924/204924      convert_trade_sale_condition_to_string[abi:cxx11](char) [30]
+[32]     0.5    0.01    0.00  204924         void std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >::_M_realloc_insert<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >(__gnu_cxx::__normal_iterator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >&&) [32]
+-----------------------------------------------
+                                                 <spontaneous>
+[33]     0.5    0.01    0.00                 std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::find(char, unsigned long long) const [33]
+-----------------------------------------------
+                                                 <spontaneous>
+[34]     0.5    0.01    0.00                 std::codecvt<char, char, _Mbstatet>::do_always_noconv() const [34]
+-----------------------------------------------
+                                                 <spontaneous>
+[35]     0.5    0.01    0.00                 operator delete(void*, unsigned long long) [35]
+-----------------------------------------------
+                                                 <spontaneous>
+[36]     0.5    0.01    0.00                 operator new(unsigned long long) [36]
+-----------------------------------------------
+                                                 <spontaneous>
+[37]     0.5    0.01    0.00                 __Balloc_D2A [37]
+-----------------------------------------------
+                                                 <spontaneous>
+[38]     0.5    0.01    0.00                 ___chkstk_ms [38]
+-----------------------------------------------
+                                                 <spontaneous>
+[39]     0.5    0.01    0.00                 __b2d_D2A [39]
+-----------------------------------------------
+                                                 <spontaneous>
+[40]     0.5    0.01    0.00                 __freedtoa [40]
+-----------------------------------------------
+                                                 <spontaneous>
+[41]     0.5    0.01    0.00                 __pformat_cvt [41]
+-----------------------------------------------
+                                                 <spontaneous>
+[42]     0.5    0.01    0.00                 __pformat_emit_float [42]
+-----------------------------------------------
+                                                 <spontaneous>
+[43]     0.5    0.01    0.00                 __rshift_D2A [43]
+-----------------------------------------------
+                0.00    0.00       3/52530649     BasicPcapParser::BasicPcapParser(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) [371]
+                0.00    0.00      16/52530649     main [1]
+                0.00    0.00  442688/52530649     parse_trade_report_message[abi:cxx11](std::vector<char, std::allocator<char> > const&) [25]
+                0.00    0.00 17510210/52530649     std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > __gnu_cxx::__to_xstring<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, char>(int (*)(char*, unsigned long long, char const*, char*), unsigned long long, char const*, ...) [368]
+                0.00    0.00 34577732/52530649     parse_price_level_update[abi:cxx11](std::vector<char, std::allocator<char> > const&) [5]
+[367]    0.0    0.00    0.00 52530649         __gcc_deregister_frame [367]
+-----------------------------------------------
+                0.00    0.00  110672/8755105     parse_trade_report_message[abi:cxx11](std::vector<char, std::allocator<char> > const&) [25]
+                0.00    0.00 8644433/8755105     parse_price_level_update[abi:cxx11](std::vector<char, std::allocator<char> > const&) [5]
+[368]    0.0    0.00    0.00 8755105         std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > __gnu_cxx::__to_xstring<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, char>(int (*)(char*, unsigned long long, char const*, char*), unsigned long long, char const*, ...) [368]
+                0.00    0.00 17510210/52530649     __gcc_deregister_frame [367]
+-----------------------------------------------
+                0.00    0.00       2/2           main [1]
+[369]    0.0    0.00    0.00       2         std::vector<int, std::allocator<int> >::~vector() [369]
+-----------------------------------------------
+                0.00    0.00       1/2           BasicPcapParser::read_packet() [2]
+                0.00    0.00       1/2           main [1]
+[370]    0.0    0.00    0.00       2         std::basic_ostream<char, std::char_traits<char> >& std::operator<< <char, std::char_traits<char> >(std::basic_ostream<char, std::char_traits<char> >&, std::_Put_time<char>) [370]
+-----------------------------------------------
+                0.00    0.00       1/1           main [1]
+[371]    0.0    0.00    0.00       1         BasicPcapParser::BasicPcapParser(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) [371]
+                0.00    0.00       3/52530649     __gcc_deregister_frame [367]
+-----------------------------------------------
+                0.00    0.00       1/1           main [1]
+[372]    0.0    0.00    0.00       1         Log::write(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&) [372]
+-----------------------------------------------
+                0.00    0.00       1/1           main [1]
+[373]    0.0    0.00    0.00       1         std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >* std::__copy_move<false, false, std::random_access_iterator_tag>::__copy_m<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*>(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*) [373]
+-----------------------------------------------
+
+Index by function name
+
+   [5] parse_price_level_update[abi:cxx11](std::vector<char, std::allocator<char> > const&) [32] void std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >::_M_realloc_insert<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >(__gnu_cxx::__normal_iterator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >&&) [7] __gdtoa
+  [25] parse_trade_report_message[abi:cxx11](std::vector<char, std::allocator<char> > const&) [369] std::vector<int, std::allocator<int> >::~vector() [24] __lshift_D2A
+  [30] convert_trade_sale_condition_to_string[abi:cxx11](char) [27] std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_replace(unsigned long long, unsigned long long, char const*, unsigned long long) [18] __mingw_pformat
+  [26] vsnprintf(char*, unsigned long long, char const*, char*) (stdio.h) [28] std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_construct(unsigned long long, char) [14] __multadd_D2A
+   [2] BasicPcapParser::read_packet() [8] std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_append(char const*, unsigned long long) [41] __pformat_cvt (mingw_pformat.c)
+   [4] BasicPcapParser::parse_iex_message(std::vector<char, std::allocator<char> > const&, long long, long long) [17] std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_create(unsigned long long&, unsigned long long) [42] __pformat_emit_float (mingw_pformat.c)
+   [3] BasicPcapParser::parse_iex_payload(std::vector<char, std::allocator<char> > const&, unsigned long long) [10] std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::_M_mutate(unsigned long long, unsigned long long, char const*, unsigned long long) [29] __pformat_emit_radix_point (mingw_pformat.c)
+ [371] BasicPcapParser::BasicPcapParser(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) [370] std::basic_ostream<char, std::char_traits<char> >& std::operator<< <char, std::char_traits<char> >(std::basic_ostream<char, std::char_traits<char> >&, std::_Put_time<char>) [11] __pformat_putc (mingw_pformat.c)
+ [372] Log::write(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&) [35] operator delete(void*, unsigned long long) [9] __quorem_D2A
+ [368] std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > __gnu_cxx::__to_xstring<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, char>(int (*)(char*, unsigned long long, char const*, char*), unsigned long long, char const*, ...) [36] operator new(unsigned long long) [43] __rshift_D2A
+  [33] std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::find(char, unsigned long long) const [37] __Balloc_D2A [6] _mcount_private
+  [34] std::codecvt<char, char, _Mbstatet>::do_always_noconv() const [38] ___chkstk_ms [19] dtoa_lock (misc.c)
+  [13] std::istream::read(char*, long long) [39] __b2d_D2A [31] free
+  [20] std::istream::sentry::sentry(std::istream&, bool) [22] __cmp_D2A [15] malloc
+ [373] std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >* std::__copy_move<false, false, std::random_access_iterator_tag>::__copy_m<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*>(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*) [23] __fentry__ [12] memcpy
+  [16] std::basic_filebuf<char, std::char_traits<char> >::xsgetn(char*, long long) [40] __freedtoa
+  [21] std::basic_streambuf<char, std::char_traits<char> >::xsgetn(char*, long long) [367] __gcc_deregister_frame
