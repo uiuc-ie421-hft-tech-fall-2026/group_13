@@ -1,0 +1,7 @@
+# Files that are read on Linux (Vagrant VM, Docker, the target box) must keep LF line endings
+# even on Windows checkouts with core.autocrlf=true. CRLF breaks bash scripts ($'\r' errors),
+# makes Makefile recipes carry a trailing \r, and turns "AAPL" into "AAPL\r" in symbol lists
+# (SETUP_NOTES section 9, problem 13).
+*.sh                        text eol=lf
+Makefile                    text eol=lf
+server/parsers/IEX/sym.txt  text eol=lf
