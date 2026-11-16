@@ -455,7 +455,14 @@ int main(int argc, char* argv[]) {
             return 1;
         }
         std::string line;
-        while (std::getline(symbols_file, line)) ctx.symbols.push_back(line);
+        while (std::getline(symbols_file, line)) {
+            // Strip a CR from CRLF files. Windows text-mode streams already do this, but on
+            // Linux "AAPL\r" would match nothing. git's autocrlf checks sym.txt out with CRLF on
+            // Windows, and the Vagrant VM shares that folder. (The original iex_parser.cpp has
+            // this bug on Linux.)
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            ctx.symbols.push_back(line);
+        }
         std::cout << "Read " << ctx.symbols.size() << " symbols from the file.\n";
     }
 
@@ -707,7 +714,7 @@ int main(int argc, char* argv[]) {
     };
     row("reader", stats[0]);
     for (unsigned w = 0; w < opt.threads; ++w) {
-        char name[16];
+        char name[24];   // "worker" + up to 10 digits; 16 tripped -Wformat-truncation on gcc 13.5
         std::snprintf(name, sizeof(name), "worker%u", w);
         row(name, stats[1 + w]);
     }

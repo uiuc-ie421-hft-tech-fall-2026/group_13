@@ -81,7 +81,11 @@
   - Missing file → exit 1.
   - Truncated last record → warning, the record is dropped, exit 0.
   - Corrupted IEX `payload_len` → error from the worker, clean shutdown and exit 1 at every thread count, with no hang.
-- **Not yet:** ThreadSanitizer. `make tsan` needs Linux (the Vagrant VM or a gcc container).
+- **ThreadSanitizer: 0 races in 15 runs** on Linux (gcc 13.5 in Docker, WSL2 kernel 6.6), using [`server/tests/run_tsan.sh`](../../tests/run_tsan.sh).
+  - Covered: 2/4/8/16 threads × 4 MiB, 4 KiB and 64 B batches. The 64 B batches mean about 10,000 cross-thread hand-offs per run.
+  - Also covered: sym.txt, `--orig-decode` and a truncated input.
+  - A one-off run of the corrupted-packet error path was also clean.
+- **The Linux build's output is byte-identical to the Windows build's,** for ALL and for sym.txt.
 
 ## Known differences from the baseline (none affect real data)
 - **A record shorter than 42 bytes is skipped.** The baseline desyncs on one.
@@ -141,5 +145,8 @@
 
 ## Open issues
 - **`Message ID` header/data mismatch (SETUP_NOTES §8):** kept on purpose so the output stays byte-identical to the baseline. Fix it in both parsers at once: either write the column or drop it from the header, together with `format.cfg`'s `symbol_index`.
-- **ThreadSanitizer run on Linux.**
+- **`sym.txt` has CRLF line endings on Windows checkouts** (`core.autocrlf=true`).
+  - On Linux, including the Vagrant VM, which shares the Windows folder, the original `iex_parser` keeps the `\r`, so `"AAPL\r"` matches nothing: **a filtered run silently writes no rows.**
+  - `iex_parser_mt` strips the `\r`.
+  - To fix it at the source, add `*.txt text eol=lf` (or `sym.txt eol=lf`) to `.gitattributes`, and give the original parser the same one-line fix.
 - **Full-day (41 GB) benchmark and correctness check** (week 4 plan).

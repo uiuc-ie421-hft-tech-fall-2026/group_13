@@ -143,7 +143,15 @@ iex_parser_mt.exe <input.pcap> <output_prefix> <ALL | symbols.txt> [--threads N]
 - **It exits 1 with a message on a corrupt packet,** where the baseline aborts with `terminate`.
 - **Equivalence check:** `server\benchmarks\compare_outputs.ps1 -A <prefixA> -B <prefixB> [-IncludeIndex]`. It compares SHA-256 hashes and shows the first differing line. It exits 0 when the outputs are identical.
 - **Benchmarks:** `run_baseline.ps1 ... -ExtraArgs "--threads 8" -Csv .\mt_prototype.csv`.
-- **ThreadSanitizer:** `make tsan` works on **Linux only** (Vagrant VM, a Linux box, or a gcc Docker container). Neither MinGW gcc nor clang supports `-fsanitize=thread` on Windows.
+- **ThreadSanitizer:** **Linux only.** Neither MinGW gcc nor clang supports `-fsanitize=thread` on Windows. From Windows, use Docker Desktop:
+  ```powershell
+  docker pull gcc:13          # once, about 2 GB
+  docker run --rm --security-opt seccomp=unconfined `
+    -v C:\MyData\Claude\group_02_project-fork:/work `
+    -v C:\MyData\Claude\market_data_11_3_26\converted:/data:ro `
+    gcc:13 bash /work/server/tests/run_tsan.sh /data/slice_10k.pcap
+  ```
+  It prints `TSan: 15/15 runs clean` and exits 0 when no races are found. On Linux or in the VM, run `bash server/tests/run_tsan.sh <small.pcap>`.
 
 Problems hit in week 2:
 
@@ -151,3 +159,5 @@ Problems hit in week 2:
 |---|---|---|---|
 | 10 | With the original decode functions, **more threads made parsing slower** (on battery, 16 threads: 82 s vs 11.5 s for 1 thread on the 1 GB slice; on AC, 8 threads: 28.2 s vs 7.0 s), while queue wait stayed under 0.1% | Workers serialised on C runtime locks in the decode path. Most likely: `std::to_string(double)` on MinGW goes through `vsnprintf` → `__pformat` → `__gdtoa`, whose big-integer allocator takes a **process-wide lock**. Each message also made several short-lived heap strings, which contend on the heap lock. | The MT parser formats with `std::to_chars` (lock-free, no allocation) directly into per-batch buffers, and checks the symbol filter *before* formatting. The output is still byte-identical, verified by hash. `--orig-decode` keeps the old path for comparison. |
 | 11 | In a PowerShell test loop, `& exe ... @extra` printed the usage text | `$extra = if (...) { @("--orig-decode") } else { @() }`: a PowerShell `if` expression unrolls a one-element array into a plain string, and splatting a string doesn't pass it as one argument | Force an array, `$extra = @(if (...) { "--orig-decode" })`, or pass the flag literally. This was a test-script bug only; the parser was fine. |
+| 12 | TSan build aborts at startup in most runs: `FATAL: ThreadSanitizer: unexpected memory mapping` | gcc 13's TSan can't cope with the high mmap address randomization of 6.6+ kernels (WSL2 uses 6.6) | Run the binary under `setarch $(uname -m) -R` (ASLR off). In Docker this needs `--security-opt seccomp=unconfined`, or `setarch` fails with "Operation not permitted". `run_tsan.sh` does both. |
+| 13 | On Linux, a run with `sym.txt` writes **no rows**, silently | git's `core.autocrlf=true` checks `sym.txt` out with CRLF. Windows text-mode streams strip the `\r`; Linux keeps it, so the symbols become `"AAPL\r"`. This affects the original `iex_parser` too, including in the Vagrant VM, which shares the Windows folder. | `iex_parser_mt` strips a trailing `\r`. Proper fix: `.gitattributes` with `*.txt text eol=lf`, plus the same strip in `iex_parser.cpp`. |
