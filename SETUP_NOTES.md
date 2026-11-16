@@ -114,3 +114,40 @@ $ws = "C:\Program Files\Wireshark"
 - **Coarse built-in timer:** it uses `time()` (1 s resolution). Use `server/benchmarks/run_baseline.ps1` for real timing.
 - **`exit(0)` inside `parse()`,** so destructors and cleanup after the parse loop never run.
 - **Per-packet copies:** a fresh `std::vector` is allocated for every packet and message (lines 222, 236, 252, 268). See the profile in BASELINE.md.
+
+## 9. Multithreaded parser `iex_parser_mt` (week 2, branch `evan/week2-mt-parser`)
+
+Design and results: [`server/parsers/IEX/THREADING_DESIGN.md`](server/parsers/IEX/THREADING_DESIGN.md).
+
+```powershell
+$env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
+cd server\parsers\IEX\src
+mingw32-make mt                     # -> iex_parser_mt.exe   (Linux/VM: make mt -> iex_parser_mt.out)
+iex_parser_mt.exe <input.pcap> <output_prefix> <ALL | symbols.txt> [--threads N] [--batch-bytes B] [--pool P] [--orig-decode]
+```
+
+- **Same positional arguments, same output files, byte-identical output** to `iex_parser.exe`.
+- **`--threads N`:** decode worker threads. The default is `min(8, hardware threads)`, where throughput peaked. There is also one reader thread and one writer thread.
+- **`--batch-bytes B`:** input bytes per batch (default 4 MiB). Tiny values (e.g. `64`) are only for testing the reorder logic.
+- **`--pool P`:** batch buffers in flight (default `2N+4`). This caps memory at about P × (batch + its output).
+- **`--orig-decode`:** formats rows with the original `decode_messages.cpp` functions. The output is the same, but it doesn't scale (see below). It's kept for comparison only.
+- **What it prints at the end:**
+  - packets, IEX messages, rows and IEX sequence gaps
+  - wall time and MB/s
+  - per thread, busy vs. queue-wait seconds
+- **Unlike the baseline, it rejects bad input up front:**
+  - pcapng
+  - nanosecond pcap
+  - a link type other than Ethernet
+  - a truncated final record, which it drops with a warning
+- **It exits 1 with a message on a corrupt packet,** where the baseline aborts with `terminate`.
+- **Equivalence check:** `server\benchmarks\compare_outputs.ps1 -A <prefixA> -B <prefixB> [-IncludeIndex]`. It compares SHA-256 hashes and shows the first differing line. It exits 0 when the outputs are identical.
+- **Benchmarks:** `run_baseline.ps1 ... -ExtraArgs "--threads 8" -Csv .\mt_prototype.csv`.
+- **ThreadSanitizer:** `make tsan` works on **Linux only** (Vagrant VM, a Linux box, or a gcc Docker container). Neither MinGW gcc nor clang supports `-fsanitize=thread` on Windows.
+
+Problems hit in week 2:
+
+| # | Symptom | Cause | Fix |
+|---|---|---|---|
+| 10 | With the original decode functions, **more threads made parsing slower** (16 threads: 82 s vs 11.5 s for 1 thread on the 1 GB slice), while queue wait stayed under 0.1% | Workers serialised on C runtime locks in the decode path. Most likely: `std::to_string(double)` on MinGW goes through `vsnprintf` → `__pformat` → `__gdtoa`, whose big-integer allocator takes a **process-wide lock**. Each message also made several short-lived heap strings, which contend on the heap lock. | The MT parser formats with `std::to_chars` (lock-free, no allocation) directly into per-batch buffers, and checks the symbol filter *before* formatting. The output is still byte-identical, verified by hash. `--orig-decode` keeps the old path for comparison. |
+| 11 | In a PowerShell test loop, `& exe ... @extra` printed the usage text | `$extra = if (...) { @("--orig-decode") } else { @() }`: a PowerShell `if` expression unrolls a one-element array into a plain string, and splatting a string doesn't pass it as one argument | Force an array, `$extra = @(if (...) { "--orig-decode" })`, or pass the flag literally. This was a test-script bug only; the parser was fine. |

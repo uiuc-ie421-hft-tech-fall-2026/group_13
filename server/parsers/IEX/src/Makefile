@@ -7,7 +7,9 @@
 #   debug-o0  no -O flag       -> same flags as the original Vagrantfile build
 #   profile   -O2 -g -pg       -> gprof build; run it, then: gprof <exe> gmon.out > gprof.txt
 #   split     -O2 split-by-first-letter variant (iex_parser_split.cpp)
-#   all       release + debug-o0 + profile + split
+#   mt        -O2 -pthread multithreaded parser (iex_parser_mt.cpp); output identical to release
+#   tsan      ThreadSanitizer build of the MT parser. Linux/Vagrant only: MinGW has no TSan
+#   all       release + debug-o0 + profile + split + mt
 
 CXX      ?= g++
 STD      := -std=c++17
@@ -31,21 +33,26 @@ endif
 COMMON_SRC := decode_messages.cpp $(UTILS)/logger.cpp
 MAIN_SRC   := iex_parser.cpp
 SPLIT_SRC  := iex_parser_split.cpp
+MT_SRC     := iex_parser_mt.cpp
 HEADERS    := decode_messages.h $(UTILS)/logger.h
 
 RELEASE := iex_parser$(EXT)
 DEBUG   := iex_parser_o0$(EXT)
 PROFILE := iex_parser_prof$(EXT)
 SPLIT   := iex_parser_split$(EXT)
+MT      := iex_parser_mt$(EXT)
+TSAN    := iex_parser_mt_tsan$(EXT)
 
-.PHONY: all release debug-o0 profile split clean
+.PHONY: all release debug-o0 profile split mt tsan clean
 
-all: release debug-o0 profile split
+all: release debug-o0 profile split mt
 
 release: $(RELEASE)
 debug-o0: $(DEBUG)
 profile: $(PROFILE)
 split: $(SPLIT)
+mt: $(MT)
+tsan: $(TSAN)
 
 $(RELEASE): $(MAIN_SRC) $(COMMON_SRC) $(HEADERS)
 	$(CXX) $(STD) $(WARN) -O2 $(MAIN_SRC) $(COMMON_SRC) -o $@
@@ -59,5 +66,11 @@ $(PROFILE): $(MAIN_SRC) $(COMMON_SRC) $(HEADERS)
 $(SPLIT): $(SPLIT_SRC) $(COMMON_SRC) $(HEADERS)
 	$(CXX) $(STD) $(WARN) -O2 $(SPLIT_SRC) $(COMMON_SRC) -o $@
 
+$(MT): $(MT_SRC) $(COMMON_SRC) $(HEADERS)
+	$(CXX) $(STD) $(WARN) -O2 -pthread $(MT_SRC) $(COMMON_SRC) -o $@
+
+$(TSAN): $(MT_SRC) $(COMMON_SRC) $(HEADERS)
+	$(CXX) $(STD) $(WARN) -O1 -g -fsanitize=thread -pthread $(MT_SRC) $(COMMON_SRC) -o $@
+
 clean:
-	-$(RM_F) $(RELEASE) $(DEBUG) $(PROFILE) $(SPLIT) gmon.out
+	-$(RM_F) $(RELEASE) $(DEBUG) $(PROFILE) $(SPLIT) $(MT) $(TSAN) gmon.out
