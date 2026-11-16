@@ -425,8 +425,8 @@ Options parse_args(int argc, char* argv[]) {
         else if (a == "--orig-decode") o.orig_decode = true;
         else usage(argv[0]);
     }
-    // Default 8: on the 1 GB slice, throughput peaks at 6-8 workers. Past that, the single
-    // reader is the limit (workers wait for batches) and more threads only add memory.
+    // Default 8: on the 1 GB slice, throughput plateaus at 4-8 workers (AC power). Past that,
+    // the single reader is the limit (workers wait for batches) and more threads only add memory.
     // See THREADING_DESIGN.md, Results.
     if (o.threads == 0) o.threads = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
     if (o.batch_bytes < 64) o.batch_bytes = 64;

@@ -89,51 +89,55 @@
 
 ## Results: `slice_1gb.pcap` (1.00 GB, 7.34M packets, 8.78M IEX messages)
 **How these were measured:**
-- Same machine as BASELINE.md, measured Nov 16 2026 in one session, **on battery power**.
-- The baseline was re-measured in the same session. It took 20.1 s, against 10.8 s on AC in week 1, so **compare within this table only**.
-- Each configuration got a warm-up run, then the **median of 5 runs** (3 for the baseline, 1 for `--orig-decode`). Run-to-run spread was 3–22%.
-- Raw data: [`server/benchmarks/mt_prototype.csv`](../../benchmarks/mt_prototype.csv).
+- Same machine as BASELINE.md, **on AC power** (Balanced plan), measured Nov 16 2026 in one session.
+- The baseline was re-measured in the same session: 10.20 s for ALL, close to week 1's 10.77 s.
+- Each configuration got a warm-up run, then the **median of 5 runs** (3 for the baseline, 1 for `--orig-decode`). Run-to-run spread was 1–18%, mostly under 10%.
+- Raw data: [`server/benchmarks/mt_prototype.csv`](../../benchmarks/mt_prototype.csv), the rows with `note` = `AC ...`.
+- **The `run_baseline.ps1` stopwatch was fixed before these runs.** It used to poll the process every 100 ms, which added up to 0.1 s per run: noise for a 10 s run, but up to 30% of a 0.35 s one.
+  - Rows labelled `AC poll100` were measured with the old poller.
+  - Rows with no `AC` tag were measured on battery with the old poller.
+  - Don't use either set.
 
 | Build | Workers | ALL: wall (s) | MB/s | vs baseline | vs MT×1 | Peak MB | sym.txt: wall (s) | vs baseline |
 |---|---|---|---|---|---|---|---|---|
-| `iex_parser` -O2 (baseline) | 1 | 20.08 | 50 | 1.0× | | 1,511 | 12.68 ¹ | 1.0× |
-| MT, `--orig-decode` | 1 | 10.08 | 99 | 2.0× | | 62 | | |
-| MT, `--orig-decode` | 2 | 13.41 | 75 | 1.5× | 0.75× | 76 | | |
-| MT, `--orig-decode` | 4 | 28.33 | 35 | 0.7× | 0.36× | 108 | | |
-| MT, `--orig-decode` | 8 | 52.90 | 19 | 0.4× | 0.19× | 170 | | |
-| **MT, fast decode** | 1 | 2.29 | 438 | 8.8× | 1.0× | 61 | 0.47 | 27× |
-| | 2 | 1.16 | 864 | 17.3× | 1.97× | 77 | 0.47 | 27× |
-| | 4 | 0.81 | 1,229 | 24.7× | 2.81× | 108 | 0.48 | 27× |
-| | 6 | 0.61 | 1,652 | 33.1× | 3.77× | 140 | 0.57 | 22× |
-| | **8 (default)** | **0.60** | **1,671** | **33.5×** | **3.82×** | 169 | 0.59 | 22× |
-| | 12 | 0.70 | 1,428 | 28.6× | 3.26× | 230 | 0.60 | 21× |
-| | 16 | 0.71 | 1,402 | 28.1× | 3.20× | 291 | 0.60 | 21× |
-| | 22 | 0.72 | 1,394 | 28.0× | 3.18× | 382 | 0.62 | 20× |
+| `iex_parser` -O2 (baseline) | 1 | 10.20 | 98 | 1.0× | | 1,511 | 7.41 | 1.0× |
+| MT, `--orig-decode` | 1 | 6.97 | 144 | 1.5× | | 62 | | |
+| MT, `--orig-decode` | 2 | 7.60 | 132 | 1.3× | 0.92× | 76 | | |
+| MT, `--orig-decode` | 4 | 17.85 | 56 | 0.6× | 0.39× | 108 | | |
+| MT, `--orig-decode` | 8 | 28.20 | 35 | 0.4× | 0.25× | 170 | | |
+| **MT, fast decode** | 1 | 1.18 | 846 | 8.6× | 1.0× | 61 | **0.265** | **28.0×** |
+| | 2 | 0.64 | 1,576 | 16.1× | 1.86× | 76 | 0.272 | 27.2× |
+| | 4 | 0.39 | 2,601 | 26.5× | 3.07× | 108 | 0.279 | 26.5× |
+| | **6** | **0.369** | **2,714** | **27.6×** | **3.21×** | 140 | 0.285 | 26.0× |
+| | 8 (default) | 0.375 | 2,666 | 27.2× | 3.15× | 169 | 0.298 | 24.9× |
+| | 12 | 0.39 | 2,594 | 26.4× | 3.06× | 231 | 0.305 | 24.3× |
+| | 16 | 0.41 | 2,470 | 25.2× | 2.92× | 292 | 0.316 | 23.4× |
+| | 22 | 0.43 | 2,341 | 23.8× | 2.76× | 382 | 0.334 | 22.2× |
 
-¹ The baseline sym.txt runs had a 62% spread on battery.
-- **Peak MB** is the working set polled every 100 ms, so sub-second runs are under-sampled. Treat it as a rough figure.
-- **For comparison:** a plain file read (`measure_disk_read.ps1`, same session) runs at about 3,600 MB/s, which is 0.28 s per GB.
+- **Peak MB** is the working set, polled about every 10 ms.
+- **For comparison:** a plain file read (`measure_disk_read.ps1`, same session) runs at about **6,200 MB/s**, which is 0.16 s per GB.
 
 **What the numbers say**
 1. **The decoder change matters more than threading.**
-   - With the original decode functions, adding threads makes it slower: 8 workers are 5× slower than 1, because of lock contention inside the C runtime.
-   - The lock-free decoder is 4.4× faster than the original decode functions on a single thread.
-   - It also lets threads scale: 1.97× at 2 workers and 3.8× at 6–8 workers.
-2. **MT×1 with the original decoder is already 2× faster than the baseline.** That comes from three things:
+   - With the original decode functions, adding threads makes it slower: 8 workers are 4× slower than 1, because of lock contention inside the C runtime.
+   - On one thread, the lock-free decoder is **5.9× faster** than the original functions in the same pipeline.
+   - It also lets threads scale: 1.86× at 2 workers and **3.2× at 4–8 workers**.
+2. **MT×1 with the original decoder is already 1.5× faster than the baseline.** That comes from three things:
    - no per-packet or per-message vector copies
    - per-batch output buffers instead of one ever-growing 777 MB string
    - reading and writing overlapped with decoding
-3. **Scaling stops at 6–8 workers. The single reader is the limit (Amdahl).**
-   - At 8 workers (ALL), the reader is busy 0.50 s of a 0.66 s run, while the workers wait 26% of the time for batches.
-   - With sym.txt, decode is so cheap that the reader is the limit from 1 worker on. It runs about 0.40 s per GB, about 70% of raw read speed. The whole run is within 1.7× of just reading the file.
-   - Past 8 workers it gets slightly slower, likely because extra threads compete with the reader and writer for P-cores. Memory grows too, so the default is `min(8, hardware threads)`.
+3. **Scaling stops at about 4 workers. The single reader is the limit (Amdahl).**
+   - At 8 workers (ALL), the reader is busy 0.32 s of a 0.34 s run, while the workers wait **50%** of the time for batches.
+   - With sym.txt, decode is so cheap that the reader is the limit from 1 worker on. The reader runs about 0.26 s per GB, against 0.16 s for a bare read. The whole sym.txt run is within **1.65×** of just reading the file. ALL is within 2.3×, because it also writes 777 MB of CSV.
+   - Past 6–8 workers it gets slightly slower, likely because extra threads compete with the reader and writer for P-cores, and memory grows.
+   - 4–8 workers are within noise of each other. The default is `min(8, hardware threads)`.
 4. **Peak memory falls from 1.5 GB to 60–170 MB.** It is now bounded by the batch pool, not by output size.
 5. **Queue locks are not a cost:** worker queue wait was 0.07% when decode-bound. When the workers do wait, it's because the reader can't keep up, not because of lock overhead.
+6. **On battery (earlier run, same day) the shape was the same,** but everything was about 2× slower. The baseline took 20.1 s, and MT×8 about 0.6 s.
 
-**Next steps if more speed is needed** (only when I/O-bound; week 4)
-- **Memory-map the input.** The reader would then only walk headers, and workers would read the mapped pages directly. That removes the reader's copy, its main cost.
+**Next steps if more speed is needed** (week 4)
+- **The reader is now the bottleneck.** Memory-mapping the input would let the reader only walk headers, and workers read the mapped pages directly. That removes the reader's copy.
 - **Or use two readers,** each on half of the file, joined at a pre-scanned record boundary.
-- **Re-run on AC power** before quoting final numbers.
 
 ## Open issues
 - **`Message ID` header/data mismatch (SETUP_NOTES §8):** kept on purpose so the output stays byte-identical to the baseline. Fix it in both parsers at once: either write the column or drop it from the header, together with `format.cfg`'s `symbol_index`.

@@ -6,7 +6,7 @@
   Runs the parser -Runs times (plus an optional discarded warm-up run) and records, per run:
     wall time   - Stopwatch around the whole process
     CPU time    - Process.TotalProcessorTime (user + kernel)
-    peak memory - Process.PeakWorkingSet64, polled every 100 ms while it runs
+    peak memory - Process.PeakWorkingSet64, polled every ~10 ms while it runs
     output rows - lines in <prefix>_trd.csv + <prefix>_prl.csv minus the 2 header lines
   and derives MB/s (input bytes / wall, MB = 10^6 bytes), msgs/s (output rows / wall),
   packets/s (if -Packets is given, e.g. from `capinfos -c`), and CPU% (CPU / wall).
@@ -84,7 +84,10 @@ function Invoke-OneRun([int] $i, [bool] $record) {
     $peak = 0L
     while (-not $p.HasExited) {
         try { $p.Refresh(); if ($p.PeakWorkingSet64 -gt $peak) { $peak = $p.PeakWorkingSet64 } } catch {}
-        Start-Sleep -Milliseconds 100
+        # Wait on the process itself instead of sleeping: returns as soon as it exits, so the
+        # stopwatch isn't inflated by up to one poll interval. A fixed 100 ms sleep added up to
+        # 0.1 s, which is noise for a 10 s run but up to 30% of a 0.35 s MT run.
+        [void]$p.WaitForExit(10)
     }
     $p.WaitForExit()
     $sw.Stop()
