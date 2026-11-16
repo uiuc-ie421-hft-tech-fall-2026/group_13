@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <charconv>
 #include <chrono>
 #include <condition_variable>
@@ -37,6 +38,133 @@
 #include <vector>
 #include "../../../utils/logger.h"
 #include "decode_messages.h"
+
+#ifdef _WIN32
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  include <windows.h>
+#  include <psapi.h>
+#else
+#  include <fcntl.h>
+#  include <sched.h>
+#  include <sys/mman.h>
+#  include <sys/resource.h>
+#  include <sys/stat.h>
+#  include <unistd.h>
+#endif
+
+// ---------------------------------------------------------------------------------------
+// Platform layer: memory-mapped input, thread pinning, peak memory. Linux is the target
+// (an offline-parsing box); Windows is supported so the same code is developed and tested
+// on a laptop.
+// ---------------------------------------------------------------------------------------
+namespace plat {
+
+// Read-only mapping of a whole file. Mapping removes the reader's copy, which was the
+// bottleneck: the reader only walks the 16-byte record headers, and workers decode
+// straight out of the page cache.
+class MappedFile {
+public:
+    const char* data = nullptr;
+    size_t size = 0;
+
+    bool open(const std::string& path, std::string& err) {
+#ifdef _WIN32
+        file_ = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+        if (file_ == INVALID_HANDLE_VALUE) { err = "CreateFile failed"; return false; }
+        LARGE_INTEGER sz;
+        if (!GetFileSizeEx(file_, &sz)) { err = "GetFileSizeEx failed"; return false; }
+        if (GetFileType(file_) != FILE_TYPE_DISK) { err = "not a regular file"; return false; }
+        size = static_cast<size_t>(sz.QuadPart);
+        if (size == 0) { err = "empty file"; return false; }
+        mapping_ = CreateFileMappingA(file_, nullptr, PAGE_READONLY, 0, 0, nullptr);
+        if (!mapping_) { err = "CreateFileMapping failed"; return false; }
+        data = static_cast<const char*>(MapViewOfFile(mapping_, FILE_MAP_READ, 0, 0, 0));
+        if (!data) { err = "MapViewOfFile failed"; return false; }
+        return true;
+#else
+        fd_ = ::open(path.c_str(), O_RDONLY);
+        if (fd_ < 0) { err = std::string("open: ") + std::strerror(errno); return false; }
+        struct stat st;
+        if (fstat(fd_, &st) != 0) { err = std::string("fstat: ") + std::strerror(errno); return false; }
+        if (!S_ISREG(st.st_mode)) { err = "not a regular file (pipe or device)"; return false; }
+        size = static_cast<size_t>(st.st_size);
+        if (size == 0) { err = "empty file"; return false; }
+        void* p = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd_, 0);
+        if (p == MAP_FAILED) { err = std::string("mmap: ") + std::strerror(errno); return false; }
+        data = static_cast<const char*>(p);
+        // Sequential access: aggressive readahead, and pages behind us can be dropped early.
+        madvise(p, size, MADV_SEQUENTIAL);
+        return true;
+#endif
+    }
+
+    // Ask the OS to start reading [off, off+len) now (async readahead). It only helps when the
+    // file isn't already in the page cache. No-op on Windows.
+    void prefetch(size_t off, size_t len) const {
+#ifndef _WIN32
+        if (off >= size) return;
+        static const size_t page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+        size_t a = off & ~(page - 1);
+        size_t e = std::min(size, off + len);
+        madvise(const_cast<char*>(data) + a, e - a, MADV_WILLNEED);
+#else
+        (void)off; (void)len;
+#endif
+    }
+
+    ~MappedFile() {
+#ifdef _WIN32
+        if (data) UnmapViewOfFile(data);
+        if (mapping_) CloseHandle(mapping_);
+        if (file_ != INVALID_HANDLE_VALUE) CloseHandle(file_);
+#else
+        if (data) munmap(const_cast<char*>(data), size);
+        if (fd_ >= 0) ::close(fd_);
+#endif
+    }
+
+private:
+#ifdef _WIN32
+    HANDLE file_ = INVALID_HANDLE_VALUE;
+    HANDLE mapping_ = nullptr;
+#else
+    int fd_ = -1;
+#endif
+};
+
+// Pin the calling thread to one logical CPU. Returns false if the OS refused.
+inline bool pin_this_thread(int cpu) {
+#ifdef _WIN32
+    if (cpu < 0 || cpu >= 64) return false;   // one processor group only
+    return SetThreadAffinityMask(GetCurrentThread(), DWORD_PTR(1) << cpu) != 0;
+#else
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    CPU_SET(cpu, &set);
+    return sched_setaffinity(0, sizeof(set), &set) == 0;   // 0 = the calling thread
+#endif
+}
+
+// Peak resident memory of this process, in bytes (0 if unknown).
+inline uint64_t peak_rss_bytes() {
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS pmc;
+    if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc))) return pmc.PeakWorkingSetSize;
+    return 0;
+#else
+    struct rusage ru;
+    if (getrusage(RUSAGE_SELF, &ru) == 0) return static_cast<uint64_t>(ru.ru_maxrss) * 1024;   // KB on Linux
+    return 0;
+#endif
+}
+
+}  // namespace plat
 
 namespace {
 
@@ -116,8 +244,9 @@ private:
 // ---------------------------------------------------------------------------------------
 struct alignas(64) Batch {
     uint64_t seq = 0;
-    std::vector<char> raw;      // pcap records (16-byte header + data); capacity is reused
-    size_t raw_len = 0;         // valid bytes in raw
+    const char* data = nullptr; // whole pcap records (16-byte header + data) to decode:
+    size_t len = 0;             //   into the mapped file (mmap) or into raw (read)
+    std::vector<char> raw;      // read mode only: the copy of the records; capacity is reused
     uint64_t n_packets = 0;
     // Written by the worker:
     std::string trd, prl;       // CSV rows, capacity reused across recycles
@@ -292,8 +421,8 @@ void decode_batch(Batch& b, const SharedCtx& ctx, bool orig_decode) {
     bool has_seq = false;
     uint64_t first_seq = 0, expect_seq = 0;
 
-    const char* p = b.raw.data();
-    const char* const end = p + b.raw_len;
+    const char* p = b.data;
+    const char* const end = p + b.len;
     while (p < end) {   // the reader guarantees that only whole records are present
         const uint32_t ts_sec = load_le<uint32_t>(p + 0);
         const uint32_t ts_usec = load_le<uint32_t>(p + 4);
@@ -393,18 +522,46 @@ struct Options {
     size_t pool = 0;
     uint64_t max_packets = 1000000000ULL;   // the same cap as iex_parser.cpp main()
     bool orig_decode = false;               // use decode_messages.cpp (takes CRT locks; doesn't scale)
+    std::string io = "auto";                // auto | mmap | read
+    std::vector<int> cpus;                  // --cpus: pin reader, writer, workers in this order
 };
 
 [[noreturn]] void usage(const char* argv0) {
     std::cerr << "Usage: " << argv0
               << " <input.pcap> <output_prefix> <ALL | symbols.txt>"
-                 " [--threads N] [--batch-bytes B] [--pool P] [--orig-decode]\n"
+                 " [--threads N] [--batch-bytes B] [--pool P] [--io auto|mmap|read] [--cpus LIST] [--orig-decode]\n"
                  "  --threads N      decode worker threads (default: min(8, hardware threads))\n"
                  "  --batch-bytes B  input bytes per batch (default 4194304)\n"
                  "  --pool P         Batch objects in flight (default 2*N+4, minimum N+2)\n"
+                 "  --io MODE        auto (default): mmap on Linux (read() for pipes), read() on Windows;\n"
+                 "                   mmap: map or fail; read: always read() into batch buffers\n"
+                 "  --cpus LIST      pin threads to CPUs, e.g. 2-11 or 0,2,4-7: reader gets the 1st,\n"
+                 "                   writer the 2nd, workers the rest (the list wraps if short)\n"
                  "  --orig-decode    format with the original decode_messages.cpp functions\n"
                  "                   (same output; does not scale; kept for comparison)\n";
     std::exit(2);
+}
+
+// "2-5,8,10-11" -> {2,3,4,5,8,10,11}. Returns false on a syntax error.
+bool parse_cpu_list(const std::string& s, std::vector<int>& out) {
+    size_t i = 0;
+    while (i < s.size()) {
+        size_t j = s.find(',', i);
+        if (j == std::string::npos) j = s.size();
+        std::string part = s.substr(i, j - i);
+        size_t dash = part.find('-');
+        try {
+            if (dash == std::string::npos) {
+                out.push_back(std::stoi(part));
+            } else {
+                int a = std::stoi(part.substr(0, dash)), b = std::stoi(part.substr(dash + 1));
+                if (a > b || a < 0) return false;
+                for (int c = a; c <= b; ++c) out.push_back(c);
+            }
+        } catch (...) { return false; }
+        i = j + 1;
+    }
+    return !out.empty();
 }
 
 Options parse_args(int argc, char* argv[]) {
@@ -423,6 +580,13 @@ Options parse_args(int argc, char* argv[]) {
         else if (a == "--batch-bytes") o.batch_bytes = static_cast<size_t>(next());
         else if (a == "--pool") o.pool = static_cast<size_t>(next());
         else if (a == "--orig-decode") o.orig_decode = true;
+        else if (a == "--io" && i + 1 < argc) {
+            o.io = argv[++i];
+            if (o.io != "auto" && o.io != "mmap" && o.io != "read") usage(argv[0]);
+        }
+        else if (a == "--cpus" && i + 1 < argc) {
+            if (!parse_cpu_list(argv[++i], o.cpus)) usage(argv[0]);
+        }
         else usage(argv[0]);
     }
     // Default 8: on the 1 GB slice, throughput plateaus at 4-8 workers (AC power). Past that,
@@ -466,14 +630,43 @@ int main(int argc, char* argv[]) {
         std::cout << "Read " << ctx.symbols.size() << " symbols from the file.\n";
     }
 
-    // ---- Input: check that it is classic microsecond pcap over Ethernet ----
-    std::FILE* in = std::fopen(opt.input.c_str(), "rb");
-    if (!in) { std::cerr << "Error: Unable to open file " << opt.input << "\n"; return 1; }
-    std::setvbuf(in, nullptr, _IONBF, 0);   // we always read big chunks; skip stdio's copy
+    // ---- Input: memory-map it if possible, else read(). Then check it is classic
+    //      microsecond pcap over Ethernet. ----
+    plat::MappedFile mapped;
+    std::FILE* in = nullptr;
+    bool use_mmap = false;
+    // auto = mmap on Linux, read() on Windows, chosen by measurement on the 1 GB slice:
+    //   Linux (WSL2 kernel 6.6), sym.txt, best: mmap 0.148 s vs read 0.180 s; mmap also wins for ALL.
+    //   Windows 11, sym.txt, 8 threads: mmap 0.37 s vs read 0.28 s. Windows maps file pages
+    //   one fault at a time (Linux faults around 16 pages), and the reader takes all the faults.
+#ifdef _WIN32
+    const bool auto_mmap = false;
+#else
+    const bool auto_mmap = true;
+#endif
+    if (opt.io == "mmap" || (opt.io == "auto" && auto_mmap)) {
+        std::string why;
+        use_mmap = mapped.open(opt.input, why);
+        if (!use_mmap) {
+            if (opt.io == "mmap") { std::cerr << "Error: cannot memory-map " << opt.input << ": " << why << "\n"; return 1; }
+            std::cerr << "Note: not memory-mapping " << opt.input << " (" << why << "); using read()\n";
+        }
+    }
     unsigned char gh[kPcapGlobalHeaderLen];
-    if (std::fread(gh, 1, sizeof(gh), in) != sizeof(gh)) {
-        std::cerr << "Error: " << opt.input << " is too short to be a pcap file\n";
-        return 1;
+    if (use_mmap) {
+        if (mapped.size < kPcapGlobalHeaderLen) {
+            std::cerr << "Error: " << opt.input << " is too short to be a pcap file\n";
+            return 1;
+        }
+        std::memcpy(gh, mapped.data, sizeof(gh));
+    } else {
+        in = std::fopen(opt.input.c_str(), "rb");
+        if (!in) { std::cerr << "Error: Unable to open file " << opt.input << "\n"; return 1; }
+        std::setvbuf(in, nullptr, _IONBF, 0);   // we always read big chunks; skip stdio's copy
+        if (std::fread(gh, 1, sizeof(gh), in) != sizeof(gh)) {
+            std::cerr << "Error: " << opt.input << " is too short to be a pcap file\n";
+            return 1;
+        }
     }
     const uint32_t magic = load_le<uint32_t>(reinterpret_cast<const char*>(gh));
     if (magic != 0xa1b2c3d4u) {
@@ -509,7 +702,16 @@ int main(int argc, char* argv[]) {
     logger.write("Started parsing (multithreaded)");
     std::cout << "iex_parser_mt: " << opt.threads << " worker threads, batch " << opt.batch_bytes
               << " bytes, pool " << opt.pool << " batches"
-              << (opt.orig_decode ? ", original decode" : ", fast decode") << std::endl;
+              << (opt.orig_decode ? ", original decode" : ", fast decode")
+              << (use_mmap ? ", mmap input" : ", read() input")
+              << (opt.cpus.empty() ? "" : ", pinned") << std::endl;
+
+    // --cpus: reader = cpus[0], writer = cpus[1], worker w = cpus[2 + w], wrapping around.
+    std::atomic<int> pin_failures{0};
+    auto pin = [&](size_t slot) {
+        if (opt.cpus.empty()) return;
+        if (!plat::pin_this_thread(opt.cpus[slot % opt.cpus.size()])) pin_failures.fetch_add(1);
+    };
 
     // ---- Pool and queues ----
     std::vector<std::unique_ptr<Batch>> pool;
@@ -544,6 +746,7 @@ int main(int argc, char* argv[]) {
     uint64_t total_trd_rows = 0, total_prl_rows = 0, total_msgs = 0, total_seq_gaps = 0;
     uint64_t batches_written = 0;
     std::thread writer([&] {
+        pin(1);
         ThreadStats st;
         std::vector<Batch*> slots(opt.pool, nullptr);
         uint64_t next_write = 0;
@@ -589,6 +792,7 @@ int main(int argc, char* argv[]) {
     workers.reserve(opt.threads);
     for (unsigned w = 0; w < opt.threads; ++w) {
         workers.emplace_back([&, w] {
+            pin(2 + w);
             ThreadStats st;
             Batch* b = nullptr;
             while (work_q->pop(b, st.wait_ns)) {
@@ -610,12 +814,60 @@ int main(int argc, char* argv[]) {
 
     // ---- Reader (this thread) ----
     uint64_t total_packets = 0, input_bytes = kPcapGlobalHeaderLen, dropped_tail_bytes = 0;
-    {
+    pin(0);
+    // The baseline parses max_packets + 1 packets before it stops (it checks after parsing),
+    // so do the same.
+    const uint64_t packet_limit = opt.max_packets + 1;
+    if (use_mmap) {
+        // mmap: a batch is just a [start, end) range of the mapping. The reader walks the
+        // record headers to find packet boundaries; nothing is copied.
+        ThreadStats st;
+        const char* const base = mapped.data;
+        const size_t fsize = mapped.size;
+        size_t off = kPcapGlobalHeaderLen;
+        bool limit_hit = false, truncated = false;
+        uint64_t next_seq = 0;
+        const size_t prefetch_ahead = 8 * opt.batch_bytes;   // readahead window for cold files
+        try {
+            while (!limit_hit && !truncated && off < fsize && !ctx.failed.load(std::memory_order_relaxed)) {
+                Batch* b = nullptr;
+                if (!free_q->pop(b, st.wait_ns)) break;   // closed after a failure
+                auto t0 = Clock::now();
+                mapped.prefetch(off + prefetch_ahead, opt.batch_bytes);
+                const size_t start = off, target = off + opt.batch_bytes;
+                uint64_t packets = 0;
+                for (;;) {
+                    if (off + kPcapRecordHeaderLen > fsize) { truncated = off < fsize; break; }
+                    const size_t rec_end = off + kPcapRecordHeaderLen + load_le<uint32_t>(base + off + 8);
+                    if (rec_end > fsize) { truncated = true; break; }
+                    off = rec_end;
+                    if (total_packets + ++packets >= packet_limit) { limit_hit = true; break; }
+                    if (off >= target) break;
+                }
+                total_packets += packets;
+                st.busy_ns += ns_since(t0);
+                if (packets == 0) { free_q->push(b, st.wait_ns); break; }
+                b->data = base + start;
+                b->len = off - start;
+                b->n_packets = packets;
+                b->seq = next_seq++;
+                ++st.batches;
+                if (!work_q->push(b, st.wait_ns)) break;
+            }
+            input_bytes = off;
+            if (truncated) {
+                dropped_tail_bytes = fsize - off;
+                input_bytes = fsize;
+                std::cerr << "Warning: input ends in the middle of a pcap record; dropped the last "
+                          << dropped_tail_bytes << " bytes (truncated capture?)\n";
+            }
+        } catch (...) {
+            fail(std::current_exception(), "reader");
+        }
+        stats[0] = st;
+    } else {
         ThreadStats st;
         std::vector<char> carry;   // a partial record left over from the previous chunk
-        // The baseline parses max_packets + 1 packets before it stops (it checks after
-        // parsing), so do the same.
-        const uint64_t packet_limit = opt.max_packets + 1;
         bool eof = false, limit_hit = false;
         uint64_t next_seq = 0;
         try {
@@ -656,7 +908,8 @@ int main(int argc, char* argv[]) {
                 }
 
                 if (!limit_hit && cut < len) carry.assign(b->raw.data() + cut, b->raw.data() + len);
-                b->raw_len = cut;
+                b->data = b->raw.data();
+                b->len = cut;
                 b->n_packets = packets;
                 total_packets += packets;
                 st.busy_ns += ns_since(t0);
@@ -675,8 +928,8 @@ int main(int argc, char* argv[]) {
             fail(std::current_exception(), "reader");
         }
         stats[0] = st;
+        std::fclose(in);
     }
-    std::fclose(in);
 
     work_q->close();
     for (auto& t : workers) t.join();
@@ -706,6 +959,9 @@ int main(int argc, char* argv[]) {
                 (unsigned long long)batches_written);
     std::printf("Wall: %.3f s  Input: %.1f MB  %.1f MB/s  %.0f msgs/s  IEX sequence gaps: %llu\n",
                 wall, mb, mb / wall, total_msgs / wall, (unsigned long long)total_seq_gaps);
+    std::printf("Peak RSS: %.1f MB  input: %s\n", plat::peak_rss_bytes() / 1e6,
+                use_mmap ? "mmap (mapped file pages count toward RSS)" : "read()");
+    if (pin_failures.load()) std::printf("Warning: %d thread(s) could not be pinned (--cpus)\n", pin_failures.load());
     std::printf("%-10s %9s %9s %7s %8s\n", "thread", "busy_s", "wait_s", "wait%", "batches");
     auto row = [&](const char* name, const ThreadStats& s) {
         double busy = s.busy_ns / 1e9, wait = s.wait_ns / 1e9;

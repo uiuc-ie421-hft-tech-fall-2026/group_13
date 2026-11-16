@@ -123,7 +123,9 @@ Design and results: [`server/parsers/IEX/THREADING_DESIGN.md`](server/parsers/IE
 $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
 cd server\parsers\IEX\src
 mingw32-make mt                     # -> iex_parser_mt.exe   (Linux/VM: make mt -> iex_parser_mt.out)
-iex_parser_mt.exe <input.pcap> <output_prefix> <ALL | symbols.txt> [--threads N] [--batch-bytes B] [--pool P] [--orig-decode]
+mingw32-make mt-native              # -O3 -march=native -flto: tuned to THIS machine's CPU
+mingw32-make pgo PGO_TRAIN=C:/MyData/Claude/market_data_11_3_26/converted/slice_1gb.pcap   # + profile-guided
+iex_parser_mt.exe <input.pcap> <output_prefix> <ALL | symbols.txt> [--threads N] [--batch-bytes B] [--pool P] [--io auto|mmap|read] [--cpus LIST] [--orig-decode]
 ```
 
 - **Same positional arguments, same output files, byte-identical output** to `iex_parser.exe`.
@@ -142,7 +144,13 @@ iex_parser_mt.exe <input.pcap> <output_prefix> <ALL | symbols.txt> [--threads N]
   - a truncated final record, which it drops with a warning
 - **It exits 1 with a message on a corrupt packet,** where the baseline aborts with `terminate`.
 - **Equivalence check:** `server\benchmarks\compare_outputs.ps1 -A <prefixA> -B <prefixB> [-IncludeIndex]`. It compares SHA-256 hashes and shows the first differing line. It exits 0 when the outputs are identical.
-- **Benchmarks:** `run_baseline.ps1 ... -ExtraArgs "--threads 8" -Csv .\mt_prototype.csv`.
+- **`--io`:** `auto` (the default) memory-maps the input on Linux and uses `read()` on Windows; each was faster on its platform. Pipes always use `read()`.
+- **`--cpus LIST`:** pins the reader, the writer, then the workers to the listed CPUs, for example `--cpus 2-11`.
+- **The summary also prints `Peak RSS`.** With `mmap`, that figure includes the mapped file's pages.
+- **Benchmarks:**
+  - Windows: `run_baseline.ps1 ... -ExtraArgs "--threads 8" -Csv .\mt_prototype.csv`.
+  - Linux: `bash server/benchmarks/run_bench.sh -e <exe> -i <pcap> -a "--threads 8" [-C for cold cache]`.
+- **Running on the target Linux box:** [`server/parsers/IEX/LINUX_BOX_RUNBOOK.md`](server/parsers/IEX/LINUX_BOX_RUNBOOK.md).
 - **ThreadSanitizer:** **Linux only.** Neither MinGW gcc nor clang supports `-fsanitize=thread` on Windows. From Windows, use Docker Desktop:
   ```powershell
   docker pull gcc:13          # once, about 2 GB
@@ -151,7 +159,7 @@ iex_parser_mt.exe <input.pcap> <output_prefix> <ALL | symbols.txt> [--threads N]
     -v C:\MyData\Claude\market_data_11_3_26\converted:/data:ro `
     gcc:13 bash /work/server/tests/run_tsan.sh /data/slice_10k.pcap
   ```
-  It prints `TSan: 15/15 runs clean` and exits 0 when no races are found. On Linux or in the VM, run `bash server/tests/run_tsan.sh <small.pcap>`.
+  It prints `TSan: 19/19 runs clean` and exits 0 when no races are found. On Linux or in the VM, run `bash server/tests/run_tsan.sh <small.pcap>`.
 
 Problems hit in week 2:
 

@@ -20,7 +20,8 @@
 ```
 - **Reader (main thread):**
   - It checks the pcap magic and link type.
-  - It `fread`s about 4 MiB at a time and walks the 16-byte record headers to cut at the last complete record. The partial tail, less than one packet, carries over to the next batch.
+  - With `--io read`, it `fread`s about 4 MiB at a time and walks the 16-byte record headers to cut at the last complete record. The partial tail, less than one packet, carries over to the next batch.
+  - With `--io mmap` (the Linux default), it walks the headers of the memory-mapped file, and a batch is just a range of the mapping. See "Linux target" below.
   - It numbers each batch (`seq`).
   - It never decodes.
 - **Workers (N):** each one decodes a whole batch into **that batch's own** `trd`/`prl` strings. They walk the buffer with pointers, so nothing is copied per packet or per message.
@@ -81,9 +82,9 @@
   - Missing file → exit 1.
   - Truncated last record → warning, the record is dropped, exit 0.
   - Corrupted IEX `payload_len` → error from the worker, clean shutdown and exit 1 at every thread count, with no hang.
-- **ThreadSanitizer: 0 races in 15 runs** on Linux (gcc 13.5 in Docker, WSL2 kernel 6.6), using [`server/tests/run_tsan.sh`](../../tests/run_tsan.sh).
+- **ThreadSanitizer: 0 races in 19 runs** on Linux (gcc 13.5 in Docker, WSL2 kernel 6.6), using [`server/tests/run_tsan.sh`](../../tests/run_tsan.sh).
   - Covered: 2/4/8/16 threads × 4 MiB, 4 KiB and 64 B batches. The 64 B batches mean about 10,000 cross-thread hand-offs per run.
-  - Also covered: sym.txt, `--orig-decode` and a truncated input.
+  - Also covered: sym.txt, `--orig-decode`, a truncated input, `read()` input, pinning (`--cpus`), and a pipe (`/dev/stdin`), which falls back to `read()`.
   - A one-off run of the corrupted-packet error path was also clean.
 - **The Linux build's output is byte-identical to the Windows build's,** for ALL and for sym.txt.
 
@@ -142,6 +143,43 @@
 **Next steps if more speed is needed** (week 4)
 - **The reader is now the bottleneck.** Memory-mapping the input would let the reader only walk headers, and workers read the mapped pages directly. That removes the reader's copy.
 - **Or use two readers,** each on half of the file, joined at a pre-scanned record boundary.
+
+## Linux target: memory-mapped input, pinning, CPU-tuned builds
+The end goal is **offline parsing on a dedicated Linux box built for HFT workloads**. That makes throughput the goal (GB/s), not per-packet latency. These options were added so the parser can be tuned on that box without code changes. A step-by-step guide is in [`LINUX_BOX_RUNBOOK.md`](LINUX_BOX_RUNBOOK.md).
+
+| Option | What it does |
+|---|---|
+| `--io auto` (default) | `mmap` on Linux and `read()` on Windows, each chosen by measurement. Pipes such as `/dev/stdin` always use `read()`. |
+| `--io mmap` | Maps the whole file read-only with `MADV_SEQUENTIAL`, plus `MADV_WILLNEED` readahead 8 batches ahead. A batch is just a range of the mapping, so **the reader only walks record headers and copies nothing.** |
+| `--cpus 2-11` | Pins the reader to the first CPU in the list, the writer to the second, and workers to the rest, wrapping round if the list is short. Use it with the box's isolated cores. |
+| `make mt-native` | `-O3 -march=native -flto=auto`. Build it *on* the box. |
+| `make pgo PGO_TRAIN=<pcap>` | `mt-native` plus profile-guided optimization, trained on ALL and sym.txt runs. |
+| `-ffp-contract=off` (all MT builds) | Stops `-march=native` from fusing `(ts_sec*1e9)+(ts_usec*1e3)` into an FMA, which rounds differently and would change the timestamps |
+| `Peak RSS` line | The parser now reports its own peak memory: `getrusage` on Linux, `GetProcessMemoryInfo` on Windows |
+
+### Correctness
+- **Windows:** 116/116 runs on the 10k slice are byte-identical, covering 3 builds × `mmap`/`read` × 1/2/8 threads × 3 batch sizes × ALL/sym, plus `--orig-decode` and pinned runs. On the 1 GB slice, all 12 build × IO × thread configurations are byte-identical.
+- **Linux:** all 24 build × IO × thread × symbol combinations on the 1 GB slice, plus a `cat | parser /dev/stdin` pipe, are byte-identical to the Linux build of `iex_parser`.
+- **ThreadSanitizer: 19/19 clean.** That now includes `read()` input, pinning, and the pipe falling back to `read()`.
+
+### Results on Linux (Docker on WSL2, same laptop, warm cache, AC power)
+These are a stand-in until the real box is available: the same Core Ultra 7 155H, with 22 CPUs and 15 GB visible to the Linux VM. The input sits on the VM's ext4 volume, not on a Windows folder. Each number is the median of 5 runs after a warm-up (3 for the baseline). Raw data: [`server/benchmarks/bench_linux.csv`](../../benchmarks/bench_linux.csv). A plain `dd` read of the file runs at 11 GB/s, which is 0.09 s.
+
+| 1 GB slice | Baseline `iex_parser` | MT `mmap`, 1 thread | MT `read`, best | **MT `mmap`, best** | Speedup vs baseline |
+|---|---|---|---|---|---|
+| ALL | 6.85 s | 1.18 s | 0.38 s (4–6 thr) | **0.353 s** (6 thr) | **19.4×** |
+| sym.txt | 4.18 s | 0.216 s | 0.180 s (2 thr) | **0.148 s** (2 thr) = 6.8 GB/s | **28.2×** |
+
+- **On Linux, `mmap` beats `read()`** by 18% with sym.txt and about 8% with ALL. The reader's busy time falls from 0.37 s to 0.15 s per GB, because there is no copy and Linux maps 16 pages per fault.
+- **With sym.txt, the run is within 1.6× of just reading the file.**
+- **With ALL, the bottleneck has moved to the writer:** busy 0.337 s of a 0.352 s run, copying 777 MB of CSV into the page cache from one thread.
+- **`mt-native` and PGO help single-threaded decode by about 8%** (1.18 s → 1.09 s with ALL), and do nothing at 8 threads, where the reader and writer are the limit. **Pinning** (`--cpus 0-9`) is within noise here.
+- **Peak RSS with `mmap` reads about 1.1 GB, because touched file pages count toward RSS.** Those pages are clean page cache that the kernel can drop at any time. The parser's own memory is the `read()` figure: about 190 MB at 8 threads.
+- **On Windows `mmap` was slower** (0.37 s vs 0.28 s, sym.txt, 8 threads): Windows takes one page per fault, and the reader takes all the faults. Hence `auto` = `read` there.
+
+### Next bottleneck: the writer (ALL output)
+- **The fix would be parallel positional writes.** The writer keeps assigning each batch its file offset in sequence order, which is cheap. A few writer threads then `pwrite` batches at their offsets in parallel. The output stays byte-identical.
+- **Only worth it if full ALL-symbol output is the main use.** For a full day with ALL, that's about 32 GB of CSV, so the box's NVMe write speed will cap the run anyway once the page cache's dirty limit fills. **Measure on the box first**, cold cache, full-day file.
 
 ## Open issues
 - **`Message ID` header/data mismatch (SETUP_NOTES §8):** kept on purpose so the output stays byte-identical to the baseline. Fix it in both parsers at once: either write the column or drop it from the header, together with `format.cfg`'s `symbol_index`.
