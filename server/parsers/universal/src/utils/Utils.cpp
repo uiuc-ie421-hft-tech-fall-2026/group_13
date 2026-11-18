@@ -2,6 +2,69 @@
 
 namespace Utils {
 
+    // Adapt the Ethernet/IP/UDP selection in Group 01's pcap_to_itch().
+    std::string_view udp_payload(const std::vector<uint8_t>& frame) {
+        constexpr size_t udp_header_size = 8;
+        auto big_endian_u16 = [&frame](size_t offset) {
+            return (size_t{frame[offset]} << 8) | frame[offset + 1];
+        };
+
+        if (frame.size() < 14) {
+            throw std::runtime_error("Truncated Ethernet header");
+        }
+        size_t ip_offset = 14;
+        size_t ether_type = big_endian_u16(12);
+        while (ether_type == 0x8100 || ether_type == 0x88a8) {
+            if (frame.size() - ip_offset < 4) {
+                throw std::runtime_error("Truncated VLAN header");
+            }
+            ether_type = big_endian_u16(ip_offset + 2);
+            ip_offset += 4;
+        }
+
+        const size_t captured_ip_length = frame.size() - ip_offset;
+        size_t ip_header_size;
+        size_t ip_length;
+        if (ether_type == 0x0800) {
+            if (captured_ip_length < 20 || frame[ip_offset] >> 4 != 4) {
+                throw std::runtime_error("Invalid IPv4 header");
+            }
+            if (frame[ip_offset + 9] != 17) {
+                return {};
+            }
+            if (big_endian_u16(ip_offset + 6) & 0x3fff) {
+                throw std::runtime_error("Fragmented IPv4 UDP packets are unsupported");
+            }
+            ip_header_size = (frame[ip_offset] & 0x0f) * 4;
+            if (ip_header_size < 20) {
+                throw std::runtime_error("Invalid IPv4 header length");
+            }
+            ip_length = big_endian_u16(ip_offset + 2);
+        } else if (ether_type == 0x86dd) {
+            if (captured_ip_length < 40 || frame[ip_offset] >> 4 != 6) {
+                throw std::runtime_error("Invalid IPv6 header");
+            }
+            if (frame[ip_offset + 6] != 17) {
+                return {};
+            }
+            ip_header_size = 40;
+            ip_length = ip_header_size + big_endian_u16(ip_offset + 4);
+        } else {
+            return {};
+        }
+
+        if (ip_length > captured_ip_length || ip_length < ip_header_size + udp_header_size) {
+            throw std::runtime_error("Invalid or truncated IP payload");
+        }
+        const size_t udp_offset = ip_offset + ip_header_size;
+        const size_t udp_length = big_endian_u16(udp_offset + 4);
+        if (udp_length < udp_header_size || udp_length > ip_length - ip_header_size) {
+            throw std::runtime_error("Invalid UDP length");
+        }
+        return {reinterpret_cast<const char*>(frame.data() + udp_offset + udp_header_size),
+                udp_length - udp_header_size};
+    }
+
     std::vector<uint8_t> hex_string_to_vector(const std::string& hex_string) {
         std::vector<uint8_t> byte_vector;
         std::istringstream hex_stream(hex_string);

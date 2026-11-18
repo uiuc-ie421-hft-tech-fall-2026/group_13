@@ -3,6 +3,7 @@
 
 #include <vector>
 #include <string>
+#include <string_view>
 #include <cstdint>
 #include <sstream>
 #include <iomanip>
@@ -12,6 +13,8 @@
 #include <ctime>
 
 namespace Utils {
+
+    std::string_view udp_payload(const std::vector<uint8_t>& ethernet_frame);
 
     std::vector<uint8_t> hex_string_to_vector(const std::string& hex_string);
 

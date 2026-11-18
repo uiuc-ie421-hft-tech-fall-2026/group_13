@@ -4,6 +4,7 @@
 
 #include "ParserBase.h"
 
+#include <locale>
 #include <unordered_map>
 
 ParserBase::ParserBase(const std::string& input_file,
@@ -18,11 +19,11 @@ ParserBase::ParserBase(const std::string& input_file,
                        const std::string& log_file)
     : input_file_(input_file),
     output_file_(output_file),
-    csv_builder_(output_file), // Regular CSV builder
+    csv_builder_(output_file, enable_full_writer),
     enable_full_writer_(enable_full_writer),
-    prl_csv_builder_(prl_output_file), // Initialize PRL CSV Builder
+    prl_csv_builder_(prl_output_file, enable_prl_writer),
     enable_prl_writer_(enable_prl_writer),
-    trd_csv_builder_(trd_output_file), // Intialize TRD CSV Builder
+    trd_csv_builder_(trd_output_file, enable_trd_writer),
     enable_trd_writer_(enable_trd_writer),
     allowed_message_ids_(allowed_messages),
     logger_(false, log_file) {
@@ -75,11 +76,14 @@ void ParserBase::add_to_prl(const std::string& packet_capture_time,
                 uint32_t size,
                 const std::string& record_type,
                 uint8_t flag,
-                bool ask) {
+                bool ask,
+                int price_precision) {
     if(!enable_prl_writer_) {
         return;
     }
-    // Construct the PRL row
+    std::ostringstream decimal_price;
+    decimal_price.imbue(std::locale::classic());
+    decimal_price << std::fixed << std::setprecision(price_precision) << price;
     std::vector<std::string> prl_row = {
         packet_capture_time,
         send_time,
@@ -87,7 +91,7 @@ void ParserBase::add_to_prl(const std::string& packet_capture_time,
         raw_timestamp,
         tick_type,
         symbol,
-        std::to_string(price),
+        decimal_price.str(),
         std::to_string(size),
         record_type,
         std::to_string(flag),
@@ -100,13 +104,13 @@ void ParserBase::add_to_prl(const std::string& packet_capture_time,
 
 void ParserBase::add_to_trd(const std::string& packet_capture_time,
             const std::string& send_time,
-            uint32_t message_id,
+            uint64_t message_id,
             const std::string& raw_timestamp,
             const std::string& tick_type,
             const std::string& symbol,
             uint32_t size,
             double price,
-            uint32_t trade_id,
+            uint64_t trade_id,
             const std::string& sale_condition) {
     if(!enable_trd_writer_) {
         return;
@@ -151,17 +155,15 @@ void ParserBase::process_packets(size_t total_packets, size_t batch_size, size_t
         throw std::runtime_error("Your end packet number must be greater then your start packet number.");
     }
 
-    // Open input file
-    std::ifstream input_file(input_file_, std::ios::binary);
+    // Keep the PCAP read buffer alive for the lifetime of the stream.
+    std::vector<char> buffer(16 * 1024 * 1024);
+    std::ifstream input_file;
+    input_file.rdbuf()->pubsetbuf(buffer.data(), buffer.size());
+    input_file.open(input_file_, std::ios::binary);
     // Does the file even exist?
     if (!input_file.is_open()) {
         throw std::runtime_error("Unable to open input file: " + input_file_);
     }
-
-    // Buffer file reading
-    const size_t buffer_size = 16 * 1024 * 1024; // 16MB buffer
-    char* buffer = new char[buffer_size];
-    input_file.rdbuf()->pubsetbuf(buffer, buffer_size);
 
     input_file.ignore(GLOBAL_HEADER_NUM_BYTES_); // Skip PCAP global header
 
@@ -186,8 +188,17 @@ void ParserBase::process_packets(size_t total_packets, size_t batch_size, size_t
         // Read packet header
         PcapPacketHeader pcap_header;
 
-        input_file.read(reinterpret_cast<char*>(&pcap_header), sizeof(PcapPacketHeader));
-        if (input_file.eof()) break;
+        if (!input_file.read(reinterpret_cast<char*>(&pcap_header), sizeof(PcapPacketHeader))) {
+            if (input_file.eof() && input_file.gcount() == 0) {
+                break;
+            }
+            throw std::runtime_error("Incomplete PCAP record header for packet " + std::to_string(current_packet));
+        }
+        // Ethernet market-data captures fit within the limit used by Group 01's stream parser.
+        constexpr uint32_t max_packet_size = 1 << 20;
+        if (pcap_header.incl_len > max_packet_size) {
+            throw std::runtime_error("Oversized PCAP record for packet " + std::to_string(current_packet));
+        }
 
         // Skip out-of-range packets
         if (current_packet < start_packet) {
@@ -198,8 +209,10 @@ void ParserBase::process_packets(size_t total_packets, size_t batch_size, size_t
 
         // Read the N-th packet payload (up to incl_len bytes)
         std::vector<uint8_t> packet_data(pcap_header.incl_len);
-        input_file.read(reinterpret_cast<char*>(packet_data.data()), pcap_header.incl_len);
-        if (input_file.eof()) break;
+        if (!packet_data.empty() &&
+            !input_file.read(reinterpret_cast<char*>(packet_data.data()), pcap_header.incl_len)) {
+            throw std::runtime_error("Incomplete PCAP record body for packet " + std::to_string(current_packet));
+        }
 
         // Process packet
         try {
@@ -253,10 +266,9 @@ void ParserBase::process_packets(size_t total_packets, size_t batch_size, size_t
         }
     }
 
-    // Clean up buffer
-    delete[] buffer;
-
     input_file.close();
+    if (enable_prl_writer_) prl_csv_builder_.flush();
+    if (enable_trd_writer_) trd_csv_builder_.flush();
     cout << endl;
 
 

@@ -19,7 +19,10 @@ private:
 
 public:
     // Constructor to initialize the CSV file
-    explicit CSVBuilder(const std::string& filename) {
+    explicit CSVBuilder(const std::string& filename, bool enabled = true) {
+        if (!enabled) {
+            return;
+        }
         csv_file_.open(filename, std::ios::out | std::ios::trunc);
         if (!csv_file_.is_open()) {
             throw std::runtime_error("Failed to open CSV file: " + filename);
@@ -84,6 +87,9 @@ public:
             throw std::runtime_error("CSV file is not open!");
         }
         csv_file_.flush();
+        if (!csv_file_) {
+            throw std::runtime_error("Failed to write CSV file!");
+        }
     }
 };
 

@@ -6,12 +6,17 @@
 #include "../../base/ParserBase.h"
 #include "../../../src/base/CSVBuilder.h"
 #include "NASDAQMessages.h"
+#include <optional>
 #include <vector>
 #include <string>
 
 
 class NASDAQParser : public ParserBase {
 private:
+    std::optional<uint64_t> session_midnight_ns_;
+
+    void emit_non_cross_trade(const std::vector<std::string>& trade,
+        uint64_t sequence, uint64_t timestamp, const PcapPacketHeader& pcap_header);
 
     struct NASDAQPacketHeader {
         uint8_t msgType;           
@@ -62,7 +67,8 @@ public:
         const std::string& trd_output_file = "results_TRD.csv",
         bool enable_trd_writer = true,
         const std::set<uint16_t>& allowed_messages = {},
-        const std::vector<std::string>& custom_header = {});
+        const std::vector<std::string>& custom_header = {},
+        std::optional<uint64_t> session_midnight_ns = std::nullopt);
 
     ~NASDAQParser() override = default;
 

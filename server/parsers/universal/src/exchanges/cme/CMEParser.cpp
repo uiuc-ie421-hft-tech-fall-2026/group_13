@@ -1,4 +1,6 @@
 #include "CMEParser.h"
+#include "../../utils/Utils.h"
+#include "../../../../CME/CME_parser_with_headers/mktdata/MDIncrementalRefreshBook46.h"
 
 CMEParser::CMEParser(
     const std::string& input_file,
@@ -9,7 +11,8 @@ CMEParser::CMEParser(
     const std::string& trd_output_file,
     bool enable_trd_writer,
     const std::set<uint16_t>& allowed_messages,
-    const std::vector<std::string>& custom_header)
+    const std::vector<std::string>& custom_header,
+    std::map<int32_t, std::string> symbols)
     : ParserBase(input_file,
     output_file,
     enable_full_writer,
@@ -18,68 +21,179 @@ CMEParser::CMEParser(
     trd_output_file,
     enable_trd_writer,
     allowed_messages,
-        custom_header) {}
+        custom_header),
+    symbols_(std::move(symbols)) {
+    for (const auto& [id, symbol] : symbols_) {
+        if (symbol.empty() || symbol.find_first_of(",\"\r\n") != std::string::npos ||
+            symbol.find('\0') != std::string::npos) {
+            throw std::invalid_argument("Invalid CME symbol for security ID " + std::to_string(id));
+        }
+    }
+}
 
 std::vector<std::string> CMEParser::parse_payload(const std::vector<uint8_t>& packet_data,
-        size_t packet_number,
-        const PcapPacketHeader& pcap_header) {
+    size_t packet_number, const PcapPacketHeader& pcap_header) {
+    auto rows = parse_multimessage_payload(packet_data, packet_number, pcap_header);
+    return rows.empty() ? std::vector<std::string>{} : std::move(rows.front());
+}
 
-    std::vector<std::string> row;
-
-    // Check for minimum packet size (42 bytes for headers + required payload)
-    if (packet_data.size() < 42 + sizeof(TechnicalHeader)) {
-        std::cerr << "Packet too small, skipping.\n";
-        row.push_back(std::to_string(packet_number)); // Packet number
-        // row.push_back(format_timestamp(pcap_header.ts_sec, pcap_header.ts_usec)); // Timestamp
-        row.insert(row.end(), 12, ""); // Fill the rest with blanks
-        return row;
+std::vector<std::vector<std::string>> CMEParser::parse_multimessage_payload(
+    const std::vector<uint8_t>& packet_data, size_t packet_number,
+    const PcapPacketHeader& pcap_header) {
+    const auto payload = Utils::udp_payload(packet_data);
+    if (payload.empty()) {
+        return {};
     }
 
-    // Parse the packet (we have reached the payload -- at byte 42)
-    // std::vector<uint8_t> payload_data(packet_data.begin() + 42, packet_data.end());
-    const std::vector<uint8_t>& payload_data = packet_data;
-
-
-    size_t offset = 42; // Start after Ethernet header
-
-    // Parse Technical Header
-    TechnicalHeader tech_header;
-    tech_header.msgSeqNum = extract_field<uint32_t>(payload_data, offset, "msgSeqNum");
-    tech_header.sendingTime = extract_field<uint64_t>(payload_data, offset, "sendingTime");
-
-    // Parse CME Message Header
-    CMEMessageHeader cme_header;
-    cme_header.msgSize = extract_field<uint16_t>(payload_data, offset, "msgSize");
-    cme_header.blockLength = extract_field<uint16_t>(payload_data, offset, "blockLength");
-    cme_header.templateID = extract_field<uint16_t>(payload_data, offset, "templateID");
-    cme_header.schemaID = extract_field<uint16_t>(payload_data, offset, "schemaID");
-    cme_header.version = extract_field<uint16_t>(payload_data, offset, "version");
-
-    // Count occurrences of templateID / messageID
-    message_count_[cme_header.templateID]++;
-
-    // Filter non-allowed template == message IDs
-    if (!allowed_message_ids_.empty() && allowed_message_ids_.find(cme_header.templateID) == allowed_message_ids_.end()) {
-        logger_.debug("Skipping templateID: " + std::to_string(cme_header.templateID));
-        return {}; // Skip this template
+    constexpr size_t technical_header_size = 12;
+    constexpr size_t size_prefix = 2;
+    constexpr size_t sbe_header_size = mktdata::MessageHeader::encodedLength();
+    if (payload.size() < technical_header_size) {
+        throw std::runtime_error("Truncated CME technical header");
     }
 
-    // Build row with core fields
-    row = {
-        std::to_string(tech_header.msgSeqNum),
-        std::to_string(tech_header.sendingTime),
-        std::to_string(cme_header.msgSize),
-        std::to_string(cme_header.blockLength),
-        std::to_string(cme_header.templateID),
-        std::to_string(cme_header.schemaID),
-        std::to_string(cme_header.version)
+    const auto little_endian = [&payload](size_t offset, size_t width) {
+        uint64_t value = 0;
+        for (size_t byte = 0; byte < width; ++byte) {
+            value |= uint64_t{static_cast<uint8_t>(payload[offset + byte])} << (8 * byte);
+        }
+        return value;
     };
+    const TechnicalHeader packet{static_cast<uint32_t>(little_endian(0, 4)), little_endian(4, 8)};
+    std::vector<std::vector<std::string>> rows;
 
-    // Parse template-specific fields and append to row
-    std::vector<std::string> additional_fields = parse_by_template_id(cme_header.templateID, payload_data, offset);
-    row.insert(row.end(), additional_fields.begin(), additional_fields.end());
+    // Group 01 streamParse.cpp and cme_parser.cpp use a size prefix followed by the SBE header.
+    for (size_t offset = technical_header_size; offset < payload.size();) {
+        const size_t remaining = payload.size() - offset;
+        if (remaining < size_prefix) {
+            throw std::runtime_error("Truncated CME message length");
+        }
+        const auto size = static_cast<uint16_t>(little_endian(offset, size_prefix));
+        if (size < size_prefix + sbe_header_size || size > remaining) {
+            throw std::runtime_error("Invalid or truncated CME message length");
+        }
 
-    return row;
+        const auto body = payload.substr(offset + size_prefix, size - size_prefix);
+        offset += size;
+        std::vector<uint8_t> message(body.begin(), body.end());
+        auto* buffer = reinterpret_cast<char*>(message.data());
+        mktdata::MessageHeader sbe_header(buffer, 0, message.size(), 0);
+        const CMEMessageHeader header{size, sbe_header.blockLength(), sbe_header.templateId(),
+            sbe_header.schemaId(), sbe_header.version()};
+
+        ++message_count_[header.templateID];
+        if (!allowed_message_ids_.empty() && !allowed_message_ids_.count(header.templateID)) {
+            continue;
+        }
+        if (header.templateID != 46 && header.templateID != 50 && header.templateID != 55) {
+            logger_.warning("Unsupported CME template " + std::to_string(header.templateID));
+            continue;
+        }
+
+        try {
+            if (header.blockLength > message.size() - sbe_header_size) {
+                throw std::runtime_error("Truncated CME fixed block");
+            }
+            std::vector<std::string> row = {
+                std::to_string(packet.msgSeqNum), std::to_string(packet.sendingTime),
+                std::to_string(header.msgSize), std::to_string(header.blockLength),
+                std::to_string(header.templateID), std::to_string(header.schemaID),
+                std::to_string(header.version)
+            };
+
+            if (header.templateID == 46) {
+                emit_template_46(message, header, packet, pcap_header);
+            } else {
+                size_t body_offset = sbe_header_size;
+                const auto fields = parse_by_template_id(header.templateID, message, body_offset);
+                row.insert(row.end(), fields.begin(), fields.end());
+            }
+            rows.push_back(std::move(row));
+        } catch (const std::exception& error) {
+            logger_.warning("Skipping CME template " + std::to_string(header.templateID) +
+                " in packet " + std::to_string(packet_number) + ": " + error.what());
+        }
+    }
+    return rows;
+}
+
+void CMEParser::emit_template_46(std::vector<uint8_t>& message, const CMEMessageHeader& header,
+    const TechnicalHeader& packet, const PcapPacketHeader& capture) {
+    using Book = mktdata::MDIncrementalRefreshBook46;
+    using EntryType = mktdata::MDEntryTypeBook;
+    using UpdateAction = mktdata::MDUpdateAction;
+    constexpr auto body_offset = mktdata::MessageHeader::encodedLength();
+    if (header.schemaID != Book::sbeSchemaId() || (header.version != 12 && header.version != 13)) {
+        throw std::runtime_error("Unsupported template-46 schema or version");
+    }
+    if (header.blockLength < Book::sbeBlockLength()) {
+        throw std::runtime_error("Invalid template-46 fixed block length");
+    }
+    if (message.size() - body_offset - header.blockLength < Book::NoMDEntries::sbeHeaderSize()) {
+        throw std::runtime_error("Truncated CME price-level group header");
+    }
+
+    // Adapt the repeating-group traversal in Group 01's streamParse.cpp::template46.
+    Book book;
+    book.wrapForDecode(reinterpret_cast<char*>(message.data()), body_offset,
+        header.blockLength, header.version, message.size());
+    auto& entries = book.noMDEntries();
+    const auto entry_block_length = entries.sbeActingBlockLength();
+    if ((entries.count() && entry_block_length < Book::NoMDEntries::sbeBlockLength()) ||
+        entries.count() * entry_block_length > message.size() - book.sbePosition()) {
+        throw std::runtime_error("Invalid or truncated CME price-level entries");
+    }
+
+    // Check the following group's length before emitting any rows from this message.
+    const auto entries_start = book.sbePosition();
+    book.sbePosition(entries_start + entries.count() * entry_block_length);
+    if (message.size() - book.sbePosition() < Book::NoOrderIDEntries::sbeHeaderSize()) {
+        throw std::runtime_error("Truncated CME order-ID group header");
+    }
+    auto& orders = book.noOrderIDEntries();
+    const auto order_block_length = orders.sbeActingBlockLength();
+    if ((orders.count() && order_block_length < Book::NoOrderIDEntries::sbeBlockLength()) ||
+        orders.count() * order_block_length > message.size() - book.sbePosition()) {
+        throw std::runtime_error("Invalid or truncated CME order-ID entries");
+    }
+    book.sbePosition(entries_start);
+
+    if (!enable_prl_writer_ || symbols_.empty()) {
+        return;
+    }
+    const auto collection_time = std::to_string(capture_time_ns(capture));
+    const auto send_time = std::to_string(packet.sendingTime);
+    const auto source_time = std::to_string(book.transactTime());
+    while (entries.hasNext()) {
+        entries.next();
+        const auto symbol = symbols_.find(entries.securityID());
+        if (symbol == symbols_.end()) {
+            continue;
+        }
+
+        const auto type = entries.mDEntryTypeRaw();
+        const bool implied = type == EntryType::ImpliedBid || type == EntryType::ImpliedOffer;
+        if (type != EntryType::Bid && type != EntryType::Offer && !implied) {
+            continue;
+        }
+        const bool ask = type == EntryType::Offer || type == EntryType::ImpliedOffer;
+        const auto action = entries.mDUpdateAction();
+        if (action != UpdateAction::New && action != UpdateAction::Change && action != UpdateAction::Delete) {
+            logger_.warning("Unsupported CME template-46 price-level update action");
+            continue;
+        }
+
+        const auto mantissa = entries.mDEntryPx().mantissa();
+        const bool deleted = action == UpdateAction::Delete;
+        const auto size = deleted ? 0 : entries.mDEntrySize();
+        if (size < 0 || mantissa == mktdata::PRICENULL9::mantissaNullValue()) {
+            logger_.warning("Invalid CME template-46 price or size");
+            continue;
+        }
+        add_to_prl(collection_time, send_time, packet.msgSeqNum, source_time, "PRL",
+            symbol->second, mantissa * 1e-9, static_cast<uint32_t>(size),
+            deleted ? "Z" : "R", implied, ask, 9);
+    }
 }
 
 std::vector<std::string> CMEParser::parse_by_template_id(uint16_t templateID, const std::vector<uint8_t>& data, size_t& offset) {

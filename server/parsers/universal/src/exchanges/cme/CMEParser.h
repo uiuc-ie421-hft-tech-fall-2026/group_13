@@ -27,8 +27,10 @@ private:
         uint16_t version;
     };
 
-    // std::set<uint16_t> allowed_template_ids_; // Allowed templates
-    // std::map<uint16_t, size_t> template_count_; // Template statistics
+    std::map<int32_t, std::string> symbols_;
+
+    void emit_template_46(std::vector<uint8_t>& message, const CMEMessageHeader& header,
+        const TechnicalHeader& packet, const PcapPacketHeader& capture);
 
 public:
     CMEParser(const std::string& input_file,
@@ -39,7 +41,8 @@ public:
         const std::string& trd_output_file = "results_TRD.csv",
         bool enable_trd_writer = true,
         const std::set<uint16_t>& allowed_messages = {},
-        const std::vector<std::string>& custom_header = {});
+        const std::vector<std::string>& custom_header = {},
+        std::map<int32_t, std::string> symbols = {});
 
     ~CMEParser() override = default;
 
@@ -47,6 +50,9 @@ protected:
     // Overrides from ParserBase
     std::vector<std::string> parse_payload(const std::vector<uint8_t>& packet_data,
         size_t packet_number,
+        const PcapPacketHeader& pcap_header) override;
+    std::vector<std::vector<std::string>> parse_multimessage_payload(
+        const std::vector<uint8_t>& packet_data, size_t packet_number,
         const PcapPacketHeader& pcap_header) override;
     std::vector<std::string> parse_by_template_id(uint16_t templateID, const std::vector<uint8_t>& data, size_t& offset);
 

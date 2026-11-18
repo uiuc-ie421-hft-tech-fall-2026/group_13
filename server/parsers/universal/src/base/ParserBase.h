@@ -115,19 +115,24 @@ protected:
                 uint32_t size,
                 const std::string& record_type,
                 uint8_t flag,
-                bool ask);
+                bool ask,
+                int price_precision = 6);
 
     // Method to handle TRD row construction and writing
     void add_to_trd(const std::string& packet_capture_time,
                 const std::string& send_time,
-                uint32_t message_id,
+                uint64_t message_id,
                 const std::string& raw_timestamp,
                 const std::string& tick_type,
                 const std::string& symbol,
                 uint32_t size,
                 double price,
-                uint32_t trade_id,
+                uint64_t trade_id,
                 const std::string& sale_condition);
+
+    static uint64_t capture_time_ns(const PcapPacketHeader& header) {
+        return uint64_t{header.ts_sec} * 1'000'000'000 + uint64_t{header.ts_usec} * 1'000;
+    }
 
     std::mutex csv_mutex; // Mutex for thread-safe CSV writing
 
@@ -193,9 +198,9 @@ protected:
                 throw std::runtime_error("Not enough data to extract field: " + field_name);
         }
 
-        // Directly read the field using pointer arithmetic
-        const T* field_ptr = reinterpret_cast<const T*>(&data[offset]);
-        T field = *field_ptr; // Dereference to get the value
+        // Fields inside wire messages need not be aligned.
+        T field;
+        std::memcpy(&field, data.data() + offset, sizeof(T));
 
         // Handle endianness if necessary
         if (BIG_ENDIAN_ && sizeof(T) > 1) { // Only apply to multi-byte fields

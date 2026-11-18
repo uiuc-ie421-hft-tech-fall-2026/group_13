@@ -1,4 +1,7 @@
 #include "NASDAQParser.h"
+#include "../../utils/Utils.h"
+
+#include <limits>
 
 NASDAQParser::NASDAQParser(const std::string& input_file,
     const std::string& output_file,
@@ -8,7 +11,8 @@ NASDAQParser::NASDAQParser(const std::string& input_file,
     const std::string& trd_output_file,
     bool enable_trd_writer,
     const std::set<uint16_t>& allowed_messages,
-    const std::vector<std::string>& custom_header)
+    const std::vector<std::string>& custom_header,
+    std::optional<uint64_t> session_midnight_ns)
 : ParserBase(input_file,
     output_file,
     enable_full_writer,
@@ -21,7 +25,8 @@ NASDAQParser::NASDAQParser(const std::string& input_file,
     "numberMsgs", "seqNum", "sendTime", "sendTimeNS", "msgSize",
     "msgType", "sourceTimeNS", "symbolIndex", "symbolSeqNum",
     "orderID", "price", "volume","side","firmID","reserved"}
-    ) {
+    ),
+    session_midnight_ns_(session_midnight_ns) {
     setBigEndian(true);
 }
 
@@ -66,69 +71,110 @@ std::vector<std::vector<std::string>> NASDAQParser::parse_multimessage_payload(
 
     std::vector<std::vector<std::string>> rows;
 
-    const size_t UDP_HEADER_SIZE = 46; // Adjust based on your protocol's actual header size.
-    if (packet_data.size() < UDP_HEADER_SIZE) {
-        std::cerr << "Packet #" << packet_number << " is too small, skipping.\n";
+    const auto payload = Utils::udp_payload(packet_data);
+    if (payload.empty()) {
         return rows;
     }
+    if (payload.size() < 20) {
+        throw std::runtime_error("Truncated MoldUDP64 header");
+    }
 
-    size_t offset = UDP_HEADER_SIZE;
+    auto read_u16 = [&payload](size_t offset) {
+        return (uint16_t{static_cast<uint8_t>(payload[offset])} << 8) |
+            static_cast<uint8_t>(payload[offset + 1]);
+    };
 
-    while (offset < packet_data.size()) {
-        size_t message_start_offset = offset;
+    // Group 01 pcap_to_itch_converter.py, moldudp64_to_itch_frames().
+    const size_t message_count = read_u16(18);
+    if (message_count == 0 || message_count == 0xffff) {
+        return rows;
+    }
+    uint64_t first_sequence = 0;
+    for (size_t index = 10; index < 18; ++index) {
+        first_sequence = (first_sequence << 8) | static_cast<uint8_t>(payload[index]);
+    }
+    if (first_sequence > std::numeric_limits<uint64_t>::max() - (message_count - 1)) {
+        throw std::runtime_error("MoldUDP64 sequence overflow");
+    }
 
+    size_t frame_offset = 20;
+    for (size_t index = 0; index < message_count; ++index) {
+        if (payload.size() - frame_offset < 2) {
+            logger_.warning("Truncated MoldUDP64 message length in packet " + std::to_string(packet_number));
+            break;
+        }
+        const size_t length = read_u16(frame_offset);
+        frame_offset += 2;
+        if (length == 0 || length > payload.size() - frame_offset) {
+            logger_.warning("Invalid or truncated MoldUDP64 message in packet " + std::to_string(packet_number));
+            break;
+        }
+        const auto body = payload.substr(frame_offset, length);
+        frame_offset += length;
+        const auto message_type = static_cast<uint8_t>(body.front());
+        ++message_count_[message_type];
+        if (!allowed_message_ids_.empty() && !allowed_message_ids_.count(message_type)) {
+            continue;
+        }
+
+        const std::vector<uint8_t> message(body.begin(), body.end());
+        size_t offset = 1;
         try {
-            // Extract the message type
-            uint8_t message_type = extract_field<uint8_t>(packet_data, offset, "msgType");
-
-            // Extract common fields
-            uint16_t stockLocate = extract_field<uint16_t>(packet_data, offset, "stockLocate");
-            uint16_t trackingNumber = extract_field<uint16_t>(packet_data, offset, "trackingNumber");
-            uint64_t timestamp = extract_field_with_length<uint64_t>(packet_data, offset, "timestamp", 6);
-
-            // Count occurrences of the message type
-            message_count_[message_type]++;
-
-            // Check allowed messages
-            if (!allowed_message_ids_.empty() &&
-                allowed_message_ids_.find(message_type) == allowed_message_ids_.end()) {
-                std::cerr << "Skipping message type not in allowed list: " << message_type << "\n";
-                continue; // Skip this message
+            const auto stock_locate = extract_field<uint16_t>(message, offset, "stockLocate");
+            const auto tracking_number = extract_field<uint16_t>(message, offset, "trackingNumber");
+            const auto timestamp = extract_field_with_length<uint64_t>(message, offset, "timestamp", 6);
+            const auto fields = parse_by_message_type(message_type, message, offset);
+            if (fields.empty()) {
+                continue;
+            }
+            if (message_type == TRADE_NON_CROSS) {
+                if (offset != message.size()) {
+                    throw std::runtime_error("Incorrect ITCH non-cross trade length");
+                }
+                emit_non_cross_trade(fields, first_sequence + index, timestamp, pcap_header);
             }
 
-            // Parse the message-specific fields
             std::vector<std::string> row = {
-                std::to_string(packet_number),
-                ParserBase::format_timestamp(pcap_header.ts_sec, pcap_header.ts_usec),
                 std::to_string(message_type),
-                std::to_string(stockLocate),
-                std::to_string(trackingNumber),
+                std::to_string(stock_locate),
+                std::to_string(tracking_number),
                 std::to_string(timestamp)
             };
-
-            // Append message-specific fields
-            std::vector<std::string> additional_fields = parse_by_message_type(message_type, packet_data, offset);
-            row.insert(row.end(), additional_fields.begin(), additional_fields.end());
-
-            // Add the parsed row to the list of rows
-            rows.push_back(row);
-
-            // Log progress
-            std::cerr << "Parsed message type: " << message_type
-                      << ", offset now: " << offset << "\n";
-
-            // Check for offset advancement to prevent infinite loops
-            if (offset <= message_start_offset) {
-                throw std::runtime_error("Offset did not advance; potential parsing error for message type " +
-                                         std::to_string(message_type));
-            }
+            row.insert(row.end(), fields.begin(), fields.end());
+            rows.push_back(std::move(row));
         } catch (const std::exception& ex) {
-            std::cerr << "Error parsing message at offset " << offset << ": " << ex.what() << "\n";
-            break; // Stop processing on error to avoid cascading issues
+            logger_.warning("Skipping ITCH message in packet " + std::to_string(packet_number) +
+                ": " + ex.what());
         }
     }
 
     return rows;
+}
+
+void NASDAQParser::emit_non_cross_trade(const std::vector<std::string>& trade,
+    uint64_t sequence, uint64_t timestamp, const PcapPacketHeader& pcap_header) {
+    if (!enable_trd_writer_ || !session_midnight_ns_) {
+        return;
+    }
+    constexpr uint64_t day_ns = 86'400'000'000'000;
+    if (timestamp >= day_ns || timestamp > std::numeric_limits<uint64_t>::max() - *session_midnight_ns_) {
+        throw std::runtime_error("ITCH timestamp is outside the configured session");
+    }
+
+    // Adapt the NonCrossTradeMessage branch of Group 01's dump_trades().
+    // The target handler returns order ID, side, shares, stock, price, and match number.
+    const auto shares = static_cast<uint32_t>(std::stoul(trade[2]));
+    const auto& padded_stock = trade[3];
+    const auto last_character = padded_stock.find_last_not_of(' ');
+    if (last_character == std::string::npos || !shares ||
+        padded_stock.find_first_of(",\"\r\n") != std::string::npos ||
+        padded_stock.find('\0') != std::string::npos) {
+        throw std::runtime_error("Invalid ITCH trade symbol or size");
+    }
+    const auto source_time = std::to_string(*session_midnight_ns_ + timestamp);
+    add_to_trd(std::to_string(capture_time_ns(pcap_header)), source_time, sequence,
+        source_time, "T", padded_stock.substr(0, last_character + 1), shares,
+        std::stoul(trade[4]) / 10'000.0, std::stoull(trade[5]), "REGULAR");
 }
 
 

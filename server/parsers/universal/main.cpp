@@ -7,6 +7,10 @@
 #include "src/exchanges/cme/CMEParser.h"
 #include <vector>
 #include <iostream>
+#include <charconv>
+#include <filesystem>
+#include <limits>
+#include <string_view>
 
 #include "src/exchanges/cboe/CBOEParser.h"
 #include "src/exchanges/nasdaq/NASDAQParser.h"
@@ -19,8 +23,65 @@
 #define FOCUS Logger::LogLevel::FOCUS
 #define EXTRACT_DEBUG Logger::LogLevel::EXTRACT_DEBUG
 
-int main() {
+namespace {
+    template <typename T>
+    T parse_number(std::string_view input, const char* name) {
+        T number{};
+        const auto [end, error] = std::from_chars(input.data(), input.data() + input.size(), number);
+        if (error != std::errc{} || end != input.data() + input.size()) {
+            throw std::invalid_argument(std::string("Invalid ") + name);
+        }
+        return number;
+    }
+
+    void export_ticks(int argc, char** argv) {
+        const std::string_view exchange = argv[1];
+        if ((exchange != "cme" || argc != 6) && (exchange != "nasdaq" || argc != 5)) {
+            throw std::invalid_argument(
+                "Usage:\n  parser cme INPUT.pcap OUTPUT.csv SECURITY_ID SYMBOL\n"
+                "  parser nasdaq INPUT.pcap OUTPUT.csv SESSION_MIDNIGHT_EPOCH_NS");
+        }
+
+        const std::string input = argv[2];
+        const std::string output = argv[3];
+        std::ifstream capture(input, std::ios::binary);
+        unsigned char header[24]{};
+        if (!capture.read(reinterpret_cast<char*>(header), sizeof(header)) ||
+            header[0] != 0xd4 || header[1] != 0xc3 || header[2] != 0xb2 || header[3] != 0xa1 ||
+            header[20] != 1 || header[21] != 0 || header[22] != 0 || header[23] != 0) {
+            throw std::invalid_argument("Expected a little-endian Ethernet PCAP with microsecond timestamps");
+        }
+        if (std::filesystem::exists(output) && std::filesystem::equivalent(input, output)) {
+            throw std::invalid_argument("Input and output must be different files");
+        }
+
+        const auto process = [](ParserBase& parser) {
+            parser.set_log_levels({INFO, WARNING, ERROR});
+            parser.process_packets(std::numeric_limits<size_t>::max(), 25000, 1, 0, true);
+        };
+
+        if (exchange == "cme") {
+            const auto security_id = parse_number<int32_t>(argv[4], "CME security ID");
+            const std::string symbol = argv[5];
+            if (symbol.empty() || symbol.find_first_of(",\"\r\n") != std::string::npos) {
+                throw std::invalid_argument("Invalid CME output symbol");
+            }
+            CMEParser parser(input, "", false, output, true, "", false, {}, {}, {{security_id, symbol}});
+            process(parser);
+        } else {
+            const auto midnight = parse_number<uint64_t>(argv[4], "session midnight epoch nanoseconds");
+            NASDAQParser parser(input, "", false, "", false, output, true, {}, {}, midnight);
+            process(parser);
+        }
+    }
+}
+
+int main(int argc, char** argv) {
     try {
+        if (argc > 1) {
+            export_ticks(argc, argv);
+            return 0;
+        }
         cout << "C++ PCAP Parser runner starting...\n\n";
 
         // Set your inputs
@@ -135,6 +196,7 @@ int main() {
 
     } catch (const std::exception& e) {
         std::cerr << "[ERROR] Exception: " << e.what() << std::endl;
+        return 1;
     }
 
     return 0;
