@@ -1,0 +1,3 @@
+Packet Capture Time,Send Time,Message ID,Raw Timestamp,Tick Type,Symbol,Price,Size,Record Type,Flag,ASK
+1,1,1,2,PRL,AAPL,100.00,100,R,0,0
+2,2,2,2,PRL,AAPL,100.02,100,R,1,1

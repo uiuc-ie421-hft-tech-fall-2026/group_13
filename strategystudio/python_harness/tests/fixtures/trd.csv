@@ -1,0 +1,2 @@
+Packet Capture Time,Send Time,Message ID,Raw Timestamp,Tick Type,Symbol,Size,Price,Trade ID,Sale Condition
+4,4,3,3,T,AAPL,10,100.005000,1,REGULAR_HOURS
