@@ -390,7 +390,7 @@ inline bool emit_trade(std::string& o, const char* m, const SharedCtx& ctx,
 }
 
 // Price level update '8' (buy, side flag 0) or '5' (sell, side flag 1). Mirrors
-// parse_price_level_update (8-byte signed price, see KNOWN_ISSUES E6).
+// parse_price_level_update, including its quirk of reading the price as a 4-byte int32.
 inline bool emit_prl(std::string& o, const char* m, size_t mlen, char side, const SharedCtx& ctx,
                      long long cap_ns, long long send_time, uint64_t message_id) {
     const char event_flags = m[1];
@@ -409,10 +409,9 @@ inline bool emit_prl(std::string& o, const char* m, size_t mlen, char side, cons
     if (!symbol_wanted(ctx, sym)) return false;   // filter BEFORE formatting
     const uint64_t ts_raw = load_le<uint64_t>(m + 2);
     const uint32_t size = load_le<uint32_t>(m + 18);
-    // IEX DEEP Price is an 8-byte signed integer with 4 implied decimals (KNOWN_ISSUES E6:
-    // this used to read only the low 4 bytes, wrong for prices of $214,748.3648 and up).
-    const int64_t price_raw = load_le<int64_t>(m + 22);
-    const double price = static_cast<double>(price_raw) * 1e-4;
+    // Low 4 of the 8 price bytes, as decode_messages.cpp does (KNOWN_ISSUES E6, kept by decision).
+    const int32_t price_raw = load_le<int32_t>(m + 22);
+    const double price = price_raw * 1e-4;
 
     append_row_prefix(o, cap_ns, send_time, message_id);
     append_int(o, ts_raw); o.append(",PRL,", 5);

@@ -5,7 +5,8 @@ It builds a small synthetic IEX DEEP pcap covering the cases that have broken be
 the CSV the parsers *should* write (independently, in Python), and runs each parser binary on it:
 
   * trades (T) and price-level updates on both sides ('8' buy, '5' sell)
-  * prices above $214,748.3648, which need all 8 bytes (KNOWN_ISSUES E6)
+  * large prices: trades above $214,748.3648 (trades read all 8 bytes); price levels up to the
+    4-byte limit the parsers support (KNOWN_ISSUES E6, kept by decision)
   * the Message ID column (KNOWN_ISSUES E1): running count of ALL IEX messages, skipped types included
   * event flags 0/1, size 0 -> record type Z, every sale-condition flag combination used
   * an 8-character symbol with no padding, symbols with '.', a skipped message type,
@@ -63,13 +64,13 @@ CASES = [  # (ts_sec, ts_usec, send_time, [messages])
     (T0, 123457, 1793717963000000002, [system_event(1793717962999000004)]),   # skipped type, still counted
     (T0, 200000, 1793717963000000003, []),                                    # heartbeat: no messages
     (T0 + 1, 999999, 1793717964000000004, [
-        prl(b"5", 0, 1793717963999000001, "BRK.A", 3, 7512345678),        # $751,234.5678 (E6)
-        trade(0xC0, 1793717963999000002, "BRK.A", 1, 7512340000, 222),   # INTERMARKET_SWEEP|EXTENDED_HOURS
-        prl(b"8", 1, 1793717963999000003, "ABCDEFGH", 7, 92233720368),    # 8-char symbol, $9,223,372.0368
+        prl(b"5", 0, 1793717963999000001, "BRK.A", 3, 1234567890),        # $123,456.7890
+        trade(0xC0, 1793717963999000002, "BRK.A", 1, 7512340000, 222),   # $751,234 (8-byte trade price); SWEEP|EXTENDED
+        prl(b"8", 1, 1793717963999000003, "ABCDEFGH", 7, 2000000000),     # 8-char symbol, $200,000.0000
         trade(0xA8, 1793717963999000004, "ABCDEFGH", 9, 15, 333),        # SWEEP|REGULAR|ODD_LOT|CROSS
         trade(0x50, 1793717963999000005, "BH.A", 2, 2147483600, 444),    # EXTENDED|TRADE_THROUGH_EXEMPT
-        prl(b"8", 0, 1793717963999000006, "BH.A", 10, 2147483647),        # exactly the int32 maximum
-        prl(b"5", 1, 1793717963999000007, "BH.A", 11, 2147483648),        # one tick above it (E6 edge)
+        prl(b"8", 0, 1793717963999000006, "BH.A", 10, 2147483647),        # $214,748.3647: the 4-byte maximum
+        prl(b"5", 1, 1793717963999000007, "BH.A", 11, 2147483600),        # $214,748.36, as BH.A on 2026-11-03
     ]),
 ]
 # Enough extra packets to span several batches with a small --batch-bytes

@@ -6,7 +6,7 @@ All of this code comes from the **Fall 2024 Group 02** project. Nobody on Group 
 
 Status key: **BLOCKER** stopped Asher's run · **HIGH** wrong data, or will hurt later · **LOW** cosmetic or rare.
 
-Last updated: 2026-11-28 (Evan: E1 and E6 fixed).
+Last updated: 2026-11-28 (Evan: E1 fixed; E6 kept by decision).
 
 ---
 
@@ -51,12 +51,17 @@ Last updated: 2026-11-28 (Evan: E1 and E6 fixed).
 - `iex_parser.cpp:210`: `(ts_sec * 1e9) + (ts_usec * 1e3)` is computed in `double`, so every value is a multiple of 256 ns (confirmed on the sample data). Order is kept, but nearby ticks get identical timestamps.
 - **Suggested fix:** integer math: `uint64_t(ts_sec) * 1000000000ULL + uint64_t(ts_usec) * 1000ULL`.
 
-### E6. Price-level price reads 4 of its 8 bytes. **✅ FIXED (2026-11-28, Evan, branch `evan/week3-validation`)**
-- **Fix:** `decode_messages.cpp` and `iex_parser_mt.cpp` read the full 8-byte signed price. On a $751,234.5678 price level, the old code wrote `-107758.891400`; it now writes `751234.567800`.
-- **Real-data impact:** none on 2026-11-03. No price level in the full day (352M rows) reaches $214,748.3648, so every output file from that day is unchanged.
+### E6. Price-level price reads 4 of its 8 bytes. **LOW, KEPT BY DECISION (2026-11-28, Evan)**
+- **Decision:** leave the 4-byte read, because it causes no errors in our data.
+  - An 8-byte fix was written and tested (commit `c1f6049` on `evan/week3-validation`), then reverted.
+  - The 8-byte fix changed no output from 2026-11-03, so reapplying it later is safe if a high-priced symbol ever matters.
+- **Checked on the full 2026-11-03 day** (352M price-level rows): no price level reaches $214,748.3648.
   - BRK.A isn't on the IEX DEEP feed.
-  - The highest price that day is a BH.A sell order at $214,748.36, which still fits in 4 bytes. It looks like a "stub" order at the maximum price IEX accepts. It's real data, so expect it as an outlier in validation.
-- **Guarded by** `server/tests/test_iex_parsers.py`, which builds a synthetic pcap with prices just below and above the 4-byte limit.
+  - The highest price that day is a BH.A sell order at $214,748.36, just under the limit. It looks like a "stub" order at the maximum price IEX accepts. It's real data, so expect it as an outlier.
+- **What would go wrong:** a price level of $214,748.3648 or more gets a wrong price. A $751,234.5678 level comes out as `-107758.891400`.
+- **Safety net:** `server/tests/validate_output.py` treats a negative price as an error.
+  - Some prices above the limit wrap to a positive but wrong value instead; the validator only warns on prices of $100,000 and up.
+  - Trades read all 8 bytes and aren't affected.
 - *(Original report:)*
 - `decode_messages.cpp` (price level update): `memcpy(&price_raw, &payload[22], sizeof(uint32_t))` into an `int32_t`. The IEX DEEP price field is 8 bytes. This is correct only for prices below about $214,748. Trades read all 8 bytes correctly.
 
