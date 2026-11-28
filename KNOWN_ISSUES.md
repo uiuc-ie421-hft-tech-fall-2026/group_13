@@ -6,14 +6,20 @@ All of this code comes from the **Fall 2024 Group 02** project. Nobody on Group 
 
 Status key: **BLOCKER** stopped Asher's run · **HIGH** wrong data, or will hurt later · **LOW** cosmetic or rare.
 
-Last updated: 2026-11-10 (Asher / Claude Code session).
+Last updated: 2026-11-28 (Evan: E1 fixed).
 
 ---
 
 ## Parser (station one; future changes: Evan)
 
-### E1. IEX parser output is missing the `Message ID` column. **BLOCKER [LOCAL FIX APPLIED]**
-- **Local fix:** `to_string(message_id)` was added back to the three `message_string` lines in `iex_parser.cpp` only. `iex_parser_split.cpp` still has the bug. Evan should decide how to fix it properly in both.
+### E1. IEX parser output is missing the `Message ID` column. **✅ FIXED (2026-11-28, Evan, branch `evan/week2-mt-parser`)**
+- **Fix:** `iex_parser.cpp`, `iex_parser_split.cpp` and the new multithreaded `iex_parser_mt.cpp` all write `Message ID` after `Send Time`.
+  - The value is the 1-based running count of IEX messages in the input file, counting every message type.
+  - It's **the same value and position as the local fix below and the 2023 example data**, so loads that worked with the local fix see identical output.
+  - Every row now has the header's field count, and `format.cfg` (`symbol_index=5`) is correct unchanged.
+  - Verified on the 1 GB Nov 3 slice. Details: SETUP_NOTES §8.
+- **Caveat:** IDs restart at 1 in every input file. If two files from one day are loaded, IDs repeat across them.
+- *(Original report:)* **Local fix:** `to_string(message_id)` was added back to the three `message_string` lines in `iex_parser.cpp` only. `iex_parser_split.cpp` still has the bug. Evan should decide how to fix it properly in both.
 - **Where:** `server/parsers/IEX/src/iex_parser.cpp`, lines ~302, ~316 and ~329 (same in `iex_parser_split.cpp`). The variable `message_id` is computed but never written. The compiler warns `unused variable 'message_id'`.
 - **What you see:** the CSV header has 10 columns (trades) and 11 columns (PRL), but each data row has one fewer. Everything after `Send Time` shifts one column left:
   ```
