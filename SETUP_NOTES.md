@@ -144,7 +144,7 @@ iex_parser_mt.exe <input.pcap> <output_prefix> <ALL | symbols.txt> [--threads N]
   - a truncated final record, which it drops with a warning
 - **It exits 1 with a message on a corrupt packet,** where the baseline aborts with `terminate`.
 - **Equivalence check:** `server\benchmarks\compare_outputs.ps1 -A <prefixA> -B <prefixB> [-IncludeIndex]`. It compares SHA-256 hashes and shows the first differing line. It exits 0 when the outputs are identical.
-- **`--io`:** `auto` (the default) memory-maps the input on Linux and uses `read()` on Windows; each was faster on its platform. Pipes always use `read()`.
+- **`--io`:** `auto` (the default) uses `read()` on every platform. `--io mmap` only helps when the file is already in the page cache. On the full 41 GB day it was 2.4× slower on Linux and 1.4× slower on Windows (`server/benchmarks/RESULTS.md`).
 - **`--cpus LIST`:** pins the reader, the writer, then the workers to the listed CPUs, for example `--cpus 2-11`.
 - **The summary also prints `Peak RSS`.** With `mmap`, that figure includes the mapped file's pages.
 - **Benchmarks:**
