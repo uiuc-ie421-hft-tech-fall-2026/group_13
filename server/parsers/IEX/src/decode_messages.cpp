@@ -97,17 +97,19 @@ pair<string, string> parse_price_level_update(const char* payload, size_t /*len*
     uint64_t timestamp_raw;
     char symbol_raw[8];
     uint32_t size;
-    int32_t price_raw;
+    int64_t price_raw;   // IEX DEEP Price: 8-byte signed integer, 4 implied decimal places
 
     // Unpack the data from the payload
     memcpy(&event_flags, &payload[1], sizeof(char));
     memcpy(&timestamp_raw, &payload[2], sizeof(uint64_t));
     memcpy(symbol_raw, &payload[10], sizeof(symbol_raw));
     memcpy(&size, &payload[18], sizeof(uint32_t));
-    memcpy(&price_raw, &payload[22], sizeof(uint32_t));
+    // All 8 bytes (KNOWN_ISSUES E6). This used to read only the low 4 into an int32_t, which
+    // was wrong for prices of $214,748.3648 and up.
+    memcpy(&price_raw, &payload[22], sizeof(int64_t));
 
     // Convert price from raw to double
-    double price = price_raw * 1e-4;
+    double price = static_cast<double>(price_raw) * 1e-4;
 
     // Convert symbol from raw bytes to string
     string symbol(symbol_raw, 8);
