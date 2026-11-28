@@ -99,7 +99,59 @@
 - **A record shorter than 42 bytes is skipped.** The baseline desyncs on one.
 - **A truncated final record is dropped with a warning.** The baseline decodes the zero-padded record.
 
-## Results: `slice_1gb.pcap` (1.00 GB, 7.34M packets, 8.78M IEX messages)
+## Current results (Nov 28 2026, code `b108d9e`, includes the Message ID column)
+**How these were measured:**
+- Same laptop, **on AC power**: on Windows the battery was charging from 20% to 25%.
+- 1 GB slice (7.34M packets). Each number is the median of 5 runs after a warm-up (3 runs for the baseline).
+- Every parser, the original included, now writes the `Message ID` column, so the ALL output is 845.6 MB instead of 776.6 MB (+8.9%).
+- Raw data:
+  - Windows: [`server/benchmarks/bench_windows.csv`](../../benchmarks/bench_windows.csv), using `run_baseline.ps1`
+  - Linux: [`bench_linux.csv`](../../benchmarks/bench_linux.csv), using `run_bench.sh` in Docker on WSL2, with the input on the VM's ext4 volume
+- **Earlier runs** (`mt_prototype.csv`, and the sections below) were measured before the Message ID fix and before memory-mapped input existed.
+
+| 1 GB slice | Windows 11 (`--io read`, the Windows default) | Linux (`--io mmap`, the Linux default) |
+|---|---|---|
+| **ALL: original `iex_parser`** | 11.73 s ¹ | 7.52 s |
+| ALL: MT, 1 thread | 1.40 s (8.4×) | 1.19 s (6.3×) |
+| ALL: MT, 2 threads | 0.73 s | 0.66 s |
+| ALL: MT, 4 threads | 0.41 s | 0.384 s |
+| ALL: MT, 6 threads | **0.381 s (30.8×)** | 0.385 s |
+| ALL: MT, 8 threads (default) | 0.394 s (29.8×) | **0.383 s (19.6×)** |
+| ALL: MT, 16 threads | 0.42 s | 0.40 s |
+| **sym.txt: original `iex_parser`** | 7.99 s | 4.17 s |
+| sym.txt: MT, 1 thread | **0.293 s (27.3×)** | 0.222 s (18.8×) |
+| sym.txt: MT, 2 threads | 0.31 s | **0.139 s (30.0×)**, 7.2 GB/s |
+| sym.txt: MT, 8 threads (default) | 0.38 s | 0.141 s (29.6×) |
+| Plain file read (no parsing) | about 5,500 MB/s (0.18 s) | 10 GB/s (0.10 s) |
+
+¹ The Windows baseline had a 26% spread across its 3 runs (11.0–14.0 s). The Linux baseline's spread was under 1%.
+
+**Other options, 1 thread / 8 threads:**
+
+| | Windows ALL | Windows sym.txt | Linux ALL | Linux sym.txt |
+|---|---|---|---|---|
+| MT, the other IO mode (Windows `mmap` / Linux `read`) | 1.46 / 0.77 s | 0.50 / 0.48 s | 1.23 / 0.40 s | 0.240 / 0.223 s |
+| `mt-native` (`-O3 -march=native -flto`) | 1.20 / 0.52 s ² | 0.316 / 0.317 s | 1.21 / 0.383 s | 0.225 / 0.143 s |
+| `pgo` | 1.36 / 0.48 s ² | 0.281 / 0.305 s | 1.39 / 0.385 s | 0.236 / **0.127 s** |
+| Pinned, `--cpus 0-9`, 8 threads | 0.51 s ² | 0.345 s | 0.376 s | 0.141 s |
+| Old decoder (`--orig-decode`), 1 / 2 / 4 / 8 threads | 5.96 / 7.10 / 17.65 / 27.65 s | | | |
+
+² Measured late in the Windows sweep with 14–30% spread. The same 8-thread `mt` configuration measured earlier in that sweep took 0.394 s, so these are probably power and thermal noise from the charging battery, not real slowdowns.
+
+**What changed since Nov 16, and what still holds**
+1. **Writing the Message ID column costs about 8% on ALL output** (Linux 0.353 → 0.383 s). That matches the 8.9% bigger output, because ALL runs are writer-bound. The filtered sym.txt run is unaffected, or slightly faster (0.148 → 0.139 s).
+2. **Overall speedup vs the original parser** (which now also writes the column): **about 20× on Linux and about 30× on Windows for ALL; 30× and 27× for sym.txt.**
+3. **`mmap` still wins on Linux** (sym.txt −24%, ALL −4%) **and still loses on Windows** (sym.txt +26% at 8 threads, +71% at 1 thread), so `--io auto` stays as it is.
+4. **Threading scales about 3.1× (Linux) to 3.7× (Windows) for ALL** and levels off at 4–8 workers. Then one serial stage becomes the limit:
+   - **Windows, `read`, 8 threads:** the reader, busy 0.36 s of a 0.37 s run.
+   - **Linux, `mmap`:** the writer, busy for nearly the whole run.
+   - **sym.txt on Linux** comes within 1.4× of a bare file read.
+5. **`mt-native`, `pgo` and pinning give no consistent gain on this laptop.**
+   - The best single figure is PGO for sym.txt on Linux: 0.127 s, about 10% better than `mt`, but with 17% spread.
+   - PGO was *slower* on Linux ALL with 1 thread (1.39 vs 1.19 s).
+   - So `make mt` stays the recommended build. Re-test the others on the target box (`LINUX_BOX_RUNBOOK.md` §4).
+
+## Earlier results (Nov 16, before the Message ID fix and before `mmap`): `slice_1gb.pcap`
 **How these were measured:**
 - Same machine as BASELINE.md, **on AC power** (Balanced plan), measured Nov 16 2026 in one session.
 - The baseline was re-measured in the same session: 10.20 s for ALL, close to week 1's 10.77 s.
@@ -169,7 +221,7 @@ The end goal is **offline parsing on a dedicated Linux box built for HFT workloa
 - **Linux:** all 24 build × IO × thread × symbol combinations on the 1 GB slice, plus a `cat | parser /dev/stdin` pipe, are byte-identical to the Linux build of `iex_parser`.
 - **ThreadSanitizer: 19/19 clean.** That now includes `read()` input, pinning, and the pipe falling back to `read()`.
 
-### Results on Linux (Docker on WSL2, same laptop, warm cache, AC power)
+### Earlier Linux results (Nov 16, before the Message ID fix; current numbers are in "Current results" above)
 These are a stand-in until the real box is available: the same Core Ultra 7 155H, with 22 CPUs and 15 GB visible to the Linux VM. The input sits on the VM's ext4 volume, not on a Windows folder. Each number is the median of 5 runs after a warm-up (3 for the baseline). Raw data: [`server/benchmarks/bench_linux.csv`](../../benchmarks/bench_linux.csv). A plain `dd` read of the file runs at 11 GB/s, which is 0.09 s.
 
 | 1 GB slice | Baseline `iex_parser` | MT `mmap`, 1 thread | MT `read`, best | **MT `mmap`, best** | Speedup vs baseline |
