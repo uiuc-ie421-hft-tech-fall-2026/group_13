@@ -95,6 +95,14 @@
   - A one-off run of the corrupted-packet error path was also clean.
 - **The Linux build's output is byte-identical to the Windows build's,** for ALL and for sym.txt.
 
+### Week 3 checks (Nov 28)
+- **Synthetic regression test** (`server/tests/test_iex_parsers.py`): 38/38 on Windows across the original, MT, native and PGO builds, and every MT mode. It needs no capture files.
+- **Output validator** (`server/tests/validate_output.py`): PASS on the 10k, 1 GB and full-day AAPL outputs. Message IDs are unique and increasing across both files, and capture time never goes backwards, so timestamp ordering is now checked directly. Deliberately broken outputs are caught.
+- **Integration with the team's tools** (`server/tests/integration_check.sh`) on the full 41 GB day, AAPL:
+  - Asher's `csv_to_text_tick.py` converts all 113,197 rows, with sequence numbers strictly increasing.
+  - Xinning's order-book validation (65 fields), replay summary (108 fields), quote intents and anomalies files come out **identical to her committed reports**, and her 21 unit tests pass.
+  - So `iex_parser_mt` is a drop-in replacement for the parser output her week 2 work was built on.
+
 ## Known differences from the baseline (none affect real data)
 - **A record shorter than 42 bytes is skipped.** The baseline desyncs on one.
 - **A truncated final record is dropped with a warning.** The baseline decodes the zero-padded record.

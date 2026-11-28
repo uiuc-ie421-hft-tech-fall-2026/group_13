@@ -161,6 +161,15 @@ iex_parser_mt.exe <input.pcap> <output_prefix> <ALL | symbols.txt> [--threads N]
   ```
   It prints `TSan: 19/19 runs clean` and exits 0 when no races are found. On Linux or in the VM, run `bash server/tests/run_tsan.sh <small.pcap>`.
 
+**Tests** (week 3). Run them from the repo root after building:
+
+| Command | What it checks | Needs |
+|---|---|---|
+| `python server/tests/test_iex_parsers.py` | Every built parser, and every MT mode, against a synthetic IEX pcap with an independently computed expected CSV: Message IDs, prices up to the 4-byte limit, sale conditions, flags, symbol filter (including a CRLF file) | Nothing but the build |
+| `python server/tests/validate_output.py <prefix> [--expect-trd N --expect-prl N]` | Any parser output: headers, field counts, Message IDs unique and increasing across both files, capture time never backwards, field values; a negative price is an error. Streams, so full-day output works. | The output CSVs |
+| `bash server/tests/integration_check.sh <full-day.pcap>` | AAPL full day through Asher's `csv_to_text_tick.py` and Xinning's order-book validator, replay and unit tests. Her committed reports must come out identical. | The full-day capture; `git fetch` for the teammates' branches |
+| `bash server/tests/run_tsan.sh <small.pcap>` | Data races (ThreadSanitizer) | Linux or Docker (see above) |
+
 Problems hit in week 2:
 
 | # | Symptom | Cause | Fix |
