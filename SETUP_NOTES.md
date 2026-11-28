@@ -100,12 +100,12 @@ $ws = "C:\Program Files\Wireshark"
 - **OneTick** (`ascii_loader_daily.exe` and the server) and **Strategy Studio** are Linux x86_64 only and need the Vagrant VMs or a Linux box.
 - **`client/OMD/.../one_tick_config.txt`** hardcodes `/home/vagrant/oneTickClient/OMD`.
 
-## 8. Known parser quirks (documented, *not* fixed, so the baseline stays the original code)
+## 8. Known parser quirks (documented, *not* fixed unless marked, so the baseline stays the original code)
 
-- **⚠ Header/data column mismatch, which affects OneTick loading.**
-  - Both CSV headers include `Message ID`, but data rows never contain it: `message_id` is computed at lines 260 and 290 and never written, hence the "unused variable" warning. Trade rows have 9 fields under a 10-column header, and price-level rows have 10 under an 11-column header.
-  - `server/dataloaders/format.cfg` has `symbol_index=5`. In the current output the symbol is at index **4**, so OneTick would key on Size/Price.
-  - The older `dataloaders/example_data/*.csv` *do* contain Message ID, so this regressed after those files were generated.
+- **✅ FIXED (Nov 28): header/data column mismatch, which broke OneTick loading** (KNOWN_ISSUES E1).
+  - **The bug:** both CSV headers include `Message ID`, but the data rows never contained it. `message_id` was computed and never written, hence the "unused variable" warning. Trade rows had 9 fields under a 10-column header, and price-level rows 10 under an 11-column header. `server/dataloaders/format.cfg` has `symbol_index=5`, but the symbol sat at index **4**, so OneTick would key on Size/Price. The older `dataloaders/example_data/*.csv` *do* contain Message ID, so this was a regression.
+  - **The fix:** `iex_parser`, `iex_parser_split` and `iex_parser_mt` all write `Message ID` after `Send Time` again: the 1-based running count of IEX messages in the file, all types, the same values as the 2023 example data. Every row now has the header's field count, and `symbol_index=5` is correct with no change to `format.cfg`. The counter is now 64-bit; `int` overflowed past 2^31 messages.
+  - **Note:** the ID counts messages *within one input file*. Two files from the same day (for example two time-window slices) both start at 1. If OneTick needs IDs unique across a whole day, parse the whole day as one file, or switch to IEX's own message sequence number.
 - **Capture clock is about 37 s ahead of IEX send time** in the Nov 3 2026 capture. This matches the TAI–UTC offset, so the capture host was probably on TAI. Confirm with the data source before relying on "Packet Capture Time".
 - **Output buffered in memory:** output rows are kept in a `std::string` and only written every 10M packets ([iex_parser.cpp:156-167](server/parsers/IEX/src/iex_parser.cpp)), so peak memory grows with output volume.
 - **Timestamp precision lost:** capture time is computed as a `double` ([line 209](server/parsers/IEX/src/iex_parser.cpp)), which loses nanosecond precision. The nanosecond value at line 210 is built from microseconds anyway.

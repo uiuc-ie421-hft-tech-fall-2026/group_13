@@ -9,6 +9,13 @@
 - **Output contract:** `<prefix>_trd.csv`, `<prefix>_prl.csv` and `<prefix>.txt` are **byte-identical** to the single-threaded `iex_parser`, with the same columns, formatting and row order (file order). So loaders and downstream tools need no changes, and correctness is checked with a hash.
 - **Same command line,** plus optional `--threads N`, `--batch-bytes B` and `--pool P`.
 
+### Message ID
+- **The `Message ID` column is a running count:** the 1-based number of the IEX message within the file, counting every message type, as `iex_parser` computes it.
+- **The problem for threads:** a worker only sees its own batch, so it can't know how many messages came before it.
+- **The fix:** the reader, which already steps through every packet header, also adds up each packet's IEX `message_count` (the IEX header's offset 14, 72 bytes into the pcap record). It stamps each batch with the total so far (`first_msg_id`). A worker numbers its messages `first_msg_id + 1, + 2, …`.
+- **No shared counter is involved,** and each worker checks that it decoded exactly as many messages as the reader counted.
+- **Cost:** within measurement noise, about one extra 2-byte load per packet.
+
 ## Pipeline
 ```
                free_q  (recycled Batch*)
@@ -182,9 +189,9 @@ These are a stand-in until the real box is available: the same Core Ultra 7 155H
 - **Only worth it if full ALL-symbol output is the main use.** For a full day with ALL, that's about 32 GB of CSV, so the box's NVMe write speed will cap the run anyway once the page cache's dirty limit fills. **Measure on the box first**, cold cache, full-day file.
 
 ## Open issues
-- **`Message ID` header/data mismatch (SETUP_NOTES §8):** kept on purpose so the output stays byte-identical to the baseline. Fix it in both parsers at once: either write the column or drop it from the header, together with `format.cfg`'s `symbol_index`.
+- **Fixed: `Message ID` header/data mismatch** (SETUP_NOTES §8, KNOWN_ISSUES E1). All three parsers now write the column. See "Message ID" above.
 - **`sym.txt` has CRLF line endings on Windows checkouts** (`core.autocrlf=true`).
   - On Linux, including the Vagrant VM, which shares the Windows folder, the original `iex_parser` keeps the `\r`, so `"AAPL\r"` matches nothing: **a filtered run silently writes no rows.**
-  - `iex_parser_mt` strips the `\r`.
-  - To fix it at the source, add `*.txt text eol=lf` (or `sym.txt eol=lf`) to `.gitattributes`, and give the original parser the same one-line fix.
+  - `iex_parser_mt` strips the `\r`, and `.gitattributes` now checks `sym.txt` out with LF.
+  - Still open: the same one-line `\r` strip in `iex_parser.cpp`, for symbol files that don't come from git.
 - **Full-day (41 GB) benchmark and correctness check** (week 4 plan).

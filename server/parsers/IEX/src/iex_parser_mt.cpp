@@ -248,6 +248,8 @@ struct alignas(64) Batch {
     size_t len = 0;             //   into the mapped file (mmap) or into raw (read)
     std::vector<char> raw;      // read mode only: the copy of the records; capacity is reused
     uint64_t n_packets = 0;
+    uint64_t first_msg_id = 0;  // set by reader: IEX messages in the file before this batch
+    uint64_t expect_msgs = 0;   // set by reader: IEX messages in this batch (checked by worker)
     // Written by the worker:
     std::string trd, prl;       // CSV rows, capacity reused across recycles
     uint64_t n_msgs = 0;        // IEX messages decoded
@@ -282,6 +284,15 @@ inline T load_le(const char* p) {   // unaligned little-endian load (x86 and ARM
     T v;
     std::memcpy(&v, p, sizeof(T));
     return v;
+}
+
+// IEX message count of one pcap record (rec points at its 16-byte record header). It reads the
+// IEX-TP header's message_count field, which sits 72 bytes in. Records too short to hold an
+// IEX header count 0; decoding such a record throws anyway. This lets the reader number
+// messages (the Message ID column) without decoding them.
+inline uint64_t record_msg_count(const char* rec, uint32_t incl_len) {
+    constexpr size_t kMsgCountOff = 16 + 14 + 20 + 8 + 14;   // pcap rec hdr + Eth + IP + UDP + IEX offset 14
+    return incl_len >= kEthIpUdpLen + kIexHeaderLen ? load_le<uint16_t>(rec + kMsgCountOff) : 0;
 }
 
 // Append an integer exactly as std::to_string would, without a temporary heap string.
@@ -346,15 +357,18 @@ inline void append_sale_conditions(std::string& out, char flags_char) {
     if (f & 0x08) add("SINGLE_PRICE_CROSS");
 }
 
-inline void append_row_prefix(std::string& o, long long cap_ns, long long send_time) {
+// Packet Capture Time, Send Time, Message ID. Message ID is the 1-based running count of IEX
+// messages in the file (all types), exactly what iex_parser.cpp computes.
+inline void append_row_prefix(std::string& o, long long cap_ns, long long send_time, uint64_t message_id) {
     append_int(o, cap_ns); o.push_back(',');
     append_int(o, send_time); o.push_back(',');
+    append_int(o, message_id); o.push_back(',');
 }
 
 // Trade report 'T'. Mirrors parse_trade_report_message plus the row built in
 // iex_parser.cpp. Returns true if a row was written.
 inline bool emit_trade(std::string& o, const char* m, const SharedCtx& ctx,
-                       long long cap_ns, long long send_time) {
+                       long long cap_ns, long long send_time, uint64_t message_id) {
     const std::string_view sym = iex_symbol(m);
     if (!symbol_wanted(ctx, sym)) return false;   // filter BEFORE formatting
     const char flags = m[1];
@@ -364,7 +378,7 @@ inline bool emit_trade(std::string& o, const char* m, const SharedCtx& ctx,
     const unsigned long long trade_id = load_le<unsigned long long>(m + 30);
     const double price = static_cast<double>(price_raw) * 1e-4;
 
-    append_row_prefix(o, cap_ns, send_time);
+    append_row_prefix(o, cap_ns, send_time, message_id);
     append_int(o, ts_raw); o.append(",T,", 3);
     o.append(sym.data(), sym.size()); o.push_back(',');
     append_int(o, size); o.push_back(',');
@@ -378,7 +392,7 @@ inline bool emit_trade(std::string& o, const char* m, const SharedCtx& ctx,
 // Price level update '8' (buy, side flag 0) or '5' (sell, side flag 1). Mirrors
 // parse_price_level_update, including its quirk of reading the price as a 4-byte int32.
 inline bool emit_prl(std::string& o, const char* m, size_t mlen, char side, const SharedCtx& ctx,
-                     long long cap_ns, long long send_time) {
+                     long long cap_ns, long long send_time, uint64_t message_id) {
     const char event_flags = m[1];
     if (event_flags != '\x00' && event_flags != '\x01') {
         // Rare error path: let the original function print and log the error. It returns
@@ -386,7 +400,7 @@ inline bool emit_prl(std::string& o, const char* m, size_t mlen, char side, cons
         // the filter.
         std::pair<std::string, std::string> pm = parse_price_level_update(m, mlen);
         if (!symbol_wanted(ctx, pm.second)) return false;
-        append_row_prefix(o, cap_ns, send_time);
+        append_row_prefix(o, cap_ns, send_time, message_id);
         o.append(pm.first); o.push_back(',');
         o.push_back(side); o.push_back('\n');
         return true;
@@ -398,7 +412,7 @@ inline bool emit_prl(std::string& o, const char* m, size_t mlen, char side, cons
     const int32_t price_raw = load_le<int32_t>(m + 22);
     const double price = price_raw * 1e-4;
 
-    append_row_prefix(o, cap_ns, send_time);
+    append_row_prefix(o, cap_ns, send_time, message_id);
     append_int(o, ts_raw); o.append(",PRL,", 5);
     o.append(sym.data(), sym.size()); o.push_back(',');
     append_fixed6(o, price); o.push_back(',');
@@ -469,14 +483,15 @@ void decode_batch(Batch& b, const SharedCtx& ctx, bool orig_decode) {
             if (off > payload_len)
                 throw std::runtime_error("Invalid parser state; cur_offset after parsing all messages within packet should be equal to IEX header reported payload_len");
             ++n_msgs;
+            const uint64_t message_id = b.first_msg_id + n_msgs;
             if (mlen == 0) continue;
 
             const char type = m[0];
             if (!orig_decode) {
                 if (type == 'T') {
-                    trd_rows += emit_trade(b.trd, m, ctx, cap_ns, send_time);
+                    trd_rows += emit_trade(b.trd, m, ctx, cap_ns, send_time, message_id);
                 } else if (type == '8' || type == '5') {
-                    prl_rows += emit_prl(b.prl, m, mlen, type == '8' ? '0' : '1', ctx, cap_ns, send_time);
+                    prl_rows += emit_prl(b.prl, m, mlen, type == '8' ? '0' : '1', ctx, cap_ns, send_time, message_id);
                 }
                 continue;
             }
@@ -485,8 +500,7 @@ void decode_batch(Batch& b, const SharedCtx& ctx, bool orig_decode) {
                 std::pair<std::string, std::string> pm = parse_trade_report_message(m, mlen);
                 if (symbol_wanted(ctx, pm.second)) {
                     std::string& o = b.trd;
-                    append_int(o, cap_ns); o.push_back(',');
-                    append_int(o, send_time); o.push_back(',');
+                    append_row_prefix(o, cap_ns, send_time, message_id);
                     o.append(pm.first); o.push_back('\n');
                     ++trd_rows;
                 }
@@ -494,8 +508,7 @@ void decode_batch(Batch& b, const SharedCtx& ctx, bool orig_decode) {
                 std::pair<std::string, std::string> pm = parse_price_level_update(m, mlen);
                 if (symbol_wanted(ctx, pm.second)) {
                     std::string& o = b.prl;
-                    append_int(o, cap_ns); o.push_back(',');
-                    append_int(o, send_time); o.push_back(',');
+                    append_row_prefix(o, cap_ns, send_time, message_id);
                     o.append(pm.first); o.push_back(',');
                     o.push_back(type == '8' ? '0' : '1'); o.push_back('\n');
                     ++prl_rows;
@@ -506,6 +519,9 @@ void decode_batch(Batch& b, const SharedCtx& ctx, bool orig_decode) {
             throw std::runtime_error("Invalid parser state; cur_offset after parsing all messages within packet should be equal to IEX header reported payload_len");
     }
 
+    if (n_msgs != b.expect_msgs)   // the reader's count and the decode must agree, or IDs are wrong
+        throw std::runtime_error("internal error: batch decoded " + std::to_string(n_msgs) +
+                                 " IEX messages but the reader counted " + std::to_string(b.expect_msgs));
     b.n_msgs = n_msgs;
     b.trd_rows = trd_rows;
     b.prl_rows = prl_rows;
@@ -826,7 +842,7 @@ int main(int argc, char* argv[]) {
         const size_t fsize = mapped.size;
         size_t off = kPcapGlobalHeaderLen;
         bool limit_hit = false, truncated = false;
-        uint64_t next_seq = 0;
+        uint64_t next_seq = 0, msgs_before = 0;
         const size_t prefetch_ahead = 8 * opt.batch_bytes;   // readahead window for cold files
         try {
             while (!limit_hit && !truncated && off < fsize && !ctx.failed.load(std::memory_order_relaxed)) {
@@ -835,11 +851,13 @@ int main(int argc, char* argv[]) {
                 auto t0 = Clock::now();
                 mapped.prefetch(off + prefetch_ahead, opt.batch_bytes);
                 const size_t start = off, target = off + opt.batch_bytes;
-                uint64_t packets = 0;
+                uint64_t packets = 0, msgs = 0;
                 for (;;) {
                     if (off + kPcapRecordHeaderLen > fsize) { truncated = off < fsize; break; }
-                    const size_t rec_end = off + kPcapRecordHeaderLen + load_le<uint32_t>(base + off + 8);
+                    const uint32_t incl = load_le<uint32_t>(base + off + 8);
+                    const size_t rec_end = off + kPcapRecordHeaderLen + incl;
                     if (rec_end > fsize) { truncated = true; break; }
+                    msgs += record_msg_count(base + off, incl);
                     off = rec_end;
                     if (total_packets + ++packets >= packet_limit) { limit_hit = true; break; }
                     if (off >= target) break;
@@ -850,6 +868,9 @@ int main(int argc, char* argv[]) {
                 b->data = base + start;
                 b->len = off - start;
                 b->n_packets = packets;
+                b->first_msg_id = msgs_before;
+                b->expect_msgs = msgs;
+                msgs_before += msgs;
                 b->seq = next_seq++;
                 ++st.batches;
                 if (!work_q->push(b, st.wait_ns)) break;
@@ -869,7 +890,7 @@ int main(int argc, char* argv[]) {
         ThreadStats st;
         std::vector<char> carry;   // a partial record left over from the previous chunk
         bool eof = false, limit_hit = false;
-        uint64_t next_seq = 0;
+        uint64_t next_seq = 0, msgs_before = 0;
         try {
             while (!eof && !limit_hit && !ctx.failed.load(std::memory_order_relaxed)) {
                 Batch* b = nullptr;
@@ -883,7 +904,7 @@ int main(int argc, char* argv[]) {
                 if (len) std::memcpy(b->raw.data(), carry.data(), len);
                 carry.clear();
 
-                uint64_t packets = 0;
+                uint64_t packets = 0, msgs = 0;
                 size_t cut = 0;   // end of the last complete record
                 for (;;) {
                     size_t got = std::fread(b->raw.data() + len, 1, b->raw.size() - len, in);
@@ -895,6 +916,7 @@ int main(int argc, char* argv[]) {
                         uint32_t incl = load_le<uint32_t>(b->raw.data() + cut + 8);
                         size_t rec_end = cut + kPcapRecordHeaderLen + incl;
                         if (rec_end > len) break;
+                        msgs += record_msg_count(b->raw.data() + cut, incl);
                         cut = rec_end;
                         if (total_packets + ++packets >= packet_limit) { limit_hit = true; break; }
                     }
@@ -911,6 +933,9 @@ int main(int argc, char* argv[]) {
                 b->data = b->raw.data();
                 b->len = cut;
                 b->n_packets = packets;
+                b->first_msg_id = msgs_before;
+                b->expect_msgs = msgs;
+                msgs_before += msgs;
                 total_packets += packets;
                 st.busy_ns += ns_since(t0);
 

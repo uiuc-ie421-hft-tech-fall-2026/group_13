@@ -111,3 +111,5 @@ The full report is in [`profiles/gprof_O2_ALL_slice1gb.txt`](profiles/gprof_O2_A
 - **msgs/s:** the parser doesn't count decoded messages itself. The 8,778,339 figure comes from gprof's exact call count of `parse_iex_message` on the slice.
 - **Peak memory** is the Windows *working set* (resident memory), polled every 100 ms. The ALL figure (1.5 GB) is all the output held in a `std::string` until the end of the file, because the slice is under the 10M-packet flush point. String growth roughly doubles it compared with the 777 MB of output.
 - **Output bug:** the CSV header has `Message ID` but data rows don't, so `format.cfg`'s `symbol_index=5` is wrong for this output. See SETUP_NOTES §8. It doesn't affect timing.
+  - **Fixed Nov 28:** the column is now written, which makes the ALL output about 9% larger (about 8 more bytes per row).
+  - The numbers above were measured *before* the fix. Re-baseline before comparing against new runs with ALL.

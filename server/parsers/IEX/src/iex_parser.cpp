@@ -19,7 +19,7 @@ private:
     string output_filename;
     string symbols_of_interest_file;
     int cur_packet_message_count;
-    int total_num_messages_processed;
+    uint64_t total_num_messages_processed;  // 64-bit: int would overflow past 2^31 messages
     std::fstream symbols_file;
     string trade_messages = "";
     string prl_messages = "";
@@ -257,7 +257,6 @@ public:
         // Iterate through each message in the payload
         for (size_t i = 0; i < message_count; ++i) {
             total_num_messages_processed++;
-            size_t message_id = total_num_messages_processed;
 
             // Extract the length of the current message
             uint16_t tuple_message_len;
@@ -287,7 +286,7 @@ public:
         // Convert the message type byte to a string
         string message_type(1, message_type_byte);
         // Get the message ID
-        int message_id = total_num_messages_processed;
+        uint64_t message_id = total_num_messages_processed;  // written to the Message ID column
 
         // Process different message types
         if (message_type == "T") {
@@ -299,7 +298,7 @@ public:
             {
 
                 // Construct the message string
-                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + parsed_message.first + "\n";
+                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time) + "," + to_string(message_id) + "," + parsed_message.first + "\n";
                 trade_messages += message_string;
             }
 
@@ -313,7 +312,7 @@ public:
             if (symbols_of_interest_file=="ALL" || std::find(symbols_list.begin(), symbols_list.end(), parsed_message.second) != symbols_list.end())
             {
                 // Construct the message string
-                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time)    + "," + parsed_message.first + "," + bid + "\n";
+                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time)    + "," + to_string(message_id) + "," + parsed_message.first + "," + bid + "\n";
                 prl_messages += message_string;
             }
         } 
@@ -326,7 +325,7 @@ public:
             if (symbols_of_interest_file=="ALL" || std::find(symbols_list.begin(), symbols_list.end(), parsed_message.second) != symbols_list.end())
             {
                 // Construct the message string
-                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time)  + "," + parsed_message.first + "," + ask + "\n";
+                string message_string = to_string(packet_capture_time_in_nanoseconds) + "," + to_string(send_time)  + "," + to_string(message_id) + "," + parsed_message.first + "," + ask + "\n";
 
                 prl_messages += message_string;
             }
