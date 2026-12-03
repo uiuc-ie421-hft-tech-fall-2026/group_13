@@ -228,3 +228,28 @@ Things already found that will need attention:
 11. Wrote `KNOWN_ISSUES.md` (hand-off list for Evan, Will and Xinning) and this file.
 
 **Next:** get the materials in §5 → choose an environment → write the PRL section of the loader format and set `time_index` (§6) → load → query back → Strategy Studio replay.
+
+---
+
+## 7. Lightweight backtester (2026-11-18) — W2, unblocked path
+
+Since Strategy Studio needs a custom vendor-compiled OneTick adapter (per Prof.
+Lariviere) and OneTick access is queued, we built a standalone Python backtester
+so the pipeline produces results **without** OneTick or SS. See `backtester/README.md`
+and `docs/superpowers/specs/2026-11-17-lightweight-backtester-design.md`.
+
+- **Pipeline now:** parsed CSV → `backtester/` → P&L / inventory / chart.
+- **First run** (IEX AAPL, 2026-11-03, 10:00–11:00 ET, Xinning's W1 strategy):
+  −$135 P&L, 10 fills, halted correctly on the −$25 risk limit. The loss is
+  adverse selection under a naive trade-through fill model (no queue position) plus
+  a stuck long that rode to the shutdown flatten. Findings, not a failure.
+- **16 unit tests pass** (`backtester/tests/`).
+
+### Text-tick converter (`tools/csv_to_text_tick.py`)
+Converts our parsed CSVs into Strategy Studio text-tick format (`T` and `P` ticks),
+so the OneTick→FIFO→SS stretch path can feed SS later. Output is **byte-identical**
+to the FIN556 group_01 parser on the Nov 3 data (75,546 book + 37,651 trade ticks,
+monotonic by Message ID). Tested in `tools/test_converter.py`.
+
+**Still open (W2):** fill-model pairing session with Xinning (queue position);
+OneTick load/query-back (W3, gated on access).
