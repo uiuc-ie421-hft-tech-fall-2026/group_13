@@ -122,7 +122,7 @@ Full tables, run commands and raw data: [`server/benchmarks/RESULTS.md`](../../b
   - The all-symbol run reads 41 GB and writes 35.5 GB on one SSD. The reader is busy for the whole run while the workers idle 79–81%.
   - **So parallel writes (see "Next bottleneck") are not worth building:** the disk, not the writer thread, sets the pace.
 - **`mmap` loses badly when the file isn't in memory:**
-  - On the full day, Linux took 95–100 s at every thread count, against 40.6 s with `read()`; Windows took 55.8 s against 40.1 s.
+  - On the full day, Linux took 95–100 s at every thread count, against 40.6 s with `read()`; Windows took 60.9 s against 40.1 s.
   - The single reader thread takes every page fault from disk serially.
   - **So `--io auto` is now `read()` on every platform,** and `mmap` is opt-in for files known to be cached.
 - **Settings that don't help:** 16 MiB batches are no better than the 4 MiB default (Windows full day: 38.7 s vs 40.1 s for ALL, and 18.2 s vs 15.2 s for sym.txt).
@@ -137,7 +137,7 @@ Full tables, run commands and raw data: [`server/benchmarks/RESULTS.md`](../../b
   - Linux: [`bench_linux.csv`](../../benchmarks/bench_linux.csv), using `run_bench.sh` in Docker on WSL2, with the input on the VM's ext4 volume
 - **Earlier runs** (`mt_prototype.csv`, and the sections below) were measured before the Message ID fix and before memory-mapped input existed.
 
-| 1 GB slice | Windows 11 (`--io read`, the Windows default) | Linux (`--io mmap`, the Linux default) |
+| 1 GB slice | Windows 11 (`--io read`, the Windows default) | Linux (`--io mmap`, the Linux default at the time) |
 |---|---|---|
 | **ALL: original `iex_parser`** | 11.73 s ¹ | 7.52 s |
 | ALL: MT, 1 thread | 1.40 s (8.4×) | 1.19 s (6.3×) |
@@ -169,7 +169,7 @@ Full tables, run commands and raw data: [`server/benchmarks/RESULTS.md`](../../b
 **What changed since Nov 16, and what still holds**
 1. **Writing the Message ID column costs about 8% on ALL output** (Linux 0.353 → 0.383 s). That matches the 8.9% bigger output, because ALL runs are writer-bound. The filtered sym.txt run is unaffected, or slightly faster (0.148 → 0.139 s).
 2. **Overall speedup vs the original parser** (which now also writes the column): **about 20× on Linux and about 30× on Windows for ALL; 30× and 27× for sym.txt.**
-3. **`mmap` still wins on Linux** (sym.txt −24%, ALL −4%) **and still loses on Windows** (sym.txt +26% at 8 threads, +71% at 1 thread), so `--io auto` stays as it is.
+3. **On this cached 1 GB file, `mmap` wins on Linux** (sym.txt −24%, ALL −4%). *Superseded in week 4: on the full day, which doesn't fit in memory, `mmap` loses 2.4×, so `auto` is now `read()` everywhere (see "Full-day results").* **and still loses on Windows** (sym.txt +26% at 8 threads, +71% at 1 thread), so `--io auto` stays as it is.
 4. **Threading scales about 3.1× (Linux) to 3.7× (Windows) for ALL** and levels off at 4–8 workers. Then one serial stage becomes the limit:
    - **Windows, `read`, 8 threads:** the reader, busy 0.36 s of a 0.37 s run.
    - **Linux, `mmap`:** the writer, busy for nearly the whole run.

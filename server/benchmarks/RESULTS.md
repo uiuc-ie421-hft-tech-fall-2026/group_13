@@ -37,17 +37,19 @@
 - The original parser was run once per mode; each run takes 5–7 minutes.
 - Raw data: [`bench_fullday_windows.csv`](bench_fullday_windows.csv).
 
-| Workers | All symbols | Peak memory | 5 symbols | Peak memory |
-|---|---|---|---|---|
-| `iex_parser` | 432.3 s | 1,597 MB | 311.0 s | 32 MB |
-| 1 | 62.3 s | 84 MB | 14.1 s | 36 MB |
-| 2 | 41.4 s | 110 MB | **13.9 s** | 46 MB |
-| 4 | 34.1 s | 156 MB | 14.0 s | 63 MB |
-| 8 (default) | 40.1 s ¹ | 231 MB | 15.2 s ¹ | 98 MB |
-| 16 | **33.6 s** | 387 MB | 14.1 s | 168 MB |
-| 8, `--batch-bytes 16777216` | 38.7 s | 744 MB | 18.2 s | 367 MB |
-| 8, `--io mmap` | 55.8 s | 21 GB ² | 36.7 s | 21 GB ² |
-| Plain file read (`measure_disk_read.ps1`) | 14.2 s (2,908 MB/s) | | | |
+Throughput is input size ÷ wall time (41,313 MB). Speedup is relative to `iex_parser` on the same symbol set.
+
+| Workers | All symbols: time | MB/s | Speedup | Peak memory | 5 symbols: time | MB/s | Speedup | Peak memory |
+|---|---|---|---|---|---|---|---|---|
+| `iex_parser` | 432.3 s | 96 | 1.0× | 1,597 MB | 311.0 s | 133 | 1.0× | 32 MB |
+| 1 | 62.3 s | 663 | 6.9× | 84 MB | 14.1 s | 2,927 | 22.0× | 36 MB |
+| 2 | 41.4 s | 998 | 10.4× | 110 MB | **13.9 s** | **2,969** | **22.4×** | 46 MB |
+| 4 | 34.1 s | 1,213 | 12.7× | 156 MB | 14.0 s | 2,957 | 22.3× | 63 MB |
+| 8 (default) | 40.1 s ¹ | 1,031 | 10.8× | 231 MB | 15.2 s ¹ | 2,727 | 20.5× | 98 MB |
+| 16 | **33.6 s** | **1,228** | **12.9×** | 387 MB | 14.1 s | 2,922 | 22.0× | 168 MB |
+| 8, `--batch-bytes 16777216` | 38.7 s | 1,067 | 11.2× | 744 MB | 18.2 s | 2,275 | 17.1× | 367 MB |
+| 8, `--io mmap` (2 runs, mean) | 60.9 s | 678 | 7.1× | 21 GB ² | 37.3 s | 1,106 | 8.3× | 21 GB ² |
+| Plain file read (`measure_disk_read.ps1`) | 14.2 s | 2,908 | | | | | | |
 
 ¹ The 8-thread runs went first, straight after the 7-minute original-parser run, and had the widest spread (10–15%). The 4- and 16-thread figures are probably the fairer measure of the plateau.
 ² With `mmap`, mapped file pages count as the process's memory. They are the OS's file cache, not memory the parser allocates.
@@ -56,14 +58,16 @@
 - MT: 3 runs per configuration, median shown. The original parser was timed once per mode.
 - Raw data: [`bench_fullday_linux.csv`](bench_fullday_linux.csv).
 
-| Configuration | All symbols | 5 symbols |
-|---|---|---|
-| `iex_parser` | 260.2 s | 190.0 s |
-| MT, `read()` (default), 1 thread | | 19.3 s |
-| MT, `read()`, 2 threads | | **18.3 s** |
-| MT, `read()`, 8 threads | **40.6 s** (peak 243 MB) | 18.8 s (peak 94 MB) |
-| MT, `mmap`, 1 / 2 / 4 / 8 / 16 threads | 95.4 / 96.0 / 97.4 / 97.7 / 100.1 s | |
-| Plain file read (`dd`) | 18.1 s (2.3 GB/s) | |
+| Configuration | All symbols: time | MB/s | Speedup | 5 symbols: time | MB/s | Speedup |
+|---|---|---|---|---|---|---|
+| `iex_parser` (1 run) | 260.2 s | 159 | 1.0× | 190.0 s | 217 | 1.0× |
+| MT, `read()` (default), 1 thread | | | | 19.3 s | 2,136 | 9.8× |
+| MT, `read()`, 2 threads | | | | **18.3 s** | **2,264** | **10.4×** |
+| MT, `read()`, 8 threads | **40.6 s** (peak 243 MB) | **1,016** | **6.4×** | 18.8 s (peak 94 MB) | 2,201 | 10.1× |
+| MT, `mmap`, 1 / 2 / 4 / 8 / 16 threads | 95.4 / 96.0 / 97.4 / 97.7 / 100.1 s | 433 → 413 | 2.7× → 2.6× | | | |
+| Plain file read (`dd`) | 18.1 s | 2,281 | | | | |
+
+The Linux sweep was cut short on purpose: the `mmap` runs were plainly limited by the reader, so the 5-symbol `read()` runs at 4 and 16 threads were skipped. The thread counts the plan asks for (1, 2, 4, 8) are all covered on Windows, the same machine as the week 1 baseline.
 
 **`mmap` is 2.4× slower than `read()` on the full day.** With `mmap`, the single reader thread takes every page fault from disk one after another (about 430 MB/s), so adding threads changes nothing. **So `--io auto` now uses `read()` on every platform.** `mmap` only wins when the file is already in memory (the 1 GB slice on Linux: 0.139 vs 0.184 s).
 

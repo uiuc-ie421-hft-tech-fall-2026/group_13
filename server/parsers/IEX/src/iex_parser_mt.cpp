@@ -655,7 +655,7 @@ int main(int argc, char* argv[]) {
     bool use_mmap = false;
     // auto = read() everywhere, chosen by measurement:
     //   Full Nov 3 day (41 GB, larger than RAM, so pages come off disk), all symbols, 8 threads:
-    //     Linux read() 40.6 s vs mmap 97.7 s; Windows read() 40.1 s vs mmap 55.8 s. With mmap,
+    //     Linux read() 40.6 s vs mmap 97.7 s; Windows read() 40.1 s vs mmap 60.9 s. With mmap,
     //     the single reader thread takes every page fault serially (about 430 MB/s), so more
     //     threads don't help.
     //   mmap only wins when the file is already in the page cache: 1 GB slice on Linux, sym.txt,
