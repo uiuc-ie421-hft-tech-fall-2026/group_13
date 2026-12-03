@@ -104,6 +104,8 @@ pair<string, string> parse_price_level_update(const char* payload, size_t /*len*
     memcpy(&timestamp_raw, &payload[2], sizeof(uint64_t));
     memcpy(symbol_raw, &payload[10], sizeof(symbol_raw));
     memcpy(&size, &payload[18], sizeof(uint32_t));
+    // Only the low 4 of the 8 price bytes: correct below $214,748.3648. Kept by decision; no
+    // 2026-11-03 data comes near it (KNOWN_ISSUES E6). validate_output.py rejects negative prices.
     memcpy(&price_raw, &payload[22], sizeof(uint32_t));
 
     // Convert price from raw to double

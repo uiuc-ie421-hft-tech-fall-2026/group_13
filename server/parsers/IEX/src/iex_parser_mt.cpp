@@ -409,6 +409,7 @@ inline bool emit_prl(std::string& o, const char* m, size_t mlen, char side, cons
     if (!symbol_wanted(ctx, sym)) return false;   // filter BEFORE formatting
     const uint64_t ts_raw = load_le<uint64_t>(m + 2);
     const uint32_t size = load_le<uint32_t>(m + 18);
+    // Low 4 of the 8 price bytes, as decode_messages.cpp does (KNOWN_ISSUES E6, kept by decision).
     const int32_t price_raw = load_le<int32_t>(m + 22);
     const double price = price_raw * 1e-4;
 
