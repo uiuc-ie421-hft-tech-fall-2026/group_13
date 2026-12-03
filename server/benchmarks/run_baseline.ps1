@@ -6,7 +6,7 @@
   Runs the parser -Runs times (plus an optional discarded warm-up run) and records, per run:
     wall time   - Stopwatch around the whole process
     CPU time    - Process.TotalProcessorTime (user + kernel)
-    peak memory - Process.PeakWorkingSet64, polled every 100 ms while it runs
+    peak memory - Process.PeakWorkingSet64, polled every ~10 ms while it runs
     output rows - lines in <prefix>_trd.csv + <prefix>_prl.csv minus the 2 header lines
   and derives MB/s (input bytes / wall, MB = 10^6 bytes), msgs/s (output rows / wall),
   packets/s (if -Packets is given, e.g. from `capinfos -c`), and CPU% (CPU / wall).
@@ -17,6 +17,11 @@
 .EXAMPLE
   .\run_baseline.ps1 -Exe ..\parsers\IEX\src\iex_parser.exe -Build O2 `
       -InputPcap C:\data\slice_1gb.pcap -Symbols ALL -Packets 9500000 -Runs 3 -Warmup
+
+.EXAMPLE
+  # Multithreaded parser: extra flags go in -ExtraArgs and are recorded in the note column
+  .\run_baseline.ps1 -Exe ..\parsers\IEX\src\iex_parser_mt.exe -Build MT-O2 `
+      -InputPcap C:\data\slice_1gb.pcap -Symbols ALL -ExtraArgs "--threads 8" -Csv .\mt_prototype.csv -Runs 3 -Warmup
 #>
 param(
     [Parameter(Mandatory)] [string] $Exe,
@@ -30,7 +35,8 @@ param(
     [string] $Csv = (Join-Path $PSScriptRoot "baseline.csv"),
     [string] $Note = "",
     [switch] $KeepOutput,                               # keep the parsed CSVs of the last run
-    [string] $MsysBin = "C:\msys64\ucrt64\bin"          # parser needs MSYS2 runtime DLLs
+    [string] $MsysBin = "C:\msys64\ucrt64\bin",         # parser needs MSYS2 runtime DLLs
+    [string] $ExtraArgs = ""                            # appended to the parser command line, e.g. "--threads 8"
 )
 
 $ErrorActionPreference = "Stop"
@@ -70,13 +76,18 @@ function Invoke-OneRun([int] $i, [bool] $record) {
     $stderr = Join-Path $OutDir "stderr.txt"
 
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $p = Start-Process -FilePath $Exe -ArgumentList "`"$InputPcap`"", "`"$prefix`"", "`"$Symbols`"" `
+    $argList = @("`"$InputPcap`"", "`"$prefix`"", "`"$Symbols`"")
+    if ($ExtraArgs) { $argList += $ExtraArgs }
+    $p = Start-Process -FilePath $Exe -ArgumentList $argList `
             -NoNewWindow -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
     $null = $p.Handle            # keep the handle open so CPU time / exit code survive exit
     $peak = 0L
     while (-not $p.HasExited) {
         try { $p.Refresh(); if ($p.PeakWorkingSet64 -gt $peak) { $peak = $p.PeakWorkingSet64 } } catch {}
-        Start-Sleep -Milliseconds 100
+        # Wait on the process itself instead of sleeping: returns as soon as it exits, so the
+        # stopwatch isn't inflated by up to one poll interval. A fixed 100 ms sleep added up to
+        # 0.1 s, which is noise for a 10 s run but up to 30% of a 0.35 s MT run.
+        [void]$p.WaitForExit(10)
     }
     $p.WaitForExit()
     $sw.Stop()
@@ -109,7 +120,7 @@ function Invoke-OneRun([int] $i, [bool] $record) {
         mb_per_s     = [math]::Round(($inputBytes / 1e6) / $wall, 1)
         msgs_per_s   = [math]::Round($rows / $wall, 0)
         pkts_per_s   = if ($Packets -gt 0) { [math]::Round($Packets / $wall, 0) } else { "" }
-        note         = $Note
+        note         = ("$Note $ExtraArgs").Trim()
     }
     if ($p.ExitCode -ne 0) { Write-Warning "Parser exited with $($p.ExitCode); see $stderr" }
     return $row

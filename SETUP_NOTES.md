@@ -100,12 +100,12 @@ $ws = "C:\Program Files\Wireshark"
 - **OneTick** (`ascii_loader_daily.exe` and the server) and **Strategy Studio** are Linux x86_64 only and need the Vagrant VMs or a Linux box.
 - **`client/OMD/.../one_tick_config.txt`** hardcodes `/home/vagrant/oneTickClient/OMD`.
 
-## 8. Known parser quirks (documented, *not* fixed, so the baseline stays the original code)
+## 8. Known parser quirks (documented, *not* fixed unless marked, so the baseline stays the original code)
 
-- **⚠ Header/data column mismatch, which affects OneTick loading.**
-  - Both CSV headers include `Message ID`, but data rows never contain it: `message_id` is computed at lines 260 and 290 and never written, hence the "unused variable" warning. Trade rows have 9 fields under a 10-column header, and price-level rows have 10 under an 11-column header.
-  - `server/dataloaders/format.cfg` has `symbol_index=5`. In the current output the symbol is at index **4**, so OneTick would key on Size/Price.
-  - The older `dataloaders/example_data/*.csv` *do* contain Message ID, so this regressed after those files were generated.
+- **✅ FIXED (Nov 28): header/data column mismatch, which broke OneTick loading** (KNOWN_ISSUES E1).
+  - **The bug:** both CSV headers include `Message ID`, but the data rows never contained it. `message_id` was computed and never written, hence the "unused variable" warning. Trade rows had 9 fields under a 10-column header, and price-level rows 10 under an 11-column header. `server/dataloaders/format.cfg` has `symbol_index=5`, but the symbol sat at index **4**, so OneTick would key on Size/Price. The older `dataloaders/example_data/*.csv` *do* contain Message ID, so this was a regression.
+  - **The fix:** `iex_parser`, `iex_parser_split` and `iex_parser_mt` all write `Message ID` after `Send Time` again: the 1-based running count of IEX messages in the file, all types, the same values as the 2023 example data. Every row now has the header's field count, and `symbol_index=5` is correct with no change to `format.cfg`. The counter is now 64-bit; `int` overflowed past 2^31 messages.
+  - **Note:** the ID counts messages *within one input file*. Two files from the same day (for example two time-window slices) both start at 1. If OneTick needs IDs unique across a whole day, parse the whole day as one file, or switch to IEX's own message sequence number.
 - **Capture clock is about 37 s ahead of IEX send time** in the Nov 3 2026 capture. This matches the TAI–UTC offset, so the capture host was probably on TAI. Confirm with the data source before relying on "Packet Capture Time".
 - **Output buffered in memory:** output rows are kept in a `std::string` and only written every 10M packets ([iex_parser.cpp:156-167](server/parsers/IEX/src/iex_parser.cpp)), so peak memory grows with output volume.
 - **Timestamp precision lost:** capture time is computed as a `double` ([line 209](server/parsers/IEX/src/iex_parser.cpp)), which loses nanosecond precision. The nanosecond value at line 210 is built from microseconds anyway.
@@ -114,3 +114,58 @@ $ws = "C:\Program Files\Wireshark"
 - **Coarse built-in timer:** it uses `time()` (1 s resolution). Use `server/benchmarks/run_baseline.ps1` for real timing.
 - **`exit(0)` inside `parse()`,** so destructors and cleanup after the parse loop never run.
 - **Per-packet copies:** a fresh `std::vector` is allocated for every packet and message (lines 222, 236, 252, 268). See the profile in BASELINE.md.
+
+## 9. Multithreaded parser `iex_parser_mt` (week 2, branch `evan/week2-mt-parser`)
+
+Design and results: [`server/parsers/IEX/THREADING_DESIGN.md`](server/parsers/IEX/THREADING_DESIGN.md).
+
+```powershell
+$env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
+cd server\parsers\IEX\src
+mingw32-make mt                     # -> iex_parser_mt.exe   (Linux/VM: make mt -> iex_parser_mt.out)
+mingw32-make mt-native              # -O3 -march=native -flto: tuned to THIS machine's CPU
+mingw32-make pgo PGO_TRAIN=C:/MyData/Claude/market_data_11_3_26/converted/slice_1gb.pcap   # + profile-guided
+iex_parser_mt.exe <input.pcap> <output_prefix> <ALL | symbols.txt> [--threads N] [--batch-bytes B] [--pool P] [--io auto|mmap|read] [--cpus LIST] [--orig-decode]
+```
+
+- **Same positional arguments, same output files, byte-identical output** to `iex_parser.exe`.
+- **`--threads N`:** decode worker threads. The default is `min(8, hardware threads)`, where throughput peaked. There is also one reader thread and one writer thread.
+- **`--batch-bytes B`:** input bytes per batch (default 4 MiB). Tiny values (e.g. `64`) are only for testing the reorder logic.
+- **`--pool P`:** batch buffers in flight (default `2N+4`). This caps memory at about P × (batch + its output).
+- **`--orig-decode`:** formats rows with the original `decode_messages.cpp` functions. The output is the same, but it doesn't scale (see below). It's kept for comparison only.
+- **What it prints at the end:**
+  - packets, IEX messages, rows and IEX sequence gaps
+  - wall time and MB/s
+  - per thread, busy vs. queue-wait seconds
+- **Unlike the baseline, it rejects bad input up front:**
+  - pcapng
+  - nanosecond pcap
+  - a link type other than Ethernet
+  - a truncated final record, which it drops with a warning
+- **It exits 1 with a message on a corrupt packet,** where the baseline aborts with `terminate`.
+- **Equivalence check:** `server\benchmarks\compare_outputs.ps1 -A <prefixA> -B <prefixB> [-IncludeIndex]`. It compares SHA-256 hashes and shows the first differing line. It exits 0 when the outputs are identical.
+- **`--io`:** `auto` (the default) memory-maps the input on Linux and uses `read()` on Windows; each was faster on its platform. Pipes always use `read()`.
+- **`--cpus LIST`:** pins the reader, the writer, then the workers to the listed CPUs, for example `--cpus 2-11`.
+- **The summary also prints `Peak RSS`.** With `mmap`, that figure includes the mapped file's pages.
+- **Benchmarks:**
+  - Windows: `run_baseline.ps1 ... -ExtraArgs "--threads 8" -Csv .\mt_prototype.csv`.
+  - Linux: `bash server/benchmarks/run_bench.sh -e <exe> -i <pcap> -a "--threads 8" [-C for cold cache]`.
+- **Running on the target Linux box:** [`server/parsers/IEX/LINUX_BOX_RUNBOOK.md`](server/parsers/IEX/LINUX_BOX_RUNBOOK.md).
+- **ThreadSanitizer:** **Linux only.** Neither MinGW gcc nor clang supports `-fsanitize=thread` on Windows. From Windows, use Docker Desktop:
+  ```powershell
+  docker pull gcc:13          # once, about 2 GB
+  docker run --rm --security-opt seccomp=unconfined `
+    -v C:\MyData\Claude\group_02_project-fork:/work `
+    -v C:\MyData\Claude\market_data_11_3_26\converted:/data:ro `
+    gcc:13 bash /work/server/tests/run_tsan.sh /data/slice_10k.pcap
+  ```
+  It prints `TSan: 19/19 runs clean` and exits 0 when no races are found. On Linux or in the VM, run `bash server/tests/run_tsan.sh <small.pcap>`.
+
+Problems hit in week 2:
+
+| # | Symptom | Cause | Fix |
+|---|---|---|---|
+| 10 | With the original decode functions, **more threads made parsing slower** (on battery, 16 threads: 82 s vs 11.5 s for 1 thread on the 1 GB slice; on AC, 8 threads: 28.2 s vs 7.0 s), while queue wait stayed under 0.1% | Workers serialised on C runtime locks in the decode path. Most likely: `std::to_string(double)` on MinGW goes through `vsnprintf` → `__pformat` → `__gdtoa`, whose big-integer allocator takes a **process-wide lock**. Each message also made several short-lived heap strings, which contend on the heap lock. | The MT parser formats with `std::to_chars` (lock-free, no allocation) directly into per-batch buffers, and checks the symbol filter *before* formatting. The output is still byte-identical, verified by hash. `--orig-decode` keeps the old path for comparison. |
+| 11 | In a PowerShell test loop, `& exe ... @extra` printed the usage text | `$extra = if (...) { @("--orig-decode") } else { @() }`: a PowerShell `if` expression unrolls a one-element array into a plain string, and splatting a string doesn't pass it as one argument | Force an array, `$extra = @(if (...) { "--orig-decode" })`, or pass the flag literally. This was a test-script bug only; the parser was fine. |
+| 12 | TSan build aborts at startup in most runs: `FATAL: ThreadSanitizer: unexpected memory mapping` | gcc 13's TSan can't cope with the high mmap address randomization of 6.6+ kernels (WSL2 uses 6.6) | Run the binary under `setarch $(uname -m) -R` (ASLR off). In Docker this needs `--security-opt seccomp=unconfined`, or `setarch` fails with "Operation not permitted". `run_tsan.sh` does both. |
+| 13 | On Linux, a run with `sym.txt` writes **no rows**, silently | git's `core.autocrlf=true` checks `sym.txt` out with CRLF. Windows text-mode streams strip the `\r`; Linux keeps it, so the symbols become `"AAPL\r"`. This affects the original `iex_parser` too, including in the Vagrant VM, which shares the Windows folder. | `iex_parser_mt` strips a trailing `\r`. Proper fix: `.gitattributes` with `*.txt text eol=lf`, plus the same strip in `iex_parser.cpp`. |

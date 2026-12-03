@@ -55,8 +55,10 @@ string convert_trade_sale_condition_to_string(char sale_condition_flags) {
     return sale_condition_string;
 }
 
-// Function to parse a trade report message
-pair<string, string> parse_trade_report_message(const vector<char>& payload) {
+// Function to parse a trade report message.
+// Pointer overload: lets the multithreaded parser decode straight out of its batch buffer
+// without copying each message into a vector. The vector version below forwards here.
+pair<string, string> parse_trade_report_message(const char* payload, size_t /*len*/) {
     char sale_condition_flags;
     unsigned long long timestamp_raw;
     char symbol_raw[8];
@@ -89,8 +91,8 @@ pair<string, string> parse_trade_report_message(const vector<char>& payload) {
     return make_pair(parsed_string, symbol);
 }
 
-// Function to parse a price level update message
-pair<string, string> parse_price_level_update(const vector<char>& payload) {
+// Function to parse a price level update message (pointer overload; see above)
+pair<string, string> parse_price_level_update(const char* payload, size_t /*len*/) {
     char event_flags;
     uint64_t timestamp_raw;
     char symbol_raw[8];
@@ -135,6 +137,15 @@ pair<string, string> parse_price_level_update(const vector<char>& payload) {
         logger.write("Error: Invalid event flag encountered in price level update message");
         return make_pair("", "");
     }
+}
+
+// vector<char> versions used by iex_parser.cpp / iex_parser_split.cpp. Behaviour unchanged.
+pair<string, string> parse_trade_report_message(const vector<char>& payload) {
+    return parse_trade_report_message(payload.data(), payload.size());
+}
+
+pair<string, string> parse_price_level_update(const vector<char>& payload) {
+    return parse_price_level_update(payload.data(), payload.size());
 }
 
 // If you want to parse a different message type, you can add a new function here
