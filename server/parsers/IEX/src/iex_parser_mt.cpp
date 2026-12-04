@@ -550,8 +550,9 @@ struct Options {
                  "  --threads N      decode worker threads (default: min(8, hardware threads))\n"
                  "  --batch-bytes B  input bytes per batch (default 4194304)\n"
                  "  --pool P         Batch objects in flight (default 2*N+4, minimum N+2)\n"
-                 "  --io MODE        auto (default): mmap on Linux (read() for pipes), read() on Windows;\n"
-                 "                   mmap: map or fail; read: always read() into batch buffers\n"
+                 "  --io MODE        auto (default) or read: read() into batch buffers.\n"
+                 "                   mmap: memory-map the file; faster only if it is already in the\n"
+                 "                   page cache, much slower if not (e.g. a new or larger-than-RAM file)\n"
                  "  --cpus LIST      pin threads to CPUs, e.g. 2-11 or 0,2,4-7: reader gets the 1st,\n"
                  "                   writer the 2nd, workers the rest (the list wraps if short)\n"
                  "  --orig-decode    format with the original decode_messages.cpp functions\n"
@@ -652,15 +653,14 @@ int main(int argc, char* argv[]) {
     plat::MappedFile mapped;
     std::FILE* in = nullptr;
     bool use_mmap = false;
-    // auto = mmap on Linux, read() on Windows, chosen by measurement on the 1 GB slice:
-    //   Linux (WSL2 kernel 6.6), sym.txt, best: mmap 0.148 s vs read 0.180 s; mmap also wins for ALL.
-    //   Windows 11, sym.txt, 8 threads: mmap 0.37 s vs read 0.28 s. Windows maps file pages
-    //   one fault at a time (Linux faults around 16 pages), and the reader takes all the faults.
-#ifdef _WIN32
+    // auto = read() everywhere, chosen by measurement:
+    //   Full Nov 3 day (41 GB, larger than RAM, so pages come off disk), all symbols, 8 threads:
+    //     Linux read() 40.6 s vs mmap 97.7 s; Windows read() 40.1 s vs mmap 60.9 s. With mmap,
+    //     the single reader thread takes every page fault serially (about 430 MB/s), so more
+    //     threads don't help.
+    //   mmap only wins when the file is already in the page cache: 1 GB slice on Linux, sym.txt,
+    //     0.139 s vs 0.184 s. A new capture usually isn't cached, so --io mmap stays opt-in.
     const bool auto_mmap = false;
-#else
-    const bool auto_mmap = true;
-#endif
     if (opt.io == "mmap" || (opt.io == "auto" && auto_mmap)) {
         std::string why;
         use_mmap = mapped.open(opt.input, why);

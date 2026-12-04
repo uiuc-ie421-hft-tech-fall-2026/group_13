@@ -28,7 +28,7 @@
 - **Reader (main thread):**
   - It checks the pcap magic and link type.
   - With `--io read`, it `fread`s about 4 MiB at a time and walks the 16-byte record headers to cut at the last complete record. The partial tail, less than one packet, carries over to the next batch.
-  - With `--io mmap` (the Linux default), it walks the headers of the memory-mapped file, and a batch is just a range of the mapping. See "Linux target" below.
+  - With `--io mmap`, it walks the headers of the memory-mapped file, and a batch is just a range of the mapping. This is opt-in: `read()` is the default everywhere (see "Full-day results"). See "Linux target" below.
   - It numbers each batch (`seq`).
   - It never decodes.
 - **Workers (N):** each one decodes a whole batch into **that batch's own** `trd`/`prl` strings. They walk the buffer with pointers, so nothing is copied per packet or per message.
@@ -107,6 +107,26 @@
 - **A record shorter than 42 bytes is skipped.** The baseline desyncs on one.
 - **A truncated final record is dropped with a warning.** The baseline decodes the zero-padded record.
 
+## Full-day results (week 4: 2026-11-03, 41.3 GB, 303M packets)
+Full tables, run commands and raw data: [`server/benchmarks/RESULTS.md`](../../benchmarks/RESULTS.md).
+
+| | Windows | Linux (Docker) |
+|---|---|---|
+| All symbols: `iex_parser` → `iex_parser_mt` | 432.3 s → **33.6 s** (16 thr) / 40.1 s (8 thr): **12.9×** / 10.8× | 260.2 s → **40.6 s** (8 thr, `read`): **6.4×** |
+| 5 symbols | 311.0 s → **13.9 s**: **22.4×** | 190.0 s → **18.3 s**: **10.4×** |
+| Plain read of the file | 14.2 s | 18.1 s |
+
+- **Correctness:** byte-identical to `iex_parser` on both platforms, for both symbol sets. `validate_output.py` passes on all 359.6M rows. 0 IEX sequence gaps.
+- **The disk is the limit:**
+  - The 5-symbol run takes as long as simply reading the file.
+  - The all-symbol run reads 41 GB and writes 35.5 GB on one SSD. The reader is busy for the whole run while the workers idle 79–81%.
+  - **So parallel writes (see "Next bottleneck") are not worth building:** the disk, not the writer thread, sets the pace.
+- **`mmap` loses badly when the file isn't in memory:**
+  - On the full day, Linux took 95–100 s at every thread count, against 40.6 s with `read()`; Windows took 60.9 s against 40.1 s.
+  - The single reader thread takes every page fault from disk serially.
+  - **So `--io auto` is now `read()` on every platform,** and `mmap` is opt-in for files known to be cached.
+- **Settings that don't help:** 16 MiB batches are no better than the 4 MiB default (Windows full day: 38.7 s vs 40.1 s for ALL, and 18.2 s vs 15.2 s for sym.txt).
+
 ## Current results (Nov 28 2026, code `b108d9e`, includes the Message ID column)
 **How these were measured:**
 - Same laptop, **on AC power**: on Windows the battery was charging from 20% to 25%.
@@ -117,7 +137,7 @@
   - Linux: [`bench_linux.csv`](../../benchmarks/bench_linux.csv), using `run_bench.sh` in Docker on WSL2, with the input on the VM's ext4 volume
 - **Earlier runs** (`mt_prototype.csv`, and the sections below) were measured before the Message ID fix and before memory-mapped input existed.
 
-| 1 GB slice | Windows 11 (`--io read`, the Windows default) | Linux (`--io mmap`, the Linux default) |
+| 1 GB slice | Windows 11 (`--io read`, the Windows default) | Linux (`--io mmap`, the Linux default at the time) |
 |---|---|---|
 | **ALL: original `iex_parser`** | 11.73 s ¹ | 7.52 s |
 | ALL: MT, 1 thread | 1.40 s (8.4×) | 1.19 s (6.3×) |
@@ -149,7 +169,7 @@
 **What changed since Nov 16, and what still holds**
 1. **Writing the Message ID column costs about 8% on ALL output** (Linux 0.353 → 0.383 s). That matches the 8.9% bigger output, because ALL runs are writer-bound. The filtered sym.txt run is unaffected, or slightly faster (0.148 → 0.139 s).
 2. **Overall speedup vs the original parser** (which now also writes the column): **about 20× on Linux and about 30× on Windows for ALL; 30× and 27× for sym.txt.**
-3. **`mmap` still wins on Linux** (sym.txt −24%, ALL −4%) **and still loses on Windows** (sym.txt +26% at 8 threads, +71% at 1 thread), so `--io auto` stays as it is.
+3. **On this cached 1 GB file, `mmap` wins on Linux** (sym.txt −24%, ALL −4%). *Superseded in week 4: on the full day, which doesn't fit in memory, `mmap` loses 2.4×, so `auto` is now `read()` everywhere (see "Full-day results").* **and still loses on Windows** (sym.txt +26% at 8 threads, +71% at 1 thread), so `--io auto` stays as it is.
 4. **Threading scales about 3.1× (Linux) to 3.7× (Windows) for ALL** and levels off at 4–8 workers. Then one serial stage becomes the limit:
    - **Windows, `read`, 8 threads:** the reader, busy 0.36 s of a 0.37 s run.
    - **Linux, `mmap`:** the writer, busy for nearly the whole run.
@@ -216,7 +236,7 @@ The end goal is **offline parsing on a dedicated Linux box built for HFT workloa
 
 | Option | What it does |
 |---|---|
-| `--io auto` (default) | `mmap` on Linux and `read()` on Windows, each chosen by measurement. Pipes such as `/dev/stdin` always use `read()`. |
+| `--io auto` (default) | `read()` on every platform since week 4. Before that it was `mmap` on Linux, but that lost 2.4× on the full day; see "Full-day results". |
 | `--io mmap` | Maps the whole file read-only with `MADV_SEQUENTIAL`, plus `MADV_WILLNEED` readahead 8 batches ahead. A batch is just a range of the mapping, so **the reader only walks record headers and copies nothing.** |
 | `--cpus 2-11` | Pins the reader to the first CPU in the list, the writer to the second, and workers to the rest, wrapping round if the list is short. Use it with the box's isolated cores. |
 | `make mt-native` | `-O3 -march=native -flto=auto`. Build it *on* the box. |
@@ -247,6 +267,7 @@ These are a stand-in until the real box is available: the same Core Ultra 7 155H
 ### Next bottleneck: the writer (ALL output)
 - **The fix would be parallel positional writes.** The writer keeps assigning each batch its file offset in sequence order, which is cheap. A few writer threads then `pwrite` batches at their offsets in parallel. The output stays byte-identical.
 - **Only worth it if full ALL-symbol output is the main use.** For a full day with ALL, that's about 32 GB of CSV, so the box's NVMe write speed will cap the run anyway once the page cache's dirty limit fills. **Measure on the box first**, cold cache, full-day file.
+- **Decision (week 4): not built.** On the full day the disk is the limit, not the writer thread (see "Full-day results"). Revisit only if the box's disks are much faster than its single-thread write rate.
 
 ## Open issues
 - **Fixed: `Message ID` header/data mismatch** (SETUP_NOTES §8, KNOWN_ISSUES E1). All three parsers now write the column. See "Message ID" above.

@@ -5,3 +5,6 @@
 *.sh                        text eol=lf
 Makefile                    text eol=lf
 server/parsers/IEX/sym.txt  text eol=lf
+
+# Sample parser output: keep the exact bytes the parser writes (LF), so samples can be compared with cmp.
+server/dataloaders/example_data/iex_20261103/*.csv  -text

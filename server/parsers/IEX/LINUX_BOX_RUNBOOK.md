@@ -71,9 +71,13 @@ done
    - `--cpus` order: reader, writer, then workers.
    - Use cores from `/sys/devices/system/cpu/isolated` on the NUMA node that's closest to the NVMe (`cat /sys/block/nvme0n1/device/numa_node`).
    - Pinning mostly cuts run-to-run variation; compare the spread, not just the median.
-3. **Batch size:** try `--batch-bytes` 1, 4 (the default), 16 and 64 MiB. Bigger batches mean fewer hand-offs but more memory, which is about `pool × (batch + its output)`.
-4. **The `performance` CPU governor** (`cpupower frequency-set -g performance`), if the box isn't already set up that way.
-5. **If ALL-symbol runs are writer-bound** (the parser's summary shows `writer` busy ≈ wall): that is where parallel positional writes would help (THREADING_DESIGN.md, "Next bottleneck"). Compare the writer's busy time with the cold-cache NVMe write speed first. If the disk is the limit, more writer threads won't help.
+3. **Input mode:** the default is `read()`.
+   - Only switch to `--io mmap` if the sweep shows it's faster *on a cold run*.
+   - On the laptop, `mmap` was 2.4× slower on the full day, because the file came from disk, but faster when the file was already cached.
+   - A box with much more RAM than the capture, or a capture parsed right after copying, may behave differently.
+4. **Batch size:** try `--batch-bytes` 1, 4 (the default), 16 and 64 MiB. Bigger batches mean fewer hand-offs but more memory, which is about `pool × (batch + its output)`.
+5. **The `performance` CPU governor** (`cpupower frequency-set -g performance`), if the box isn't already set up that way.
+6. **If ALL-symbol runs are writer-bound** (the parser's summary shows `writer` busy ≈ wall): that is where parallel positional writes would help (THREADING_DESIGN.md, "Next bottleneck"). Compare the writer's busy time with the cold-cache NVMe write speed first. If the disk is the limit, more writer threads won't help.
 
 ## 6. What to send back
 - `box_specs.txt`
