@@ -61,9 +61,13 @@ def parse_line(line: str):
         raise ValueError(f"short text-tick line: {line!r}")
     rtype = f[3]
     if rtype == "T":                       # COLLECTION,SOURCE,SEQ,T,IEX,PRICE,SIZE
+        if len(f) < 7:                     # guard before indexing, so a truncated
+            raise ValueError(f"short trade line: {line!r}")   # line is ValueError,
         return TradeTick(ns_from_str(f[0]), ns_from_str(f[1]), int(f[2]),
                          float(f[5]), int(f[6]))
     if rtype == "P":                       # ...,P,IEX,SIDE,PRICE,SIZE,,,,IS_PARTIAL
+        if len(f) < 12:                    # not an IndexError from f[11] below.
+            raise ValueError(f"short book line: {line!r}")
         is_ask = 1 if int(f[5]) == 2 else 0
         return BookTick(ns_from_str(f[0]), ns_from_str(f[1]), int(f[2]),
                         is_ask, float(f[6]), int(f[7]), int(f[11]))

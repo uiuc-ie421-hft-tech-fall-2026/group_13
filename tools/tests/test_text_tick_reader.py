@@ -59,6 +59,20 @@ def test_unknown_record_raises():
         pass
 
 
+def test_short_lines_raise_valueerror_not_indexerror():
+    """A truncated T or P line must be a ValueError (junk), not an IndexError from
+    indexing past the end -- the error contract test_unknown_record_raises relies on."""
+    for junk in (
+        "2026-11-03 13:00:25.000000000,2026-11-03 13:00:25.000000000,5,P,IEX,2,100.0",  # P, 7 fields
+        "2026-11-03 13:00:25.000000000,2026-11-03 13:00:25.000000000,5,T,IEX",           # T, 5 fields
+    ):
+        try:
+            parse_line(junk)
+            assert False, f"expected ValueError for {junk!r}"
+        except ValueError:
+            pass
+
+
 # ---- timestamp round-trip ---------------------------------------------------
 def test_ns_roundtrip():
     for ns in (1793710825443008719, 1_000_000_000, 1_000_000_007, 0, 1793711341530621647):

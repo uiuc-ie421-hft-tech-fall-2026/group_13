@@ -104,11 +104,15 @@ def run_demo(trd_csv: str, prl_csv: str):
 
     def producer():
         t0 = time.perf_counter()
-        with open(fifo, "w") as w:
-            for ln in lines:
-                w.write(ln + "\n")
-        pstats["elapsed"] = time.perf_counter() - t0
-        pstats["written"] = len(lines)
+        try:
+            with open(fifo, "w") as w:
+                for ln in lines:
+                    w.write(ln + "\n")
+            pstats["written"] = len(lines)
+        except Exception as e:                 # surface it instead of dying silently
+            pstats["error"] = repr(e)          # (and the `with` still closes the write
+        finally:                               # end, so the consumer unblocks on EOF)
+            pstats["elapsed"] = time.perf_counter() - t0
 
     th = threading.Thread(target=producer, daemon=True)
     th.start()
@@ -121,19 +125,27 @@ def run_demo(trd_csv: str, prl_csv: str):
             rfh, src_snaps, CHECKPOINT_EVERY)
     c_elapsed = time.perf_counter() - t0
     th.join()
+    if pstats.get("error"):                    # don't report a false pass over a
+        raise RuntimeError(f"producer thread failed: {pstats['error']}")  # half-fed stream
     rep_final = book_snapshot(reader.book)
     shutil.rmtree(fifo_dir, ignore_errors=True)
 
     # ---- reconcile ------------------------------------------------------------
-    mismatches = sum(1 for s, r in zip(src_snaps, rep_snaps)
-                     if s[0] != r[0] or s[1] != r[1])
+    # Count over the FULL source checkpoint list: a replay checkpoint that is
+    # missing (consumer produced fewer than source) counts as a mismatch, so a
+    # short/truncated stream can't hide behind zip() stopping at the shorter list.
+    mismatches = sum(1 for k in range(len(src_snaps))
+                     if k >= len(rep_snaps)
+                     or src_snaps[k][0] != rep_snaps[k][0]
+                     or src_snaps[k][1] != rep_snaps[k][1])
     final_ok = src_final[0] == rep_final[0] and src_final[1] == rep_final[1]
 
     stats = {
         "n_lines": n_lines, "n_prl": n_prl, "n_trd": n_trd,
         "produced": pstats.get("written"), "consumed": n_consumed,
         "p_elapsed": pstats.get("elapsed", 0.0), "c_elapsed": c_elapsed,
-        "checkpoints": len(rep_snaps), "mismatches": mismatches,
+        "checkpoints": len(src_snaps), "rep_checkpoints": len(rep_snaps),
+        "mismatches": mismatches,
         "seq_monotonic": seq_monotonic, "final_ok": final_ok,
     }
     return stats, chart
@@ -150,7 +162,13 @@ def report(s: dict):
     print(f"  consumed      {s['consumed']:,} lines in {s['c_elapsed']*1000:,.0f} ms"
           f"  ({rate_str} ticks/sec)")
     print(f"  integrity     produced == consumed: {ok(s['produced'] == s['consumed'])}")
-    print(f"  ordering      seq monotonic non-decreasing: {ok(s['seq_monotonic'])}")
+    print(f"  completeness  replay checkpoints == source: "
+          f"{ok(s.get('rep_checkpoints', s['checkpoints']) == s['checkpoints'])} "
+          f"({s.get('rep_checkpoints', s['checkpoints'])}/{s['checkpoints']})")
+    # Note: the feed is pre-sorted by the producer and a FIFO preserves line order,
+    # so this is a transport sanity check (did anything arrive out of seq order),
+    # not a claim about reordering fidelity.
+    print(f"  ordering      feed arrives in seq order over FIFO: {ok(s['seq_monotonic'])}")
     print(f"  checkpoints   book@replay == book@source: "
           f"{s['checkpoints'] - s['mismatches']}/{s['checkpoints']}")
     print(f"  final book    replay == source: {ok(s['final_ok'])}")
@@ -167,6 +185,11 @@ def report(s: dict):
 def chart_reconciliation(chart, out_png, s):
     if not chart:
         print("no checkpoints to chart"); return
+    # Drop any checkpoint with a one-sided/empty book (best_bid/ask is None there),
+    # which matplotlib can't plot; chart only the fully two-sided snapshots.
+    chart = [c for c in chart if all(v is not None for v in c[1:5])]
+    if not chart:
+        print("no two-sided checkpoints to chart"); return
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
