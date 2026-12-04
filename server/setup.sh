@@ -29,7 +29,10 @@ echo "Running OneTick setup script"
 $INSTALL_DIR/one_market_data/one_tick/setup/setup.pl
 
 # Check for the license zip file
-LICENSE_ZIP="onetickdb.zip"
+# NOTE: the license lives on the prof's dropbox as onetick.zip (NetID/Shibboleth-gated)
+# at downloads/onetick/onetick.zip -- NOT onetickdb.zip, which 404s. Older notes had
+# the wrong name; keep this in sync with the actual file.
+LICENSE_ZIP="onetick.zip"
 if [ -f "${LICENSE_ZIP}" ]; then
     echo "License zip file found. Proceeding with extraction..." | tee -a "${LOG_FILE}"
     # Extract the license files into the installation directory's client_data/config

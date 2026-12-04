@@ -1,20 +1,35 @@
 date 0 99999999
 
+# ---------------------------------------------------------------------------
+# OneTick ASCII-loader field map for our parsed IEX CSVs.
+#
+# Column order (0-indexed) of the CURRENT parser output — note Message ID at
+# index 2, which shifts every later column by one vs. the pre-E1 layout:
+#   TRD: 0 PktCap, 1 Send, 2 MsgID, 3 RawTs, 4 TickType, 5 Symbol,
+#        6 Size, 7 Price, 8 TradeID, 9 SaleCondition
+#   PRL: 0 PktCap, 1 Send, 2 MsgID, 3 RawTs, 4 TickType, 5 Symbol,
+#        6 Price, 7 Size, 8 RecordType, 9 Flag, 10 ASK
+# Tick Type (column 4) selects the block: "T" -> trades, "PRL" -> price levels.
+# `get N` reads column N; keep these indices in lockstep with the CSV header.
+# test_format_schema.py asserts exactly that, so this can't silently drift again.
+# ---------------------------------------------------------------------------
+
 type T = ( value_eq 4 T )
 field COLLECTION_TIME   nsectime      = ( get 0 )
-field SEND_TIME         nsectime      = ( get 1 ) 
-field TRADE_ID          string[64]    = ( get 8 )
+field SEND_TIME         nsectime      = ( get 1 )
+field MESSAGE_ID        long          = ( get 2 )
 field PRICE             double        = ( if ( exists 7 ) ( get 7 ) ( nan ) )
 field SIZE              long          = ( get 6 )
+field TRADE_ID          string[64]    = ( get 8 )
 
-
-# type PRL = ( value_eq 3 PRL )
-# field COLLECTION_TIME nsectime 2  = ( get 0 )
-# field SEND_TIME nsectime 1 = ( get 1 )
-# field BUY_SELL_FLAG int 10        = ( get 9 )
-# field[k] PRICE         double 6     = ( if ( exists 5 ) ( get 5 ) ( nan ) )
-# field SIZE          long  7      = ( get 6 )
-# field RECORD_TYPE   string[1] 8        = ( get 7 )
-# field EVENT_FLAG    int 9        = ( get 8 )
-# field TICK_STATUS   int 11       = ( const 0 )
-# field DELETED_TIME nsectime 12   = ( const 0 )
+type PRL = ( value_eq 4 PRL )
+field COLLECTION_TIME   nsectime      = ( get 0 )
+field SEND_TIME         nsectime      = ( get 1 )
+field MESSAGE_ID        long          = ( get 2 )
+field PRICE             double        = ( if ( exists 6 ) ( get 6 ) ( nan ) )
+field SIZE              long          = ( get 7 )
+field RECORD_TYPE       string[1]     = ( get 8 )
+field EVENT_FLAG        int           = ( get 9 )
+field BUY_SELL_FLAG     int           = ( get 10 )
+field TICK_STATUS       int           = ( const 0 )
+field DELETED_TIME      nsectime      = ( const 0 )
