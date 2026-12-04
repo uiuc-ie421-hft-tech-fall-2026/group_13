@@ -251,5 +251,22 @@ so the OneTick→FIFO→SS stretch path can feed SS later. Output is **byte-iden
 to the FIN556 group_01 parser on the Nov 3 data (75,546 book + 37,651 trade ticks,
 monotonic by Message ID). Tested in `tools/test_converter.py`.
 
+### Live SS feed replay + lossless validation (`tools/ss_feed_demo.py`)
+Proves the integration seam — feeding Strategy Studio without the vendor adapter —
+actually works, and that the data is faithful through it. The producer streams our
+text-tick feed over a real named FIFO; an independent consumer (`text_tick_reader.py`,
+`DepthUpdateByPrice` semantics) rebuilds the L2 book from the wire bytes only; and
+the replayed book is reconciled against a source book built straight from the CSVs.
+
+- **IEX AAPL 2026-11-03 (full day):** 113,197 ticks streamed, **151/151 checkpoints
+  match, 0 mismatches, order preserved, final book identical.**
+- The consumer never reads the CSVs, so a match = the text-tick format is lossless
+  end to end. Plot: `tools/results/ss_feed_replay_AAPL_20261103.png`.
+- **Forward-compatible with W3:** when OneTick access lands, only the producer
+  changes (query OneTick → text-tick); the consumer + this harness become the
+  acceptance test for the OneTick load path.
+- Design: `docs/superpowers/specs/2026-11-18-ss-feed-replay-design.md`. See
+  `tools/README.md`. 11 tests in `tools/tests/`.
+
 **Still open (W2):** fill-model pairing session with Xinning (queue position);
 OneTick load/query-back (W3, gated on access).
