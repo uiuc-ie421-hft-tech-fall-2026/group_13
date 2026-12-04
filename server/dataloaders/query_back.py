@@ -30,19 +30,35 @@ SAMPLE = os.path.join(HERE, "example_data", "iex_20261103")
 
 
 # ---- source side (runs now, no OneTick) ------------------------------------
-def source_book_at(prl_csv: str, cutoff_ns: int) -> OrderBook:
-    """Our ground-truth book: apply PRL rows (in Message ID order) up to cutoff_ns."""
+def _load_prl_rows(prl_csv: str, time_field: str, sort_by_time: bool = False):
+    """Parse the PRL CSV once -> rows (message_id, t_ns, is_ask, price, size, rt).
+
+    `time_field` picks which timestamp column becomes t_ns (the clock a cutoff is
+    compared against). Sorted by Message ID (sequence order) by default, or by
+    (t_ns, message_id) when `sort_by_time` -- the latter lets a caller sweep the
+    rows once in timestamp order.
+    """
     rows = []
     with open(prl_csv, newline="") as f:
         for r in csv.DictReader(f):
-            rows.append((int(r["Message ID"]), int(r["Send Time"]), int(r["ASK"]),
+            rows.append((int(r["Message ID"]), int(r[time_field]), int(r["ASK"]),
                          float(r["Price"]), int(r["Size"]), r["Record Type"]))
-    rows.sort(key=lambda x: x[0])
+    rows.sort(key=(lambda x: (x[1], x[0])) if sort_by_time else (lambda x: x[0]))
+    return rows
+
+
+def source_book_at(prl_csv: str, cutoff_ns: int, time_field: str = "Send Time") -> OrderBook:
+    """Our ground-truth book: apply every PRL row whose timestamp is <= cutoff_ns,
+    in Message ID (sequence) order.
+
+    Rows are ordered by Message ID, which is NOT the same as timestamp order, so a
+    later-id row can carry an earlier timestamp. We `continue` (filter), never
+    `break`, so a single out-of-order timestamp can't truncate the book early.
+    """
     book = OrderBook()
-    for _mid, send, ask, price, size, rt in rows:
-        if send > cutoff_ns:
-            break
-        book.apply(ask, price, size, rt)
+    for _mid, t, ask, price, size, rt in _load_prl_rows(prl_csv, time_field):
+        if t <= cutoff_ns:
+            book.apply(ask, price, size, rt)
     return book
 
 
@@ -75,18 +91,33 @@ def _nz(x):
 
 
 def validate(symbol: str, prl_csv: str, start, end, bucket_interval=1):
-    """Compare OneTick's ObSnapshotFlat top-of-book to ours at each snapshot."""
+    """Compare OneTick's ObSnapshotFlat top-of-book to ours at each snapshot.
+
+    Two things the obvious loop gets wrong, fixed here:
+    * Clock: OneTick buckets ObSnapshotFlat on its load-primary timestamp, which
+      is COLLECTION_TIME = Packet Capture Time (format.cfg `time_index=0`). We cut
+      our book on that same column, not Send Time, so the two books cover the same
+      events at each snapshot instead of drifting by the capture->send latency.
+    * Cost: we sweep the PRL rows ONCE in timestamp order, advancing a running book
+      to each snapshot boundary (O(rows + snapshots)), rather than re-reading and
+      re-sorting the whole file per snapshot (O(snapshots x rows)).
+    """
     snaps = query_book_snapshots(symbol, start, end, bucket_interval)
     df = snaps[symbol] if isinstance(snaps, dict) else snaps
+    rows = _load_prl_rows(prl_csv, "Packet Capture Time", sort_by_time=True)
+    book, i, n = OrderBook(), 0, len(rows)
     mismatches, checked = [], 0
     for _, row in df.iterrows():
         ts = row["TIMESTAMP"]
         ts_ns = int(ts.value) if hasattr(ts, "value") else int(ts)
-        ours = source_book_at(prl_csv, ts_ns)
+        while i < n and rows[i][1] <= ts_ns:          # advance book to this snapshot
+            _mid, _t, ask, price, size, rt = rows[i]
+            book.apply(ask, price, size, rt)
+            i += 1
         checked += 1
         ot_bid, ot_ask = _nz(row.get("BID_PRICE1")), _nz(row.get("ASK_PRICE1"))
-        if ours.best_bid() != ot_bid or ours.best_ask() != ot_ask:
-            mismatches.append((ts_ns, ours.best_bid(), ours.best_ask(), ot_bid, ot_ask))
+        if book.best_bid() != ot_bid or book.best_ask() != ot_ask:
+            mismatches.append((ts_ns, book.best_bid(), book.best_ask(), ot_bid, ot_ask))
     return checked, mismatches
 
 
