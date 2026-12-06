@@ -381,18 +381,22 @@ public:
     };
 
     // decomp_threads: background zstd threads (0 = decompress in the calling thread).
-    PcapInput(std::vector<std::string> paths, unsigned decomp_threads)
-        : paths_(std::move(paths)), slots_(paths_.size()) {
+    // buffer_bytes: how far ahead each of them may decompress (default 24 MiB). A file is one
+    // zstd frame, decompressed by one thread; a bigger buffer lets the threads working on the
+    // next files run further ahead, so several files decompress at once.
+    PcapInput(std::vector<std::string> paths, unsigned decomp_threads, size_t buffer_bytes = 24u << 20)
+        : paths_(std::move(paths)), slots_(paths_.size()),
+          chunks_per_thread_(std::max<size_t>(2, buffer_bytes / kChunkBytes)) {
         for (size_t i = 0; i < paths_.size(); ++i) {
-            slots_[i] = std::make_unique<FileSlot>();
+            slots_[i] = std::make_unique<FileSlot>(chunks_per_thread_ + 1);
             slots_[i]->zst = ends_with(paths_[i], ".zst");
         }
         size_t n_zst = 0;
         for (auto& s : slots_) n_zst += s->zst;
         unsigned k = static_cast<unsigned>(std::min<size_t>(decomp_threads, n_zst));
         for (unsigned t = 0; t < k; ++t) {
-            auto d = std::make_unique<Decompressor>();
-            for (size_t c = 0; c < kChunksPerThread; ++c) {
+            auto d = std::make_unique<Decompressor>(chunks_per_thread_ + 1);
+            for (size_t c = 0; c < chunks_per_thread_; ++c) {
                 d->chunks.push_back(std::make_unique<Chunk>());
                 d->chunks.back()->owner = d.get();
                 d->free_q.push(d->chunks.back().get());
@@ -486,8 +490,6 @@ public:
 
 private:
     static constexpr size_t kChunkBytes = 4u << 20;
-    static constexpr size_t kChunksPerThread = 6;    // per decompressor: memory = 6 x 4 MiB
-    static constexpr size_t kSlotDepth = kChunksPerThread;
 
     struct Decompressor;
     struct Chunk {
@@ -499,11 +501,13 @@ private:
     };
     struct FileSlot {
         bool zst = false;
-        BoundedQueue<Chunk*> q{kSlotDepth + 1};
+        explicit FileSlot(size_t depth) : q(depth) {}
+        BoundedQueue<Chunk*> q;
     };
     struct Decompressor {
         std::vector<std::unique_ptr<Chunk>> chunks;
-        BoundedQueue<Chunk*> free_q{kChunksPerThread + 1};
+        explicit Decompressor(size_t depth) : free_q(depth) {}
+        BoundedQueue<Chunk*> free_q;
         std::thread thread;
     };
 
@@ -558,7 +562,7 @@ private:
     // Each decompressor thread takes the next .zst file (in list order) and streams it into
     // that file's queue. A thread only ever uses its own chunks, so a file that is ahead of
     // the reader can never starve the file the reader is waiting on (no deadlock), and the
-    // memory is bounded by threads x kChunksPerThread x 4 MiB.
+    // memory is bounded by threads x buffer_bytes.
     void decompress_loop(Decompressor& d) {
         for (;;) {
             size_t idx;
@@ -659,6 +663,7 @@ private:
     std::vector<std::string> paths_;
     std::vector<std::unique_ptr<FileSlot>> slots_;
     std::vector<std::unique_ptr<Decompressor>> decomps_;
+    size_t chunks_per_thread_;
     std::mutex claim_m_;
     size_t claim_next_ = 0;
     std::atomic<bool> stop_{false};

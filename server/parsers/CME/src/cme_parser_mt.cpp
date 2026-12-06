@@ -370,6 +370,7 @@ bool all_digits(const std::string& s) {
 // ---------------------------------------------------------------------------------------
 struct Options {
     std::string input, prefix, symbols_arg, secdef;
+    size_t zstd_buffer_mb = 24;
     unsigned threads = 0, zstd_threads = 4;
     size_t batch_bytes = 4u << 20;
     size_t pool = 0;
@@ -386,6 +387,7 @@ struct Options {
                  "  --batch-bytes B    input bytes per batch (default 4194304)\n"
                  "  --pool P           batches in flight (default 2*N+4)\n"
                  "  --zstd-threads K   background decompression threads for .zst input (default 4)\n"
+                 "  --zstd-buffer-mb M how far ahead each zstd thread may decompress (default 24)\n"
                  "  --secdef FILE      CME secdef.dat for SecurityID -> symbol names\n"
                  "  --no-def-scan      skip the first pass that collects instrument definitions\n"
                  "                     from the capture itself\n"
@@ -407,6 +409,7 @@ Options parse_args(int argc, char* argv[]) {
         else if (a == "--batch-bytes") o.batch_bytes = static_cast<size_t>(next_num());
         else if (a == "--pool") o.pool = static_cast<size_t>(next_num());
         else if (a == "--zstd-threads") o.zstd_threads = static_cast<unsigned>(next_num());
+        else if (a == "--zstd-buffer-mb") o.zstd_buffer_mb = static_cast<size_t>(next_num());
         else if (a == "--secdef" && i + 1 < argc) o.secdef = argv[++i];
         else if (a == "--no-def-scan") o.def_scan = false;
         else if (a == "--cpus" && i + 1 < argc) { if (!parse_cpu_list(argv[++i], o.cpus)) usage(argv[0]); }
@@ -596,7 +599,7 @@ int main(int argc, char* argv[]) {
     {
         ThreadStats st;
         try {
-            PcapInput in(files, opt.zstd_threads);
+            PcapInput in(files, opt.zstd_threads, opt.zstd_buffer_mb << 20);
             PcapInput::FileInfo fi;
             std::vector<char> carry;
             uint64_t next_seq = 0, msgs_before = 0;

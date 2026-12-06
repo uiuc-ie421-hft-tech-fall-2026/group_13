@@ -178,3 +178,44 @@ Problems hit in week 2:
 | 11 | In a PowerShell test loop, `& exe ... @extra` printed the usage text | `$extra = if (...) { @("--orig-decode") } else { @() }`: a PowerShell `if` expression unrolls a one-element array into a plain string, and splatting a string doesn't pass it as one argument | Force an array, `$extra = @(if (...) { "--orig-decode" })`, or pass the flag literally. This was a test-script bug only; the parser was fine. |
 | 12 | TSan build aborts at startup in most runs: `FATAL: ThreadSanitizer: unexpected memory mapping` | gcc 13's TSan can't cope with the high mmap address randomization of 6.6+ kernels (WSL2 uses 6.6) | Run the binary under `setarch $(uname -m) -R` (ASLR off). In Docker this needs `--security-opt seccomp=unconfined`, or `setarch` fails with "Operation not permitted". `run_tsan.sh` does both. |
 | 13 | On Linux, a run with `sym.txt` writes **no rows**, silently | git's `core.autocrlf=true` checks `sym.txt` out with CRLF. Windows text-mode streams strip the `\r`; Linux keeps it, so the symbols become `"AAPL\r"`. This affects the original `iex_parser` too, including in the Vagrant VM, which shares the Windows folder. | `iex_parser_mt` strips a trailing `\r`. Proper fix: `.gitattributes` with `*.txt text eol=lf`, plus the same strip in `iex_parser.cpp`. |
+
+## 10. CME and NASDAQ parsers (branch `evan/cme-nasdaq-parsers`)
+
+Two new multithreaded parsers. They write the same `_trd.csv` / `_prl.csv` / `.txt` files as `iex_parser_mt`, with the same leading columns, so the team's tools read them unchanged. The column guides and designs are in [`server/parsers/CME/PARSER.md`](server/parsers/CME/PARSER.md) and [`server/parsers/NASDAQ_ITCH/PARSER.md`](server/parsers/NASDAQ_ITCH/PARSER.md). Speeds are in [`server/parsers/MULTI_EXCHANGE_RESULTS.md`](server/parsers/MULTI_EXCHANGE_RESULTS.md).
+
+```powershell
+$env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
+cd server\parsers\CME\src;         mingw32-make     # -> cme_parser_mt.exe    (Linux: make -> .out)
+cd ..\..\NASDAQ_ITCH\src;           mingw32-make     # -> nasdaq_parser_mt.exe
+nasdaq_parser_mt.exe <dir | file | @list.txt> <output_prefix> <ALL | symbols.txt> [--threads N] [--zstd-threads K] ...
+cme_parser_mt.exe    <dir | file | @list.txt> <output_prefix> <ALL | symbols.txt> [--threads N] [--secdef secdef.dat] ...
+```
+
+- **Input:**
+  - Both parsers read `.pcap` and `.pcap.zst` (zstd-compressed) files, in microsecond or nanosecond pcap, with or without VLAN tags.
+  - The input can be one file, a directory (read in name order) or `@list.txt`.
+  - zstd support needs libzstd at build time: MSYS2 package `mingw-w64-ucrt-x86_64-zstd`, Debian `libzstd-dev`. The Makefile detects it.
+- **NASDAQ:**
+  - It rebuilds every order book, so start at the session's first file: `...T080000.pcap.zst` for March 4, 2025.
+  - Its "unknown order refs" count must be 0 when you do.
+  - To leave out the March 3 tail, use a list file. For example, in bash: `ls .../20250304/*.zst | awk -F/ '$NF >= "ny4-xnas-tvitch-a-20250304T080000"' > day.lst`, then run with `@day.lst`.
+- **CME:**
+  - Prices are Globex prices as sent. Multiply by the instrument's DisplayFactor for conventional prices.
+  - The capture has no instrument-definition channel, so most symbols come out as SecurityIDs. Pass CME's `secdef.dat` with `--secdef` for names.
+- **Speed:** with `.zst` input, decompression is the limit. `--zstd-buffer-mb 2048` lets the next files decompress in parallel: the full NASDAQ day with `sym.txt` drops from 110 s to 53 s, at about 9 GB of memory. The default is 24 MB.
+- **Shared code:** [`server/parsers/common/mt_common.h`](server/parsers/common/mt_common.h) holds the queues, the pcap/zstd input and the UDP header walk. The IEX parser keeps its own copy, so its output and timings don't change.
+
+| Command | What it checks | Needs |
+|---|---|---|
+| `python server/tests/test_cme_nasdaq_parsers.py` | Both parsers against synthetic captures, every row written out by hand, at 1–8 threads and tiny batches. Covers all ITCH order and trade types, sessions, gaps, stray packets, VLAN/no VLAN, µs/ns pcap, multi-file input, CME book/trade/reset/implied/null fields, definitions, `--secdef`, symbol filters | Nothing but the build |
+| `python server/tests/ref_nasdaq_decoder.py <in> <prefix> <ALL\|syms>` then `cmp` | A slow, independent Python decoder. The parser's CSVs must match it byte for byte | A plain `.pcap` capture |
+| `python server/tests/ref_cme_decoder.py <in> <prefix> <ALL\|syms>` then `cmp` | The same, for CME | A plain `.pcap` capture |
+
+Problems hit:
+
+| # | Symptom | Cause | Fix |
+|---|---|---|---|
+| 14 | The parser hung at the start of a `.zst` run, using no CPU | Two bugs in the zstd reader. (1) After a frame ends, `ZSTD_decompressStream` returns a non-zero size hint for the next frame, which was taken as "file ends mid-frame", an error. (2) That error then hung shutdown: it waited for more chunks from a decompressor thread that had already stopped. | Track "mid-frame" only on calls that make progress. Shutdown now stops and closes the decompressor queues first. Truncated `.zst` files now exit 1 with a clear message. |
+| 15 | A rebuild "succeeded" but the old binary kept running | `(cd A && make | grep -v g++) && (cd B && make ...)`: `grep -v` exits 1 when it prints nothing, so the second build never ran | Don't chain builds after a filtering `grep`; check the binary's timestamp. |
+| 16 | The CME run reported 88 "malformed" packets and 86 "out-of-order" packets | DHCP broadcasts (port 67) and port-10004 traffic in the capture, read as MDP | A packet is MDP only if its whole message chain is valid, and only those packets enter the sequence check. All 55 MDP channels: 0 gaps, 0 out of order. |
+| 17 | A session change exactly at a batch boundary was counted twice in the NASDAQ summary | The worker and the writer's cross-batch check both counted it | The worker counts only changes inside a batch. Found by the synthetic test with 64-byte batches. |

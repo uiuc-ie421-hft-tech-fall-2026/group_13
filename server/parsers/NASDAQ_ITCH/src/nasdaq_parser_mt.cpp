@@ -707,6 +707,7 @@ void merge_stream(std::string& dst, const std::vector<std::unique_ptr<ShardOut>>
 // ---------------------------------------------------------------------------------------
 struct Options {
     std::string input, prefix, symbols_arg;
+    size_t zstd_buffer_mb = 24;
     unsigned threads = 0, mergers = 0, zstd_threads = 4;
     uint64_t rebalance_batches = 16;
     size_t batch_bytes = 4u << 20;
@@ -724,6 +725,7 @@ struct Options {
                  "  --rebalance-batches R  move stocks between workers by recent load every R batches\n"
                  "                     (default 16; 0 = fixed split: locate % 256 % N)\n"
                  "  --zstd-threads K   background decompression threads for .zst input (default 4)\n"
+                 "  --zstd-buffer-mb M how far ahead each zstd thread may decompress (default 24)\n"
                  "  --batch-bytes B    input bytes per batch (default 4194304)\n"
                  "  --pool P           batches in flight (default 2*N+8)\n"
                  "  --cpus LIST        pin threads: reader, writer, then workers (e.g. 2-11)\n";
@@ -744,6 +746,7 @@ Options parse_args(int argc, char* argv[]) {
         else if (a == "--mergers") o.mergers = static_cast<unsigned>(next_num());
         else if (a == "--rebalance-batches") o.rebalance_batches = next_num();
         else if (a == "--zstd-threads") o.zstd_threads = static_cast<unsigned>(next_num());
+        else if (a == "--zstd-buffer-mb") o.zstd_buffer_mb = static_cast<size_t>(next_num());
         else if (a == "--batch-bytes") o.batch_bytes = static_cast<size_t>(next_num());
         else if (a == "--pool") o.pool = static_cast<size_t>(next_num());
         else if (a == "--cpus" && i + 1 < argc) { if (!parse_cpu_list(argv[++i], o.cpus)) usage(argv[0]); }
@@ -953,7 +956,7 @@ int main(int argc, char* argv[]) {
     {
         ThreadStats st;
         try {
-            PcapInput in(files, opt.zstd_threads);
+            PcapInput in(files, opt.zstd_threads, opt.zstd_buffer_mb << 20);
             zthreads = in.decomp_threads();
             PcapInput::FileInfo fi;
             std::vector<char> carry;
