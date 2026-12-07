@@ -1,5 +1,7 @@
 # OneTick Query Common Library
 
+For the November 3, 2026 AAPL dataset, see the [IEX trades, price levels, and VWAP examples](../../docs/ONETICK_QUERY_EXAMPLES.md).
+
 ## Overview
 The `onetick_library_queries_common.py` script, authored by Tom Finke at OneMarketData, provides a collection of functions to build queries for the OneTick database. These functions allow users to create complex queries for historical data analysis, real-time data streaming, and data exportation, leveraging the powerful data processing capabilities of OneTick.
 
