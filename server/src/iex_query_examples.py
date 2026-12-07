@@ -12,13 +12,27 @@ RAW_QUERIES = {
 }
 
 
+def run_query(otq, query, start, end):
+    """Run an AAPL query with an initialized client and UTC query bounds."""
+    import pandas as pd
+
+    result = otq.run(
+        query,
+        symbols=SYMBOL,
+        start=start,
+        end=end,
+        timezone="UTC",
+        time_as_nsec=True,
+    )
+    return pd.DataFrame(result.output(SYMBOL).data)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("example", choices=(*RAW_QUERIES, "vwap"))
     args = parser.parse_args()
 
     import onetick.query as otq
-    import pandas as pd
 
     _lib = otq.OneTickLib(None)  # Keep the OneTick client alive for the query.
 
@@ -43,15 +57,7 @@ def main():
         tick_type, expected_rows = RAW_QUERIES[args.example]
         query = otq.Graph(otq.Passthrough().tick_type(tick_type))
 
-    result = otq.run(
-        query,
-        symbols=SYMBOL,
-        start=start,
-        end=end,
-        timezone="UTC",
-        time_as_nsec=True,
-    )
-    frame = pd.DataFrame(result.output(SYMBOL).data)
+    frame = run_query(otq, query, start, end)
     row_count = len(frame)
     print(f"{args.example} {SYMBOL}: {row_count:,} rows")
     if frame.empty:
