@@ -127,6 +127,45 @@ def _window():
             datetime(2026, 11, 3, 10, 5, tzinfo=et))
 
 
+# ---- Will's example queries: PRL + VWAP -------------------------------------
+def test_query_prl_window_and_shape():
+    con = otl.load_day(TRD, PRL)
+    lo, hi = _window()
+    prl = otl.query_prl(con, "AAPL", lo, hi)
+    assert len(prl) > 0
+    assert set(prl[0]) == {"TIMESTAMP", "SIDE", "PRICE", "SIZE"}
+    assert all(r["SIDE"] in ("BID", "ASK") for r in prl)
+    ts = [r["TIMESTAMP"] for r in prl]
+    assert ts == sorted(ts)                         # oldest first
+
+
+def test_query_vwap_matches_manual():
+    con = otl.load_day(TRD, PRL)
+    lo, hi = _window()
+    v = otl.query_vwap(con, "AAPL", lo, hi)
+    trades = otl.query_trades(con, "AAPL", lo, hi)
+    pv = sum(t["PRICE"] * t["SIZE"] for t in trades)
+    vol = sum(t["SIZE"] for t in trades)
+    assert v["trades"] == len(trades) and v["volume"] == vol
+    assert abs(v["vwap"] - pv / vol) < 1e-9
+
+
+# ---- gz support + Will's reference counts (guards the committed full-day data) --
+_GZ_TRD = os.path.join(SAMPLE, "20261103_trd.csv.gz")
+_GZ_PRL = os.path.join(SAMPLE, "20261103_prl.csv.gz")
+
+
+def test_gz_full_day_loads_with_expected_counts():
+    # the gz reference data is committed, so its absence is a real failure (a silent
+    # skip would let a broken/missing reference dataset pass unnoticed).
+    assert os.path.exists(_GZ_TRD) and os.path.exists(_GZ_PRL), \
+        "committed full-day reference data is missing from example_data/iex_20261103/"
+    con = otl.load_day(_GZ_TRD, _GZ_PRL)
+    # these are the counts Will's issue #23 checks against -- pin them
+    assert con.execute("SELECT count(*) FROM trd").fetchone()[0] == 37651
+    assert con.execute("SELECT count(*) FROM prl").fetchone()[0] == 75546
+
+
 if __name__ == "__main__":
     import traceback
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
