@@ -28,9 +28,17 @@ Nothing here imports OneTick, pandas, or any third-party package.
 from __future__ import annotations
 
 import csv
+import gzip
 import os
 import sqlite3
 from datetime import datetime, timezone
+
+
+def _open_csv(path: str):
+    """Open a .csv or .csv.gz transparently, text mode."""
+    if path.endswith(".gz"):
+        return gzip.open(path, "rt", newline="")
+    return open(path, newline="")
 
 # IEX PRL semantics (mirrors backtester/order_book.py):
 #   ASK column : 0 = bid, 1 = ask
@@ -90,7 +98,7 @@ def ingest(con: sqlite3.Connection, trd_csv: str, prl_csv: str) -> tuple[int, in
     empty; against a file store, drop/recreate before re-ingesting a date.
     """
     prl_rows = []
-    with open(prl_csv, newline="") as f:
+    with _open_csv(prl_csv) as f:
         for r in csv.DictReader(f):
             size = int(r["Size"])
             is_set = 1 if (r["Record Type"] == "R" and size > 0) else 0
@@ -99,7 +107,7 @@ def ingest(con: sqlite3.Connection, trd_csv: str, prl_csv: str) -> tuple[int, in
                 r["Symbol"], int(r["ASK"]), float(r["Price"]), size, is_set,
             ))
     trd_rows = []
-    with open(trd_csv, newline="") as f:
+    with _open_csv(trd_csv) as f:
         for r in csv.DictReader(f):
             trd_rows.append((
                 int(r["Packet Capture Time"]), int(r["Send Time"]), int(r["Message ID"]),
@@ -120,12 +128,34 @@ def ingest(con: sqlite3.Connection, trd_csv: str, prl_csv: str) -> tuple[int, in
 # ---- queries that mirror the OneTick interface query_back.py calls --------------
 
 def query_trades(con: sqlite3.Connection, symbol: str, start, end) -> list[dict]:
-    """Trades in [start, end], oldest first -- same idea as OneTick's TRD query."""
+    """Trades (T) in [start, end], oldest first -- Will's example query #1
+    (OneTick: TRD tick type for IEX::<symbol>)."""
     rows = con.execute(
         "SELECT pct, price, size FROM trd "
         "WHERE symbol = ? AND pct BETWEEN ? AND ? ORDER BY pct, mid",
         (symbol, _to_ns(start), _to_ns(end))).fetchall()
     return [{"TIMESTAMP": p, "PRICE": pr, "SIZE": s} for p, pr, s in rows]
+
+
+def query_prl(con: sqlite3.Connection, symbol: str, start, end) -> list[dict]:
+    """Raw price-level (PRL) updates in [start, end], oldest first -- Will's example
+    query #2 (OneTick: PRL tick type). Each row is one book update, not a snapshot."""
+    rows = con.execute(
+        "SELECT pct, side, price, size FROM prl "
+        "WHERE symbol = ? AND pct BETWEEN ? AND ? ORDER BY pct, mid",
+        (symbol, _to_ns(start), _to_ns(end))).fetchall()
+    return [{"TIMESTAMP": p, "SIDE": ("ASK" if s == 1 else "BID"), "PRICE": pr, "SIZE": sz}
+            for p, s, pr, sz in rows]
+
+
+def query_vwap(con: sqlite3.Connection, symbol: str, start, end) -> dict:
+    """Volume-weighted average trade price over [start, end] -- Will's aggregate
+    example query #3 (the VWAP-style aggregate). Returns vwap, total volume, count."""
+    pv, vol, n = con.execute(
+        "SELECT sum(price * size), sum(size), count(*) FROM trd "
+        "WHERE symbol = ? AND pct BETWEEN ? AND ?",
+        (symbol, _to_ns(start), _to_ns(end))).fetchone()
+    return {"vwap": (pv / vol) if vol else None, "volume": vol or 0, "trades": n}
 
 
 # As-of top-of-book at a single boundary, computed entirely in SQL: for each

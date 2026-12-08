@@ -19,6 +19,7 @@ from __future__ import annotations
 import os
 import sys
 import csv
+import gzip
 from datetime import datetime, timezone, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,7 +40,8 @@ def _load_prl_rows(prl_csv: str, time_field: str, sort_by_time: bool = False):
     rows once in timestamp order.
     """
     rows = []
-    with open(prl_csv, newline="") as f:
+    opener = gzip.open if prl_csv.endswith(".gz") else open
+    with opener(prl_csv, "rt", newline="") as f:
         for r in csv.DictReader(f):
             rows.append((int(r["Message ID"]), int(r[time_field]), int(r["ASK"]),
                          float(r["Price"]), int(r["Size"]), r["Record Type"]))
@@ -151,12 +153,17 @@ def validate_lite(symbol: str, prl_csv: str, trd_csv: str, start, end, bucket_in
 
 
 def _resolve_pair(datadate):
-    """Resolve the (trd, prl) pair together: use <date>_{trd,prl}.csv only when BOTH
-    exist, else fall back to the bundled sample pair -- never pair a real date's PRL
-    with the sample's TRD (or vice versa), which would describe different sessions."""
-    trd = os.path.join(SAMPLE, f"{datadate}_trd.csv")
-    prl = os.path.join(SAMPLE, f"{datadate}_prl.csv")
-    if os.path.exists(trd) and os.path.exists(prl):
+    """Resolve the (trd, prl) pair together: use <date>_{trd,prl}.csv[.gz] only when
+    BOTH exist (plain preferred over .gz), else fall back to the bundled sample pair
+    -- never pair a real date's PRL with the sample's TRD (or vice versa)."""
+    def one(kind):
+        for ext in (".csv", ".csv.gz"):
+            p = os.path.join(SAMPLE, f"{datadate}_{kind}{ext}")
+            if os.path.exists(p):
+                return p
+        return None
+    trd, prl = one("trd"), one("prl")
+    if trd and prl:
         return trd, prl
     return (os.path.join(SAMPLE, "aapl_1000_1005_trd.csv"),
             os.path.join(SAMPLE, "aapl_1000_1005_prl.csv"))
