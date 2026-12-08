@@ -19,7 +19,24 @@ from __future__ import annotations
 
 import csv
 import json
-from typing import Iterable, Mapping
+from collections.abc import Iterable, Mapping
+
+
+def _parse_json_records(text: str) -> list:
+    """Parse a definitions JSON blob into a list of record objects, accepting a JSON
+    array, a single object, or JSON Lines (Databento's usual export: one JSON object
+    per line). Returns [] for empty input."""
+    s = text.strip()
+    if not s:
+        return []
+    if s[0] == "[":
+        data = json.loads(s)
+        return data if isinstance(data, list) else [data]
+    try:                                   # a single (possibly multi-line) object
+        obj = json.loads(s)
+        return obj if isinstance(obj, list) else [obj]
+    except json.JSONDecodeError:           # fall back to JSON Lines
+        return [json.loads(ln) for ln in s.splitlines() if ln.strip()]
 
 
 class SymbologyMap:
@@ -62,12 +79,18 @@ class SymbologyMap:
         field, or with a blank symbol, are skipped rather than poisoning the map."""
         m: dict[int, str] = {}
         for r in rows:
+            if not isinstance(r, Mapping):            # skip non-record entries
+                continue
             if id_field not in r or sym_field not in r:
                 continue
             raw_id, sym = r[id_field], r[sym_field]
             if raw_id in (None, "") or sym in (None, ""):
                 continue
-            m[int(raw_id)] = str(sym)
+            try:                                       # one garbage id must not abort
+                iid = int(raw_id)                      # the whole day's map
+            except (TypeError, ValueError):
+                continue
+            m[iid] = str(sym)
         return cls(m)
 
     @classmethod
@@ -80,10 +103,10 @@ class SymbologyMap:
     @classmethod
     def from_json(cls, path: str, id_field: str = "instrument_id",
                   sym_field: str = "raw_symbol") -> "SymbologyMap":
-        """Build from a Databento definitions JSON export (list of record objects)."""
+        """Build from a Databento definitions JSON export -- a JSON array, JSON Lines
+        (one record per line, Databento's usual form), or a single record object."""
         with open(path) as f:
-            data = json.load(f)
-        return cls.from_rows(data, id_field, sym_field)
+            return cls.from_rows(_parse_json_records(f.read()), id_field, sym_field)
 
 
 # Placeholder for the eventual raw-DBN loader (needs real CME data to implement +

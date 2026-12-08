@@ -34,6 +34,7 @@ class VirtualFeedCatalog:
     def __init__(self, entries: Mapping[str, tuple[str, str]]):
         self._entries: dict[str, tuple[str, str]] = dict(entries)
         self._files: dict[str, VirtualTextTickFile] = {}
+        self._symbols: dict[str, str | None] = {}
 
     @classmethod
     def scan(cls, directory: str) -> "VirtualFeedCatalog":
@@ -80,12 +81,17 @@ class VirtualFeedCatalog:
         return self._file(name).read(offset, size)
 
     def symbol(self, name: str) -> str | None:
-        """The instrument symbol in a virtual file (first data row's Symbol column)."""
-        trd, _prl = self._entries[name]
-        with open(trd, newline="") as f:
-            for r in csv.DictReader(f):
-                return r.get("Symbol")
-        return None
+        """The instrument symbol in a virtual file (first data row's Symbol column),
+        memoized so repeated listings don't re-parse the CSV."""
+        if name not in self._symbols:
+            trd, _prl = self._entries[name]
+            sym = None
+            with open(trd, newline="") as f:
+                for r in csv.DictReader(f):
+                    sym = r.get("Symbol")
+                    break
+            self._symbols[name] = sym
+        return self._symbols[name]
 
 
 if __name__ == "__main__":

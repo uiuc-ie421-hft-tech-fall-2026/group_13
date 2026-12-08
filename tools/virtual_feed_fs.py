@@ -19,12 +19,13 @@ Random access is served via a line-offset index (cumulative byte offset per line
 so a read of any ``[offset, offset+size)`` range assembles only the lines it needs,
 whether SS reads sequentially or seeks around.
 
-Scope note (piece #1): the index here is built over the decoded lines held in
-memory -- the first read materializes the whole day's text-tick lines once and
-caches them. That is fine for a day's data and proves the random-access ``read()``
-interface a FUSE handler needs. Making it truly lazy -- an index over the *backing
-source* (CSV, later the pcap) so a 1-byte read never decodes the whole day -- is a
-later piece (see docs/VIRTUAL_FEED_FS_PLAN.md, "Later: truly point at the pcap").
+Scope note (piece #1): ``size``/``byte_len`` streams and retains only an integer, so
+a stat/``ls`` over many virtual files stays cheap. ``read()``, however, materializes
+that one file's text-tick lines once and caches them (the offset index is over the
+in-memory lines). That is fine for a day's data and proves the random-access
+``read()`` interface a FUSE handler needs. Making read() itself truly lazy -- an
+index over the *backing source* (CSV, later the pcap) so a 1-byte read never decodes
+the whole day -- is a later piece (see docs/VIRTUAL_FEED_FS_PLAN.md).
 """
 from __future__ import annotations
 
@@ -64,12 +65,28 @@ class VirtualTextTickFile:
             lines.append(b)
         self._lines, self._offsets, self._size = lines, offsets, pos
 
+    def byte_len(self) -> int:
+        """Total byte length WITHOUT retaining the decoded file: streams the lines and
+        sums their byte lengths, caching only the integer. A full read() still
+        materializes and caches the lines, but a stat/getattr needs only this -- so an
+        `ls -l` over many virtual files can't resident-set every file's bytes at once.
+        """
+        if self._size is not None:
+            return self._size
+        total = 0
+        for ln in self._factory():
+            total += len((ln + "\n").encode())
+        self._size = total
+        return total
+
     @property
     def size(self) -> int:
-        """Total byte length of the virtual file (what FUSE getattr reports)."""
-        self._materialize()
-        assert self._size is not None
-        return self._size
+        """Total byte length of the virtual file (what FUSE getattr reports).
+
+        Served by byte_len(), which streams rather than materializing, so stat/ls
+        over the whole mount stays cheap on memory.
+        """
+        return self.byte_len()
 
     def read(self, offset: int, size: int) -> bytes:
         """Return bytes [offset, offset+size) of the virtual file.

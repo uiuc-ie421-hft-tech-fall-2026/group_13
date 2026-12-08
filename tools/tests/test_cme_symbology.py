@@ -82,13 +82,47 @@ def test_from_csv_roundtrip():
     assert sm.symbol(7001) == "ESZ6" and len(sm) == 4
 
 
-def test_from_json_roundtrip():
+def test_from_json_array_roundtrip():
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "defs.json")
         with open(p, "w") as f:
             json.dump(FIXTURE_ROWS, f)
         sm = SymbologyMap.from_json(p)
     assert sm.symbol(88) == "CLF7" and len(sm) == 4
+
+
+def test_from_json_jsonl_the_databento_shape():
+    # Databento's real export is JSON Lines (one record object per line), not an array
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "defs.jsonl")
+        with open(p, "w") as f:
+            for r in FIXTURE_ROWS:
+                f.write(json.dumps(r) + "\n")
+        sm = SymbologyMap.from_json(p)
+    assert sm.symbol(42) == "ESZ6" and sm.symbol(88) == "CLF7" and len(sm) == 4
+
+
+def test_from_json_single_object():
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "one.json")
+        with open(p, "w") as f:
+            json.dump({"instrument_id": "9", "raw_symbol": "SOLO"}, f)
+        sm = SymbologyMap.from_json(p)
+    assert sm.symbol(9) == "SOLO" and len(sm) == 1
+
+
+# ---- robustness: one bad row can't kill the whole map -----------------------
+def test_garbage_instrument_id_is_skipped_not_fatal():
+    rows = FIXTURE_ROWS + [{"instrument_id": "N/A", "raw_symbol": "BADID"},
+                           {"instrument_id": "garbage", "raw_symbol": "ALSO"}]
+    sm = SymbologyMap.from_rows(rows)             # must not raise
+    assert len(sm) == 4 and "BADID" not in sm.symbols()
+
+
+def test_non_mapping_rows_are_skipped():
+    rows = ["not-a-record", 5, None, {"instrument_id": "1", "raw_symbol": "AAA"}]
+    sm = SymbologyMap.from_rows(rows)             # must not raise on a bare string
+    assert len(sm) == 1 and sm.symbol(1) == "AAA"
 
 
 # ---- deferred raw-DBN seam --------------------------------------------------

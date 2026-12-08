@@ -80,8 +80,21 @@ def test_read_single_bytes_rebuilds_file():
 def test_not_materialized_until_used():
     vf = iex_virtual_file(TRD, PRL)
     assert vf._lines is None                        # nothing generated yet
-    _ = vf.size                                     # first touch materializes
+    _ = vf.read(0, 10)                              # a read materializes the lines
     assert vf._lines is not None
+
+
+def test_size_streams_without_materializing_lines():
+    # size()/byte_len() must NOT build the line cache -- so stat/ls over many files
+    # doesn't resident-set every file's decoded bytes at once.
+    vf = iex_virtual_file(TRD, PRL)
+    assert vf._lines is None and vf._size is None
+    n = vf.size
+    assert n > 0 and vf._size == n
+    assert vf._lines is None                         # size cached only the integer
+    vf.read(0, 10)                                   # a real read does materialize
+    assert vf._lines is not None
+    assert vf.size == n                              # consistent before/after
 
 
 def test_factory_called_fresh_each_materialize():
