@@ -18,6 +18,13 @@ yields the ordered SS text-tick lines, and ``csv_to_text_tick.convert`` writes t
 Random access is served via a line-offset index (cumulative byte offset per line),
 so a read of any ``[offset, offset+size)`` range assembles only the lines it needs,
 whether SS reads sequentially or seeks around.
+
+Scope note (piece #1): the index here is built over the decoded lines held in
+memory -- the first read materializes the whole day's text-tick lines once and
+caches them. That is fine for a day's data and proves the random-access ``read()``
+interface a FUSE handler needs. Making it truly lazy -- an index over the *backing
+source* (CSV, later the pcap) so a 1-byte read never decodes the whole day -- is a
+later piece (see docs/VIRTUAL_FEED_FS_PLAN.md, "Later: truly point at the pcap").
 """
 from __future__ import annotations
 
@@ -75,14 +82,14 @@ class VirtualTextTickFile:
         if size <= 0 or offset < 0 or offset >= self._size:
             return b""
         end = min(offset + size, self._size)
-        i = bisect.bisect_right(self._offsets, offset) - 1   # first line containing offset
-        buf = bytearray()
-        for j in range(i, len(self._lines)):
-            if self._offsets[j] >= end:
-                break
-            buf += self._lines[j]
-        start_cut = offset - self._offsets[i]                # trim partial first line
-        return bytes(buf[start_cut:start_cut + (end - offset)])
+        # offsets is sorted, so bracket the range with two binary searches: i is the
+        # first line containing `offset`, k is one past the last line that starts
+        # before `end`. Join just those lines, then trim the partial first/last line.
+        i = bisect.bisect_right(self._offsets, offset) - 1
+        k = bisect.bisect_left(self._offsets, end)
+        chunk = b"".join(self._lines[i:k])
+        start_cut = offset - self._offsets[i]
+        return chunk[start_cut:start_cut + (end - offset)]
 
     def readall(self) -> bytes:
         """The whole virtual file -- used by the lossless-equivalence proof."""
@@ -93,7 +100,14 @@ class VirtualTextTickFile:
 
 def iex_virtual_file(trd_csv: str, prl_csv: str) -> VirtualTextTickFile:
     """A virtual SS text-tick file for one parsed IEX day (symbol is on each tick,
-    so no symbology step is needed -- that's the CME/Databento path, piece #2)."""
+    so no symbology step is needed -- that's the CME/Databento path, piece #2).
+
+    Byte-identity with the physical file holds because this reuses feed_lines(),
+    the SAME ordered producer csv_to_text_tick.convert() writes from (both do
+    list(iter_trades)+list(iter_prl) then a stable sort by Message ID, so equal-seq
+    trade-before-book ties match). The test asserts it against the real convert();
+    if convert()'s ordering ever changes, that test is what catches the drift.
+    """
     return VirtualTextTickFile(lambda: feed_lines(trd_csv, prl_csv))
 
 
