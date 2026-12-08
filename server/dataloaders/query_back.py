@@ -90,24 +90,27 @@ def _nz(x):
         return None
 
 
-def validate(symbol: str, prl_csv: str, start, end, bucket_interval=1):
-    """Compare OneTick's ObSnapshotFlat top-of-book to ours at each snapshot.
+def _reconcile(prl_csv: str, snapshot_rows):
+    """Reconcile a stream of book snapshots against our own source-of-truth book.
+
+    `snapshot_rows` is any iterable of mapping rows carrying TIMESTAMP +
+    BID_PRICE1/ASK_PRICE1 -- OneTick's ObSnapshotFlat DataFrame rows OR
+    OneTick-lite's dict rows go through the IDENTICAL logic here, so the store
+    backend never changes what "validated" means.
 
     Two things the obvious loop gets wrong, fixed here:
-    * Clock: OneTick buckets ObSnapshotFlat on its load-primary timestamp, which
-      is COLLECTION_TIME = Packet Capture Time (format.cfg `time_index=0`). We cut
-      our book on that same column, not Send Time, so the two books cover the same
+    * Clock: the store buckets snapshots on its load-primary timestamp, which is
+      COLLECTION_TIME = Packet Capture Time (format.cfg `time_index=0`). We cut our
+      book on that same column, not Send Time, so the two books cover the same
       events at each snapshot instead of drifting by the capture->send latency.
     * Cost: we sweep the PRL rows ONCE in timestamp order, advancing a running book
       to each snapshot boundary (O(rows + snapshots)), rather than re-reading and
       re-sorting the whole file per snapshot (O(snapshots x rows)).
     """
-    snaps = query_book_snapshots(symbol, start, end, bucket_interval)
-    df = snaps[symbol] if isinstance(snaps, dict) else snaps
     rows = _load_prl_rows(prl_csv, "Packet Capture Time", sort_by_time=True)
     book, i, n = OrderBook(), 0, len(rows)
     mismatches, checked = [], 0
-    for _, row in df.iterrows():
+    for row in snapshot_rows:
         ts = row["TIMESTAMP"]
         ts_ns = int(ts.value) if hasattr(ts, "value") else int(ts)
         while i < n and rows[i][1] <= ts_ns:          # advance book to this snapshot
@@ -115,41 +118,70 @@ def validate(symbol: str, prl_csv: str, start, end, bucket_interval=1):
             book.apply(ask, price, size, rt)
             i += 1
         checked += 1
+        my_bid, my_ask = book.best_bid(), book.best_ask()
+        my_bid_sz = book.bids.get(my_bid) if my_bid is not None else None
+        my_ask_sz = book.asks.get(my_ask) if my_ask is not None else None
         ot_bid, ot_ask = _nz(row.get("BID_PRICE1")), _nz(row.get("ASK_PRICE1"))
-        if book.best_bid() != ot_bid or book.best_ask() != ot_ask:
-            mismatches.append((ts_ns, book.best_bid(), book.best_ask(), ot_bid, ot_ask))
+        ot_bid_sz, ot_ask_sz = _nz(row.get("BID_SIZE1")), _nz(row.get("ASK_SIZE1"))
+        # compare price AND size at top-of-book, so corrupted sizes (or swapped
+        # size/price) can't round-trip as "0 mismatches" behind matching prices.
+        if (my_bid != ot_bid or my_ask != ot_ask
+                or my_bid_sz != ot_bid_sz or my_ask_sz != ot_ask_sz):
+            mismatches.append((ts_ns, my_bid, my_bid_sz, my_ask, my_ask_sz,
+                               ot_bid, ot_bid_sz, ot_ask, ot_ask_sz))
     return checked, mismatches
 
 
-def _resolve_prl(datadate):
-    p = os.path.join(SAMPLE, f"{datadate}_prl.csv")
-    return p if os.path.exists(p) else os.path.join(SAMPLE, "aapl_1000_1005_prl.csv")
+def validate(symbol: str, prl_csv: str, start, end, bucket_interval=1):
+    """OneTick path: reconcile OneTick's ObSnapshotFlat top-of-book against ours."""
+    snaps = query_book_snapshots(symbol, start, end, bucket_interval)
+    df = snaps[symbol] if isinstance(snaps, dict) else snaps
+    return _reconcile(prl_csv, (row for _, row in df.iterrows()))
+
+
+def validate_lite(symbol: str, prl_csv: str, trd_csv: str, start, end, bucket_interval=1):
+    """OneTick-lite path: load the same CSVs into the local SQLite store, query the
+    book back out of the store, and reconcile against ours. Same proof as the
+    OneTick path, no OneTick required -- used automatically when OneTick is absent.
+    """
+    import onetick_lite
+    con = onetick_lite.load_day(trd_csv, prl_csv)
+    snaps = onetick_lite.query_book_snapshots(con, symbol, start, end, bucket_interval)
+    return _reconcile(prl_csv, snaps)
+
+
+def _resolve_pair(datadate):
+    """Resolve the (trd, prl) pair together: use <date>_{trd,prl}.csv only when BOTH
+    exist, else fall back to the bundled sample pair -- never pair a real date's PRL
+    with the sample's TRD (or vice versa), which would describe different sessions."""
+    trd = os.path.join(SAMPLE, f"{datadate}_trd.csv")
+    prl = os.path.join(SAMPLE, f"{datadate}_prl.csv")
+    if os.path.exists(trd) and os.path.exists(prl):
+        return trd, prl
+    return (os.path.join(SAMPLE, "aapl_1000_1005_trd.csv"),
+            os.path.join(SAMPLE, "aapl_1000_1005_prl.csv"))
 
 
 if __name__ == "__main__":
     datadate = sys.argv[1] if len(sys.argv) > 1 else "20261103"
     symbol = sys.argv[2] if len(sys.argv) > 2 else "AAPL"
-    prl = _resolve_prl(datadate)
+    trd, prl = _resolve_pair(datadate)
     d = datetime.strptime(datadate, "%Y%m%d")
     et = timezone(timedelta(hours=-5))
     start = datetime(d.year, d.month, d.day, 10, 0, tzinfo=et)
     end = datetime(d.year, d.month, d.day, 10, 5, tzinfo=et)
 
+    # Prefer the real OneTick; fall back to the local OneTick-lite store when the
+    # OneTick client/license isn't present (the current, instructor-blocked state).
     try:
         import onetick.query  # noqa: F401
+        backend = "OneTick"
+        checked, mm = validate(symbol, prl, start, end)
     except ImportError:
-        print("onetick.query not installed — the OneTick query-back runs once the "
-              "license is in. Exercising the source side so the prep isn't vacuous:")
-        b = source_book_at(prl, 2 ** 63)
-        print(f"  source book over {os.path.basename(prl)}: "
-              f"best bid {b.best_bid()}  best ask {b.best_ask()}  "
-              f"({len(b.bids)} bid / {len(b.asks)} ask levels)")
-        print("  -> after load_iex.sh on a live OneTick, this will reconcile OneTick's "
-              "ObSnapshotFlat book against the above, snapshot by snapshot.")
-        sys.exit(0)
+        backend = "OneTick-lite (local SQLite store)"
+        checked, mm = validate_lite(symbol, prl, trd, start, end)
 
-    checked, mm = validate(symbol, prl, start, end)
-    print(f"checked {checked} OneTick snapshots, {len(mm)} top-of-book mismatches")
-    for ts, ob, oa, tb, ta in mm[:10]:
-        print(f"  {ts}: ours {ob}/{oa}  onetick {tb}/{ta}")
+    print(f"[{backend}] checked {checked} book snapshots, {len(mm)} top-of-book mismatches")
+    for ts, ob, obs, oa, oas, tb, tbs, ta, tas in mm[:10]:
+        print(f"  {ts}: ours {ob}x{obs}/{oa}x{oas}  store {tb}x{tbs}/{ta}x{tas}")
     sys.exit(0 if not mm else 1)
