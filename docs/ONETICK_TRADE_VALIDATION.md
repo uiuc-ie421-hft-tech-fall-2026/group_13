@@ -1,5 +1,28 @@
 # Validate IEX AAPL trades against the parser CSV
 
+## Full-day OneTick-lite result
+
+Loaded Asher's committed trade and price-level files into OneTick-lite and ran the validator for **10:00–10:15 ET on November 3, 2026**. The SQLite query returned **1,745 trades**. All matched the parsed CSV by capture timestamp, size, and price. The OneTick-lite query returns those three fields. The licensed OneTick path also checks trade ID.
+
+```text
+MATCH | 1,745 matched | 0 CSV only | 0 OneTick-lite only | CSV capture clock
+```
+
+[Saved trade validation plot](iex_aapl_20261103_trade_validation.png)
+
+Reproduce this result from the repository root with `pandas`, `pytz`, and `matplotlib` installed:
+
+```sh
+PYTHONPATH=server/dataloaders python3 server/src/validate_iex_trades.py \
+  server/dataloaders/example_data/iex_20261103/20261103_trd.csv.gz \
+  --lite-prl server/dataloaders/example_data/iex_20261103/20261103_prl.csv.gz \
+  --start 10:00 --end 10:15 --output docs/iex_aapl_20261103_trade_validation.png
+```
+
+Both series use capture time, so they overlap. Comparing an IEX event-time series with a capture-time series will shift the trades by roughly 37 seconds. [Timestamp and reference notes](../server/dataloaders/REFERENCE_NUMBERS.md)
+
+## Run against licensed OneTick
+
 Run the validator in the licensed OneTick Python environment used for the [Week 2 examples](ONETICK_QUERY_EXAMPLES.md). It needs `onetick.query`, `pandas`, `pytz`, and `matplotlib`. Use Asher's `20261103_trd.csv` from the capture used for the database load.
 
 From the repository root, run:
@@ -29,4 +52,4 @@ python3 server/src/validate_iex_trades.py \
   --start 10:00 --end 10:05 --output aapl_smoke.png
 ```
 
-Expect **576 matched trades** and zero unmatched rows for that slice. Live verification of the full-load example is pending a configured OneTick environment and Asher's reference file.
+Expect **576 matched trades** and zero unmatched rows for that slice. The full-day comparison above is verified in OneTick-lite. The licensed OneTick run is pending access to the configured environment.

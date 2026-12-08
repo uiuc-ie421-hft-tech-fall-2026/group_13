@@ -2,11 +2,13 @@
 
 import argparse
 import csv
+import gzip
 from collections import Counter
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from statistics import median
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 
 from iex_query_examples import LOAD_DATE, SYMBOL, run_query
 
@@ -20,22 +22,24 @@ CSV_CLOCKS = {
 
 class Trade(NamedTuple):
     time_ns: int
-    trade_id: str
+    trade_id: Optional[str]
     size: int
     price: float
 
 
-def read_reference(path, clock, start_ns, end_ns):
+def read_reference(path, clock, start_ns, end_ns, *, include_trade_id=True):
     time_column = CSV_CLOCKS[clock]
     _, ticker = SYMBOL.split("::")
     trades = []
-    with path.open(newline="") as source:
+    open_csv = gzip.open if path.suffix == ".gz" else open
+    with open_csv(path, "rt", newline="") as source:
         for row in csv.DictReader(source):
             if row["Tick Type"] != "T" or row["Symbol"] != ticker:
                 continue
             time_ns = int(row[time_column])
             if start_ns <= time_ns < end_ns:
-                trades.append(Trade(time_ns, row["Trade ID"], int(row["Size"]), float(row["Price"])))
+                trade_id = row["Trade ID"] if include_trade_id else None
+                trades.append(Trade(time_ns, trade_id, int(row["Size"]), float(row["Price"])))
     return trades
 
 
@@ -73,6 +77,16 @@ def read_onetick(otq, start_utc, end_utc):
     return trades
 
 
+def read_onetick_lite(trd_csv, prl_csv, start_ns, end_ns):
+    import onetick_lite as lite
+
+    _, ticker = SYMBOL.split("::")
+    with closing(lite.load_day(str(trd_csv), str(prl_csv))) as database:
+        # OneTick-lite's upper bound is inclusive.
+        rows = lite.query_trades(database, ticker, start_ns, end_ns - 1)
+    return [Trade(row["TIMESTAMP"], None, row["SIZE"], row["PRICE"]) for row in rows]
+
+
 def compare_trades(reference, actual):
     return sum((Counter(reference) & Counter(actual)).values())
 
@@ -105,10 +119,12 @@ def write_plot(reference, actual, start, end, summary, path, *, actual_label="On
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("csv", type=Path, help="Parsed 20261103_trd.csv or corresponding AAPL slice")
+    parser.add_argument("csv", type=Path, help="Parsed 20261103 trades (.csv or .csv.gz)")
     parser.add_argument("--start", default="10:00", help="Start of the window in ET (HH:MM)")
     parser.add_argument("--end", default="10:15", help="Exclusive end of the window in ET (HH:MM)")
     parser.add_argument("--clock", choices=CSV_CLOCKS, default="capture", help="CSV time column (default capture)")
+    parser.add_argument("--lite-prl", type=Path, metavar="PRL_CSV",
+                        help="Load both CSVs into OneTick-lite with server/dataloaders on PYTHONPATH")
     parser.add_argument("--output", type=Path, default=Path("iex_aapl_trade_validation.png"), help="Output PNG path")
     args = parser.parse_args()
 
@@ -124,14 +140,19 @@ def main():
     if start >= end:
         parser.error("--end must be later than --start.")
 
-    try:
-        import onetick.query as otq
-    except ImportError as error:
-        parser.exit(2, f"OneTick client unavailable ({error}). Run in a configured OneTick environment.\n")
-
     start_utc, end_utc = (bound.astimezone(timezone("UTC")) for bound in (start, end))
-    reference = read_reference(args.csv, args.clock, Timestamp(start_utc).value, Timestamp(end_utc).value)
-    actual = read_onetick(otq, start_utc.replace(tzinfo=None), end_utc.replace(tzinfo=None))
+    start_ns, end_ns = Timestamp(start_utc).value, Timestamp(end_utc).value
+    reference = read_reference(args.csv, args.clock, start_ns, end_ns, include_trade_id=args.lite_prl is None)
+    if args.lite_prl is None:
+        try:
+            import onetick.query as otq
+        except ImportError as error:
+            parser.exit(2, f"OneTick client unavailable ({error}). Run in a configured OneTick environment.\n")
+        backend = "OneTick"
+        actual = read_onetick(otq, start_utc.replace(tzinfo=None), end_utc.replace(tzinfo=None))
+    else:
+        backend = "OneTick-lite"
+        actual = read_onetick_lite(args.csv, args.lite_prl, start_ns, end_ns)
     matched = compare_trades(reference, actual)
     if not reference and not actual:
         status = "INCONCLUSIVE (both sources empty)"
@@ -141,8 +162,8 @@ def main():
         status = "MISMATCH"
 
     summary = (f"{status} | {matched:,} matched | {len(reference) - matched:,} CSV only | "
-               f"{len(actual) - matched:,} OneTick only | CSV {args.clock} clock")
-    write_plot(reference, actual, start, end, summary, args.output)
+               f"{len(actual) - matched:,} {backend} only | CSV {args.clock} clock")
+    write_plot(reference, actual, start, end, summary, args.output, actual_label=f"{backend} T")
     print(summary)
     print(f"Plot saved to {args.output}")
     return 0 if status == "MATCH" else 1
