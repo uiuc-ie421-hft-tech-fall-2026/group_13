@@ -39,16 +39,36 @@ returns the bytes. The decoded file is never written; we only decode what's read
 
 ## Build order (hard, testable core first; FUSE last, on the VM)
 
-1. **Lazy text-tick file for IEX** — `read(offset, size)` over the generated
-   text-tick bytes, backed by a line-offset index so any byte range is served without
-   re-generating from scratch. Random access = what FUSE needs; sequential is the
-   easy subset. *No FUSE, no symbology — testable on the Mac now.* ← **piece #1**
-2. **Symbology map** `instrument_id → symbol` from CME/Databento definition records.
-   Standalone + tested; also feeds Will's CME/NASDAQ lane. IEX path is a no-op.
-3. **Virtual file catalog** — list the virtual files (per symbol/day) and their
-   sizes: the `readdir` / `getattr` logic.
-4. **FUSE wrapper** (`fusepy`) — thin `getattr`/`readdir`/`open`/`read` calling 1–3.
-   Added last, on the Linux VM (macFUSE optional on the Mac).
+1. ✅ **Lazy text-tick file for IEX** (`tools/virtual_feed_fs.py`) — `read(offset,
+   size)` over the generated text-tick bytes via a line-offset index. Byte-identical
+   to the physical file. 7/7 tests.
+2. ✅ **Symbology map** (`tools/cme_symbology.py`) — `instrument_id → symbol` from a
+   Databento definitions export (CSV/JSON); raw-DBN loader is a deferred seam pending
+   real CME data (Will's lane). Self-contained, 8/8 tests on a synthetic fixture.
+3. ✅ **Virtual file catalog** (`tools/virtual_feed_catalog.py`) — discovers
+   `<stem>_{trd,prl}.csv` pairs and exposes one virtual file each (`readdir` /
+   `getattr` / size / read). 5/5 tests.
+4. ✅ **FUSE adapter** (`tools/virtual_feed_fuse.py`) — `VirtualFeedFS` holds the pure
+   `getattr`/`readdir`/`read` logic (8/8 tests, no mount needed); `mount()` lazily
+   imports `fusepy` and mounts read-only. **The only step left is the literal mount,
+   which needs a Linux + FUSE box** (see below).
+
+## Mounting (the one remaining step — on a Linux + FUSE box)
+
+Everything above is built and tested on the Mac without FUSE. To actually mount so
+Strategy Studio reads the virtual files, use the **Linux VM** or **WSL2 on the
+Windows rig** (both are real Linux with FUSE):
+
+```bash
+pip install fusepy                 # + ensure libfuse is present
+mkdir -p /mnt/iexfeed
+python3 tools/virtual_feed_fuse.py server/dataloaders/example_data/iex_20261103 /mnt/iexfeed
+# then: ls /mnt/iexfeed  ->  aapl_1000_1005.txt  slice10k_all.txt
+#       Strategy Studio reads /mnt/iexfeed/<name> directly; bytes decoded on demand
+```
+
+If `fusepy`/libfuse is missing, `mount()` raises a clear, actionable error rather
+than a bare ImportError.
 
 ## The proof (same trick as OneTick-lite)
 
