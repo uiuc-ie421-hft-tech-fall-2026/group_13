@@ -94,6 +94,20 @@ def test_validate_lite_end_to_end_zero_mismatches():
     assert checked == 301 and mm == []
 
 
+def test_reconcile_catches_size_corruption():
+    """The proof must check sizes, not just prices: a snapshot with the right
+    top-of-book price but a wrong size has to be flagged as a mismatch."""
+    lo, hi = _window()
+    con = otl.load_day(TRD, PRL)
+    snaps = otl.query_book_snapshots(con, "AAPL", lo, hi, bucket_interval=1)
+    assert qb._reconcile(PRL, snaps)[1] == []       # clean to start
+    for s in snaps:                                 # corrupt one bid size, keep price
+        if s["BID_SIZE1"] is not None:
+            s["BID_SIZE1"] += 7
+            break
+    assert len(qb._reconcile(PRL, snaps)[1]) >= 1
+
+
 # ---- trades query -----------------------------------------------------------
 def test_query_trades_window_and_order():
     con = otl.load_day(TRD, PRL)
@@ -102,8 +116,8 @@ def test_query_trades_window_and_order():
     assert len(trades) > 0
     ts = [t["TIMESTAMP"] for t in trades]
     assert ts == sorted(ts)                       # oldest first
-    assert all(lo_ns <= t <= hi_ns for t in ts
-               for lo_ns, hi_ns in [(otl._to_ns(lo), otl._to_ns(hi))])
+    lo_ns, hi_ns = otl._to_ns(lo), otl._to_ns(hi)
+    assert all(lo_ns <= t <= hi_ns for t in ts)   # all within the window
 
 
 def _window():

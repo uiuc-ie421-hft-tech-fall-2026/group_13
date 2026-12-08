@@ -118,9 +118,17 @@ def _reconcile(prl_csv: str, snapshot_rows):
             book.apply(ask, price, size, rt)
             i += 1
         checked += 1
+        my_bid, my_ask = book.best_bid(), book.best_ask()
+        my_bid_sz = book.bids.get(my_bid) if my_bid is not None else None
+        my_ask_sz = book.asks.get(my_ask) if my_ask is not None else None
         ot_bid, ot_ask = _nz(row.get("BID_PRICE1")), _nz(row.get("ASK_PRICE1"))
-        if book.best_bid() != ot_bid or book.best_ask() != ot_ask:
-            mismatches.append((ts_ns, book.best_bid(), book.best_ask(), ot_bid, ot_ask))
+        ot_bid_sz, ot_ask_sz = _nz(row.get("BID_SIZE1")), _nz(row.get("ASK_SIZE1"))
+        # compare price AND size at top-of-book, so corrupted sizes (or swapped
+        # size/price) can't round-trip as "0 mismatches" behind matching prices.
+        if (my_bid != ot_bid or my_ask != ot_ask
+                or my_bid_sz != ot_bid_sz or my_ask_sz != ot_ask_sz):
+            mismatches.append((ts_ns, my_bid, my_bid_sz, my_ask, my_ask_sz,
+                               ot_bid, ot_bid_sz, ot_ask, ot_ask_sz))
     return checked, mismatches
 
 
@@ -142,17 +150,22 @@ def validate_lite(symbol: str, prl_csv: str, trd_csv: str, start, end, bucket_in
     return _reconcile(prl_csv, snaps)
 
 
-def _resolve(datadate, kind):
-    """kind is 'prl' or 'trd'; prefer <date>_<kind>.csv, else the bundled sample."""
-    p = os.path.join(SAMPLE, f"{datadate}_{kind}.csv")
-    return p if os.path.exists(p) else os.path.join(SAMPLE, f"aapl_1000_1005_{kind}.csv")
+def _resolve_pair(datadate):
+    """Resolve the (trd, prl) pair together: use <date>_{trd,prl}.csv only when BOTH
+    exist, else fall back to the bundled sample pair -- never pair a real date's PRL
+    with the sample's TRD (or vice versa), which would describe different sessions."""
+    trd = os.path.join(SAMPLE, f"{datadate}_trd.csv")
+    prl = os.path.join(SAMPLE, f"{datadate}_prl.csv")
+    if os.path.exists(trd) and os.path.exists(prl):
+        return trd, prl
+    return (os.path.join(SAMPLE, "aapl_1000_1005_trd.csv"),
+            os.path.join(SAMPLE, "aapl_1000_1005_prl.csv"))
 
 
 if __name__ == "__main__":
     datadate = sys.argv[1] if len(sys.argv) > 1 else "20261103"
     symbol = sys.argv[2] if len(sys.argv) > 2 else "AAPL"
-    prl = _resolve(datadate, "prl")
-    trd = _resolve(datadate, "trd")
+    trd, prl = _resolve_pair(datadate)
     d = datetime.strptime(datadate, "%Y%m%d")
     et = timezone(timedelta(hours=-5))
     start = datetime(d.year, d.month, d.day, 10, 0, tzinfo=et)
@@ -169,6 +182,6 @@ if __name__ == "__main__":
         checked, mm = validate_lite(symbol, prl, trd, start, end)
 
     print(f"[{backend}] checked {checked} book snapshots, {len(mm)} top-of-book mismatches")
-    for ts, ob, oa, tb, ta in mm[:10]:
-        print(f"  {ts}: ours {ob}/{oa}  store {tb}/{ta}")
+    for ts, ob, obs, oa, oas, tb, tbs, ta, tas in mm[:10]:
+        print(f"  {ts}: ours {ob}x{obs}/{oa}x{oas}  store {tb}x{tbs}/{ta}x{tas}")
     sys.exit(0 if not mm else 1)

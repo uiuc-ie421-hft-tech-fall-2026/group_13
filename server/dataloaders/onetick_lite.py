@@ -30,7 +30,7 @@ from __future__ import annotations
 import csv
 import os
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 
 # IEX PRL semantics (mirrors backtester/order_book.py):
 #   ASK column : 0 = bid, 1 = ask
@@ -66,10 +66,20 @@ def connect(path: str = ":memory:") -> sqlite3.Connection:
     return con
 
 
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
 def _to_ns(t) -> int:
-    """Accept epoch-ns int or a datetime -> epoch nanoseconds (second precision)."""
+    """Accept epoch-ns int or a datetime -> epoch nanoseconds, microsecond-exact.
+
+    Uses an integer timedelta (not int(t.timestamp()) * 1e9, which floored to whole
+    seconds) so a window bound with sub-second precision isn't shifted by up to ~1s.
+    """
     if isinstance(t, datetime):
-        return int(t.timestamp()) * 1_000_000_000
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=timezone.utc)
+        d = t - _EPOCH
+        return (d.days * 86_400 + d.seconds) * 1_000_000_000 + d.microseconds * 1_000
     return int(t)
 
 
@@ -155,6 +165,11 @@ def query_book_snapshots(con: sqlite3.Connection, symbol: str, start, end,
     Mirrors OneTick's ObSnapshotFlat output: one row per bucket. `bucket_interval`
     is in seconds; `levels` is accepted for interface parity -- top-of-book (level
     1) is what query_back.py reconciles.
+
+    Cost: each bucket is rebuilt by an independent as-of query (book_at), i.e.
+    O(buckets x rows) -- fine for the bounded validation window (a few hundred
+    buckets, runs on the full day in ~4s), but a single windowed SQL query would be
+    the set-based optimization if this were ever run bucket-by-bucket over a day.
     """
     start_ns, end_ns = _to_ns(start), _to_ns(end)
     step = bucket_interval * 1_000_000_000
