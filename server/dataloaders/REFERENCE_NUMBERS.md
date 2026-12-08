@@ -45,11 +45,12 @@ same column the OneTick load uses (`format.cfg time_index=0`). The capture clock
 ## Run the three example queries against OneTick-lite (today, no OneTick)
 
 ```python
+# run from the repo root
 import sys; sys.path.insert(0, "server/dataloaders")
 import onetick_lite as otl
 from datetime import datetime, timezone, timedelta
 et = timezone(timedelta(hours=-5)); BIG = 2**63 - 1
-d = "example_data/iex_20261103/"
+d = "server/dataloaders/example_data/iex_20261103/"
 con = otl.load_day(d + "20261103_trd.csv.gz", d + "20261103_prl.csv.gz")
 
 # #1 Trades (T) for IEX::AAPL

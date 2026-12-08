@@ -149,22 +149,22 @@ def validate_lite(symbol: str, prl_csv: str, trd_csv: str, start, end, bucket_in
     import onetick_lite
     con = onetick_lite.load_day(trd_csv, prl_csv)
     snaps = onetick_lite.query_book_snapshots(con, symbol, start, end, bucket_interval)
+    # _reconcile re-reads prl_csv directly (not from the store) ON PURPOSE: the
+    # ground-truth book is rebuilt from the raw CSV independently of the store's book,
+    # so a match is a genuine cross-check. That second read is the point, not
+    # redundant work -- serving it from the store would make the proof circular.
     return _reconcile(prl_csv, snaps)
 
 
 def _resolve_pair(datadate):
-    """Resolve the (trd, prl) pair together: use <date>_{trd,prl}.csv[.gz] only when
-    BOTH exist (plain preferred over .gz), else fall back to the bundled sample pair
-    -- never pair a real date's PRL with the sample's TRD (or vice versa)."""
-    def one(kind):
-        for ext in (".csv", ".csv.gz"):
-            p = os.path.join(SAMPLE, f"{datadate}_{kind}{ext}")
-            if os.path.exists(p):
-                return p
-        return None
-    trd, prl = one("trd"), one("prl")
-    if trd and prl:
-        return trd, prl
+    """Resolve the (trd, prl) pair together: the first extension (.csv preferred over
+    .csv.gz) for which BOTH files exist, so the pair is always the same format and
+    the same session; else fall back to the bundled sample pair."""
+    for ext in (".csv", ".csv.gz"):
+        trd = os.path.join(SAMPLE, f"{datadate}_trd{ext}")
+        prl = os.path.join(SAMPLE, f"{datadate}_prl{ext}")
+        if os.path.exists(trd) and os.path.exists(prl):
+            return trd, prl
     return (os.path.join(SAMPLE, "aapl_1000_1005_trd.csv"),
             os.path.join(SAMPLE, "aapl_1000_1005_prl.csv"))
 

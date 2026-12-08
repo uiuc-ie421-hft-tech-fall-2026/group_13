@@ -156,8 +156,10 @@ _GZ_PRL = os.path.join(SAMPLE, "20261103_prl.csv.gz")
 
 
 def test_gz_full_day_loads_with_expected_counts():
-    if not (os.path.exists(_GZ_TRD) and os.path.exists(_GZ_PRL)):
-        return                                      # reference data not present; skip
+    # the gz reference data is committed, so its absence is a real failure (a silent
+    # skip would let a broken/missing reference dataset pass unnoticed).
+    assert os.path.exists(_GZ_TRD) and os.path.exists(_GZ_PRL), \
+        "committed full-day reference data is missing from example_data/iex_20261103/"
     con = otl.load_day(_GZ_TRD, _GZ_PRL)
     # these are the counts Will's issue #23 checks against -- pin them
     assert con.execute("SELECT count(*) FROM trd").fetchone()[0] == 37651
