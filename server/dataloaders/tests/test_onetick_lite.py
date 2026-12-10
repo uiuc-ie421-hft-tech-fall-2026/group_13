@@ -108,6 +108,43 @@ def test_reconcile_catches_size_corruption():
     assert len(qb._reconcile(PRL, snaps)[1]) >= 1
 
 
+# ---- depth-N book (viz data contract, Task 1) -------------------------------
+def _depth_fixture():
+    """bids 100.00x5, 99.99x3, 99.98x6(removed); asks 100.02x4, 100.03x7."""
+    return _mem_store([
+        (10, 1, 0, 100.00, 5, "R"),
+        (11, 2, 0, 99.99, 3, "R"),
+        (12, 3, 0, 99.98, 6, "R"),     # removed below
+        (13, 4, 1, 100.02, 4, "R"),
+        (14, 5, 1, 100.03, 7, "R"),
+        (15, 6, 0, 99.98, 0, "Z"),     # remove the 99.98 bid
+    ])
+
+
+def test_book_depth_returns_sorted_live_levels():
+    con = _depth_fixture()
+    b = otl.book_depth_at(con, "AAPL", 15, levels=5)
+    assert [l["price"] for l in b["bids"]] == [100.00, 99.99]      # 99.98 removed, desc
+    assert b["bids"][0] == {"price": 100.00, "size": 5}
+    assert [l["price"] for l in b["asks"]] == [100.02, 100.03]     # asc, best first
+    assert all(l["size"] > 0 for l in b["bids"] + b["asks"])
+    assert b["TIMESTAMP"] == 15
+
+
+def test_book_depth_respects_levels_cap():
+    con = _depth_fixture()
+    b = otl.book_depth_at(con, "AAPL", 15, levels=1)
+    assert len(b["bids"]) == 1 and len(b["asks"]) == 1
+    assert b["bids"][0]["price"] == 100.00 and b["asks"][0]["price"] == 100.02
+
+
+def test_query_book_depth_one_per_bucket():
+    con = _depth_fixture()
+    rows = otl.query_book_depth(con, "AAPL", 10, 10 + 2_000_000_000, bucket_interval=1, levels=5)
+    assert len(rows) == 3                           # boundaries at 10, +1s, +2s
+    assert all("bids" in r and "asks" in r for r in rows)
+
+
 # ---- trades query -----------------------------------------------------------
 def test_query_trades_window_and_order():
     con = otl.load_day(TRD, PRL)

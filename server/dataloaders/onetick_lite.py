@@ -188,6 +188,59 @@ def book_at(con: sqlite3.Connection, symbol: str, t) -> dict:
             "ASK_PRICE1": ask_p, "ASK_SIZE1": ask_s}
 
 
+# Depth-N as-of book: the same live-level logic as _BOOK_AT, but returns the top-N
+# live levels per side instead of only level 1. Feeds the 3D viz export, which needs
+# the full ladder per time slice (see docs/superpowers/plans/2026-12-10-viz-data-contract.md).
+_LIVE_CTE = """
+WITH latest AS (
+    SELECT side, price, size,
+           ROW_NUMBER() OVER (PARTITION BY side, price ORDER BY pct DESC, mid DESC) AS rn,
+           is_set
+    FROM prl
+    WHERE symbol = ? AND pct <= ?
+),
+live AS (SELECT side, price, size FROM latest WHERE rn = 1 AND is_set = 1)
+"""
+
+
+def book_depth_at(con: sqlite3.Connection, symbol: str, t, levels: int = 10) -> dict:
+    """Top-``levels`` live book snapshot at a single instant ``t`` (epoch ns or
+    datetime), built entirely by SQL.
+
+    Returns ``{"TIMESTAMP": ns, "bids": [{"price", "size"}, ...],
+    "asks": [...]}`` -- bids best-first (price desc), asks best-first (price asc),
+    each at most ``levels`` long, only live levels (size > 0). A side with no live
+    levels is an empty list, never ``None``.
+    """
+    t_ns = _to_ns(t)
+    bids = con.execute(
+        _LIVE_CTE + "SELECT price, size FROM live WHERE side = 0 ORDER BY price DESC LIMIT ?",
+        (symbol, t_ns, levels)).fetchall()
+    asks = con.execute(
+        _LIVE_CTE + "SELECT price, size FROM live WHERE side = 1 ORDER BY price ASC LIMIT ?",
+        (symbol, t_ns, levels)).fetchall()
+    return {"TIMESTAMP": t_ns,
+            "bids": [{"price": p, "size": s} for p, s in bids],
+            "asks": [{"price": p, "size": s} for p, s in asks]}
+
+
+def query_book_depth(con: sqlite3.Connection, symbol: str, start, end,
+                     bucket_interval: int = 1, levels: int = 10) -> list[dict]:
+    """Depth-``levels`` book snapshot at each bucket boundary across [start, end].
+
+    Mirrors ``query_book_snapshots`` but returns the full ladder per bucket (what the
+    viz export consumes). ``bucket_interval`` is in seconds. Same O(buckets x rows)
+    cost note applies: each bucket is an independent as-of query.
+    """
+    start_ns, end_ns = _to_ns(start), _to_ns(end)
+    step = bucket_interval * 1_000_000_000
+    out, b = [], start_ns
+    while b <= end_ns:
+        out.append(book_depth_at(con, symbol, b, levels))
+        b += step
+    return out
+
+
 def query_book_snapshots(con: sqlite3.Connection, symbol: str, start, end,
                          bucket_interval: int = 1, levels: int = 5) -> list[dict]:
     """Top-of-book snapshot at each bucket boundary across [start, end].
