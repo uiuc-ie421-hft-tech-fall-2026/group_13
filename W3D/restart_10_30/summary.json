@@ -1,0 +1,42 @@
+{
+  "gross_pnl": 5.58,
+  "costs": 0.08,
+  "net_pnl": 5.5,
+  "realized_net_pnl": 5.5,
+  "min_net_pnl": -6.103,
+  "fills": 7,
+  "quote_fills": 5,
+  "flatten_fills": 2,
+  "shares_bought": 40,
+  "shares_sold": 40,
+  "max_long": 3,
+  "max_short": -17,
+  "max_abs_inventory": 17,
+  "final_inventory": 0,
+  "residual_inventory": null,
+  "halt": null,
+  "flatten_done_et": "10:36:52.207472212",
+  "quote_submits": 47,
+  "quote_cancels": 44,
+  "flatten_submits": 3,
+  "rejects": 0,
+  "quote_cancel_reasons": {
+    "WIDE_SPREAD": 30,
+    "PRICE": 6,
+    "SIZE": 2,
+    "AGE": 6
+  },
+  "profit_stop": {
+    "ts": 1793720211037535747,
+    "estimated_liquidation_net": 5.5,
+    "target": 5.0,
+    "inventory": -14,
+    "time_et": "10:36:51.037535747"
+  },
+  "accounting_checks": {
+    "cash_px4": 55800,
+    "inventory": 0,
+    "ended_flat": true,
+    "accounting": "PASS"
+  }
+}

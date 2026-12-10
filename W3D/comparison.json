@@ -1,0 +1,219 @@
+{
+  "generated_at_utc": "2026-12-10T19:34:36.974452+00:00",
+  "method": "Native Python replay using embedded original W3 source plus ProfitTargetEngine",
+  "target_dollars": "5",
+  "merged_events": 50584,
+  "config": {
+    "half_spread_ticks": 1,
+    "imbalance_depth": 5,
+    "max_signal_ticks": 1,
+    "max_inventory_ticks": 2,
+    "inventory_limit": 100,
+    "base_size": 20,
+    "max_spread_ticks": 5,
+    "quote_age_ns": 500000000,
+    "stale_book_ns": 1000000000,
+    "loss_limit_px4": -250000,
+    "halt_is_terminal": true,
+    "pnl_basis": "total_net",
+    "flatten_reprice": "book_boundary",
+    "mark_max_spread_ticks": 5,
+    "mark_trade_max_age_ns": 30000000000,
+    "halt_confirm_ns": 1000000000,
+    "cost_px4_per_share": 10,
+    "cancel_ack_ns": 0
+  },
+  "profit_unit_checks": "PASS: inclusive target, cost-aware target, mid-batch gating, stale gating, partial flatten and repricing",
+  "results": {
+    "baseline": {
+      "gross_pnl": -28.39,
+      "costs": 0.284,
+      "net_pnl": -28.674,
+      "realized_net_pnl": -28.674,
+      "min_net_pnl": -37.302,
+      "fills": 17,
+      "quote_fills": 14,
+      "flatten_fills": 3,
+      "shares_bought": 142,
+      "shares_sold": 142,
+      "max_long": 38,
+      "max_short": -67,
+      "max_abs_inventory": 67,
+      "final_inventory": 0,
+      "residual_inventory": null,
+      "halt": {
+        "ts": 1793718515380982248,
+        "limit_pnl": -31.177,
+        "mid_net_pnl": -21.797,
+        "reference": 333.36,
+        "reference_source": "trade",
+        "breach_since": 1793718514380982248,
+        "inventory": -67,
+        "spread_ticks": 30,
+        "time_et": "10:08:35.380982248",
+        "breach_since_et": "10:08:34.380982248"
+      },
+      "flatten_done_et": "10:08:39.094120228",
+      "quote_submits": 81,
+      "quote_cancels": 74,
+      "flatten_submits": 3,
+      "rejects": 0,
+      "quote_cancel_reasons": {
+        "AGE": 14,
+        "WIDE_SPREAD": 36,
+        "SIZE": 6,
+        "PRICE": 16,
+        "STALE_BOOK": 2
+      },
+      "profit_stop": null,
+      "accounting_checks": {
+        "cash_px4": -283900,
+        "inventory": 0,
+        "ended_flat": true,
+        "accounting": "PASS"
+      }
+    },
+    "profit_target": {
+      "gross_pnl": 9.91,
+      "costs": 0.036,
+      "net_pnl": 9.874,
+      "realized_net_pnl": 9.874,
+      "min_net_pnl": -4.698,
+      "fills": 4,
+      "quote_fills": 2,
+      "flatten_fills": 2,
+      "shares_bought": 18,
+      "shares_sold": 18,
+      "max_long": 0,
+      "max_short": -18,
+      "max_abs_inventory": 18,
+      "final_inventory": 0,
+      "residual_inventory": null,
+      "halt": null,
+      "flatten_done_et": "10:03:15.053473474",
+      "quote_submits": 10,
+      "quote_cancels": 10,
+      "flatten_submits": 3,
+      "rejects": 0,
+      "quote_cancel_reasons": {
+        "AGE": 2,
+        "WIDE_SPREAD": 6,
+        "SIZE": 2
+      },
+      "profit_stop": {
+        "ts": 1793718192887979787,
+        "estimated_liquidation_net": 10.404,
+        "target": 5.0,
+        "inventory": -18,
+        "time_et": "10:03:12.887979787"
+      },
+      "accounting_checks": {
+        "cash_px4": 99100,
+        "inventory": 0,
+        "ended_flat": true,
+        "accounting": "PASS"
+      }
+    },
+    "restart_10_30": {
+      "gross_pnl": 5.58,
+      "costs": 0.08,
+      "net_pnl": 5.5,
+      "realized_net_pnl": 5.5,
+      "min_net_pnl": -6.103,
+      "fills": 7,
+      "quote_fills": 5,
+      "flatten_fills": 2,
+      "shares_bought": 40,
+      "shares_sold": 40,
+      "max_long": 3,
+      "max_short": -17,
+      "max_abs_inventory": 17,
+      "final_inventory": 0,
+      "residual_inventory": null,
+      "halt": null,
+      "flatten_done_et": "10:36:52.207472212",
+      "quote_submits": 47,
+      "quote_cancels": 44,
+      "flatten_submits": 3,
+      "rejects": 0,
+      "quote_cancel_reasons": {
+        "WIDE_SPREAD": 30,
+        "PRICE": 6,
+        "SIZE": 2,
+        "AGE": 6
+      },
+      "profit_stop": {
+        "ts": 1793720211037535747,
+        "estimated_liquidation_net": 5.5,
+        "target": 5.0,
+        "inventory": -14,
+        "time_et": "10:36:51.037535747"
+      },
+      "accounting_checks": {
+        "cash_px4": 55800,
+        "inventory": 0,
+        "ended_flat": true,
+        "accounting": "PASS"
+      }
+    },
+    "restart_10_20": {
+      "gross_pnl": -43.73,
+      "costs": 0.274,
+      "net_pnl": -44.004,
+      "realized_net_pnl": -44.004,
+      "min_net_pnl": -44.004,
+      "fills": 18,
+      "quote_fills": 15,
+      "flatten_fills": 3,
+      "shares_bought": 137,
+      "shares_sold": 137,
+      "max_long": 82,
+      "max_short": -38,
+      "max_abs_inventory": 82,
+      "final_inventory": 0,
+      "residual_inventory": null,
+      "halt": {
+        "ts": 1793719547701051495,
+        "limit_pnl": -26.292,
+        "mid_net_pnl": -33.672,
+        "reference": 331.485,
+        "reference_source": "trade",
+        "breach_since": 1793719546701051495,
+        "inventory": 82,
+        "spread_ticks": 25,
+        "time_et": "10:25:47.701051495",
+        "breach_since_et": "10:25:46.701051495"
+      },
+      "flatten_done_et": "10:25:48.736346917",
+      "quote_submits": 123,
+      "quote_cancels": 116,
+      "flatten_submits": 3,
+      "rejects": 0,
+      "quote_cancel_reasons": {
+        "SIZE": 8,
+        "WIDE_SPREAD": 42,
+        "PRICE": 6,
+        "AGE": 52,
+        "STALE_BOOK": 8
+      },
+      "profit_stop": null,
+      "accounting_checks": {
+        "cash_px4": -437300,
+        "inventory": 0,
+        "ended_flat": true,
+        "accounting": "PASS"
+      }
+    }
+  },
+  "w3d_status": "PASS",
+  "replay_checks_passed": true,
+  "replay_rows": {
+    "PRL": 32198,
+    "T": 18386
+  },
+  "order_book_status": "PASS",
+  "input_sha256": {
+    "20261103_trd.csv": "d6c23ccc27282dc5bdab7b58fa558596a8cce9ff53bb14804dc3d8d7ae914f6b",
+    "20261103_prl.csv": "08e19ef88ce510913eab15aaf4a103f0d99188673961f68ca8c31eafd65e4b7f"
+  }
+}

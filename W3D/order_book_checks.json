@@ -1,0 +1,34 @@
+{
+  "expected_counts": {
+    "source_rows": 75546,
+    "flag_0_rows": 16029,
+    "complete_updates": 59517
+  },
+  "coverage_ok": true,
+  "status": "PASS",
+  "input": "20261103_prl.csv",
+  "scope": "All supplied AAPL PRL rows; same OrderBook class used by the copied W3 engine",
+  "replay_order": [
+    "Raw Timestamp",
+    "Message ID"
+  ],
+  "crossing_checks": "Only after Flag=1",
+  "level_checks": "Full current bid/ask maps compared to independent PRL state after each row",
+  "external_reference_book_used": false,
+  "counts": {
+    "source_rows": 75546,
+    "applied_rows": 75546,
+    "flag_1_rows": 59517,
+    "complete_updates": 59517,
+    "two_sided_complete_updates": 57301,
+    "flag_0_rows": 16029,
+    "unfinished_batches": 0,
+    "invalid_rows": 0,
+    "deletes_of_absent_levels": 0,
+    "source_to_book_mismatches": 0,
+    "bbo_mismatches": 0,
+    "depth_mismatches": 0,
+    "locked_complete_updates": 0,
+    "crossed_complete_updates": 0
+  }
+}
