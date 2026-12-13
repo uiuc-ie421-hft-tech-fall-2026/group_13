@@ -99,28 +99,49 @@ def trade_totals(trades):
     return {"trades": len(trades), "volume_shares": volume, "vwap_usd": vwap}
 
 
-def write_plot(reference, actual, start, end, summary, path, *, actual_label="OneTick T"):
+def write_plot(reference, actual, start, end, match_summary, path, *, clock, actual_label):
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.dates as mdates
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import StrMethodFormatter
     from pandas import to_datetime
 
-    fig, ax = plt.subplots(figsize=(10, 5), layout="constrained")
+    fig, ax = plt.subplots(figsize=(7.2, 4.4), facecolor="white")
+    fig.subplots_adjust(left=0.13, right=0.95, bottom=0.15, top=0.70)
+    ax.set_axisbelow(True)
+    ax.grid(axis="y", color="#DDE4EB", linewidth=0.7)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("bottom", "left"):
+        ax.spines[side].set_color("#8493A3")
+    ax.tick_params(axis="both", labelsize=9, colors="#344659")
+
     for trades, label, style in (
-        (reference, "Parsed CSV", {"s": 12, "color": "#1764ab"}),
-        (actual, actual_label, {"s": 28, "facecolors": "none", "edgecolors": "#d35b25"}),
+        (reference, "Parsed trade CSV", {"s": 9, "color": "#174A7E", "linewidths": 0, "zorder": 3}),
+        (actual, actual_label, {"s": 23, "facecolors": "none", "edgecolors": "#B95116", "linewidths": 0.65}),
     ):
         times = to_datetime([trade.time_ns for trade in trades], unit="ns", utc=True)
         ax.scatter(times, [trade.price for trade in trades], label=label, **style)
-    ax.set_title(f"{SYMBOL} trades | {start:%Y-%m-%d}\n{summary}")
-    ax.set(xlim=(start, end), xlabel="Eastern time", ylabel="Trade price (USD)")
+
+    offset = start.strftime("%z")
+    zone = f"{start.tzname()}, UTC{offset[:3]}:{offset[3:]}"
+    ax.set(xlim=(start, end), xlabel=f"Time of day ({zone})", ylabel="Trade price (USD per share)")
+    ax.xaxis.set_major_locator(mdates.AutoDateLocator(tz=start.tzinfo, minticks=4, maxticks=6))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M:%S", tz=start.tzinfo))
-    ax.grid(alpha=0.25)
-    ax.legend()
+    ax.yaxis.set_major_formatter(StrMethodFormatter("{x:.2f}"))
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), borderaxespad=0, ncol=2, frameon=False, fontsize=9)
+
+    date = f"{start:%B} {start.day}, {start:%Y}"
+    clock_label = "Packet capture" if clock == "capture" else f"IEX {clock}"
+    ax.text(0, 1.34, f"IEX {TICKER} trade validation", transform=ax.transAxes,
+            fontsize=16, fontweight="bold", color="#172A3C")
+    ax.text(0, 1.23, f"{date}  ·  {clock_label} clock", transform=ax.transAxes,
+            fontsize=10, color="#344659")
+    ax.text(0, 1.12, match_summary, transform=ax.transAxes, fontsize=10, color="#172A3C")
     try:
-        fig.savefig(path, dpi=150)
+        fig.savefig(path, dpi=300)
     finally:
         plt.close(fig)
 
@@ -197,7 +218,10 @@ def main():
     database_only = len(actual) - matched
     summary = (f"{status} | {matched:,} matched | {csv_only:,} CSV only | "
                f"{database_only:,} {backend} only | CSV {args.clock} clock")
-    write_plot(reference, actual, start, end, summary, args.output, actual_label=f"{backend} T")
+    match_summary = (f"{matched:,} trades matched  ·  {csv_only + database_only:,} unmatched"
+                     if reference or actual else "Inconclusive  ·  Both sources returned zero trades")
+    write_plot(reference, actual, start, end, match_summary, args.output,
+               clock=args.clock, actual_label=f"{backend} read-back")
     print(summary)
     print(f"Plot saved to {args.output}")
     if args.results is not None:

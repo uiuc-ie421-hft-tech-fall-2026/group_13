@@ -1,6 +1,6 @@
 # Week 4 OneTick handoff
 
-The project targets native OneTick. The next acceptance run uses the checked-in full-day parser output for IEX DEEP AAPL on November 3, 2026 in the course's licensed OneTick environment. The interim OneTick-lite run established the expected results for all three queries and matched all 1,745 trades from 10:00–10:15 ET. [Native query guide](ONETICK_QUERY_EXAMPLES.md#run-on-licensed-onetick) · [SQLite validation evidence](ONETICK_TRADE_VALIDATION.md#week-4-result-on-onetick-lite)
+Once the course license is available, load the bundled November 3, 2026 IEX AAPL files into native OneTick and repeat the three queries and the trade comparison. The verified SQLite run provides reference values, including **1,745 matched trades** from **10:00–10:15 EST**. [Native query guide](ONETICK_QUERY_EXAMPLES.md#run-on-licensed-onetick) · [SQLite validation evidence](ONETICK_TRADE_VALIDATION.md#week-4-result-on-onetick-lite)
 
 ## Checks to finish with licensed access
 
