@@ -126,14 +126,14 @@ def write_plot(reference, actual, start, end, summary, path, *, actual_label="On
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=f"{__doc__} Native OneTick is the default backend.")
     parser.add_argument("csv", type=Path, help="Parsed 20261103 trades (.csv or .csv.gz)")
     parser.add_argument("--start", default="10:00", help="Start of the window in ET (HH:MM)")
     parser.add_argument("--end", default="10:15", help="Exclusive end of the window in ET (HH:MM)")
     parser.add_argument("--clock", choices=CSV_CLOCKS, default="capture", help="CSV time column (default capture)")
     lite_options = parser.add_mutually_exclusive_group()
     lite_options.add_argument("--lite-db", type=Path, metavar="SQLITE_DB",
-                              help="Query an existing OneTick-lite SQLite database read-only")
+                              help="Use an existing OneTick-lite SQLite database in read-only mode")
     lite_options.add_argument("--lite-prl", type=Path, metavar="PRL_CSV",
                               help="Load both CSVs into an in-memory OneTick-lite database")
     parser.add_argument("--output", type=Path, default=Path("iex_aapl_trade_validation.png"), help="Output PNG path")

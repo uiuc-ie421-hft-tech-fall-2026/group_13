@@ -89,9 +89,10 @@ def run_lite_example(lite, database, example):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=f"{__doc__} Native OneTick is the default backend.")
     parser.add_argument("example", choices=EXPECTED_ROWS)
-    parser.add_argument("--lite-db", type=Path, help="Query an existing OneTick-lite SQLite database read-only")
+    parser.add_argument("--lite-db", type=Path, metavar="SQLITE_DB",
+                        help="Use an existing OneTick-lite SQLite database in read-only mode")
     args = parser.parse_args()
 
     if args.lite_db is None:
