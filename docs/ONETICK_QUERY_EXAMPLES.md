@@ -1,39 +1,59 @@
-# OneTick query examples for IEX AAPL
+# IEX AAPL query guide
 
-All three examples were verified against Asher's full November 3, 2026 files loaded into OneTick-lite. The output below comes from its SQLite queries. Verification against the licensed OneTick server is pending. [Full-day reference counts](../server/dataloaders/REFERENCE_NUMBERS.md)
+The examples use the full November 3, 2026 IEX DEEP AAPL capture. All three queries ran on OneTick-lite, the project's SQLite store. The licensed OneTick procedure is ready for the team to check once access is available. [Source files and reference numbers](../server/dataloaders/REFERENCE_NUMBERS.md)
 
-## Run the examples
+## Load the data into OneTick-lite
 
-Use a configured, licensed OneTick environment with the full November 3 load registered as `IEX`. Set `ONE_TICK_CONFIG` to that environment's configuration file and use a Python interpreter that can import `onetick.query` and `pandas`. For the repository VM, `server/` is mounted at `/vagrant` and the configuration is typically `/vagrant/OMD/client_data/config/one_tick_config.txt`. [OneTick runbook](../server/dataloaders/ONETICK_RUNBOOK.md#6-register-the-iex-database-in-the-locator)
+Run these commands from the repository root in a Python environment with `pandas`. The loader creates a fresh database from the two compressed full-day files. The queries and validation reopen that database read-only.
 
-The examples run independently and print the result count and up to three rows. Run the commands from the repository root. Inside the VM, run them from `/vagrant` and use `src/iex_query_examples.py` as the script path.
+```sh
+export PYTHONPATH="server/dataloaders${PYTHONPATH:+:$PYTHONPATH}"
+iex_work_dir=$(mktemp -d /tmp/iex-lite.XXXXXX)
+export IEX_LITE_DB="$iex_work_dir/iex_aapl_20261103.sqlite"
 
-All three queries select `IEX::AAPL` on November 3. The trades and price-level queries cover the entire UTC day. The VWAP example covers two minutes. The loader uses `COLLECTION_TIME`, sourced from the packet capture timestamp, to index ticks. `SEND_TIME` is the IEX packet send timestamp. [Loader settings](../server/dataloaders/format.cfg) · [Field map](../server/dataloaders/generic)
+python3 - <<'PY'
+import os
+from contextlib import closing
+from pathlib import Path
+
+import onetick_lite as lite
+
+data = Path("server/dataloaders/example_data/iex_20261103")
+with closing(lite.load_day(
+    str(data / "20261103_trd.csv.gz"),
+    str(data / "20261103_prl.csv.gz"),
+    path=os.environ["IEX_LITE_DB"],
+)) as database:
+    trades = database.execute("SELECT count(*) FROM trd").fetchone()[0]
+    levels = database.execute("SELECT count(*) FROM prl").fetchone()[0]
+    print(f"Loaded {trades:,} trades and {levels:,} price-level updates.")
+PY
+```
+
+The load should report **37,651 trades** and **75,546 price-level updates**. Keep using the same shell so `IEX_LITE_DB` and `PYTHONPATH` are available. The CLI prints the result count and up to three rows. `TIMESTAMP` is packet capture time in Unix nanoseconds. Trades and price levels cover the UTC day. VWAP covers 15:01–15:03 UTC (10:01–10:03 ET). Each window includes its start and excludes its end.
 
 ## 1. Trades (`T`)
 
-Which AAPL trades did the IEX feed report during the day? Each row shows one trade, including its price, size in shares, and IEX trade ID. The full-day load should return **37,651 rows**.
+Each row is a trade reported by IEX. `PRICE` is in dollars and `SIZE` is the number of shares. The full-day query returned **37,651 rows**.
 
 ```sh
-python3 server/src/iex_query_examples.py trades
+python3 server/src/iex_query_examples.py trades --lite-db "$IEX_LITE_DB"
 ```
-
-OneTick-lite returned **37,651 rows**. The first two are shown below. Its `TIMESTAMP` is packet capture time in Unix nanoseconds.
 
 | `TIMESTAMP` (UTC ns) | `PRICE` | `SIZE` |
 | ---: | ---: | ---: |
 | 1793711378530599936 | 325.33 | 67 |
 | 1793711378530641920 | 325.32 | 4 |
 
+Separate trades can share a capture timestamp. Count each row when computing trade counts or volume.
+
 ## 2. Price-level updates (`PRL`)
 
-How did AAPL's displayed size change at individual IEX price levels? `BUY_SELL_FLAG` is `0` for bid and `1` for ask. `RECORD_TYPE` is `R` to set the level's displayed size or `Z` to delete the level. `EVENT_FLAG=1` marks the last row of an atomic update. The full-day load should return **75,546 rows**.
+Each row updates one displayed price level. `SIDE` identifies the bid or ask and `SIZE` gives the resulting displayed shares at that price. A zero size removes the level. For example, the first two rows set the $324.99 ask to 4 shares and then remove it. The full-day query returned **75,546 rows**. [Parser fields and event flags](../server/dataloaders/example_data/iex_20261103/README.md#columns)
 
 ```sh
-python3 server/src/iex_query_examples.py price-levels
+python3 server/src/iex_query_examples.py price-levels --lite-db "$IEX_LITE_DB"
 ```
-
-OneTick-lite returned **75,546 rows**. Its output includes `SIDE` for each update.
 
 | `TIMESTAMP` (UTC ns) | `SIDE` | `PRICE` | `SIZE` |
 | ---: | --- | ---: | ---: |
@@ -42,47 +62,54 @@ OneTick-lite returned **75,546 rows**. Its output includes `SIDE` for each updat
 
 ## 3. One-minute trade VWAP
 
-What price did AAPL trade at on IEX each minute, weighted by the shares traded? OneTick groups `T` ticks from 15:01 to 15:03 UTC into 60-second buckets on the capture clock. Trades with positive `PRICE` and `SIZE` contribute to `VWAP` (`sum(PRICE × SIZE) / sum(SIZE)`), `VOLUME` (total shares), and `NUM_TRADES` (trade tick count). Both minutes have qualifying trades, so expect **2 rows**. The graph uses the `ComputeEp` aggregation pattern from the [common query library](../server/src/onetick_library_queries_common.py#L35).
+`VWAP` is `sum(PRICE × SIZE) / sum(SIZE)` for each minute on the capture clock. `VOLUME` is the number of shares traded and `NUM_TRADES` is the number of trade rows. The query returned **2 rows**, with the minute labeled by its UTC start time.
 
 ```sh
-python3 server/src/iex_query_examples.py vwap
+python3 server/src/iex_query_examples.py vwap --lite-db "$IEX_LITE_DB"
 ```
 
-Both OneTick-lite rows matched the CSV reference values to six decimals for VWAP and exactly for volume and trade count. Every full-day trade had positive price and size, so the live query's filter and the OneTick-lite aggregate select the same trades for this dataset.
-
-| Minute (UTC, November 3) | `VWAP` | `VOLUME` | `NUM_TRADES` |
+| `MINUTE_START_UTC` (November 3) | `VWAP` | `VOLUME` | `NUM_TRADES` |
 | --- | ---: | ---: | ---: |
-| 15:01–15:02 | 331.666884 | 3,853 | 92 |
-| 15:02–15:03 | 332.087277 | 5,986 | 136 |
+| 15:01 | 331.666884 | 3,853 | 92 |
+| 15:02 | 332.087277 | 5,986 | 136 |
 
-## Reproduce the OneTick-lite check
+Both rows agree with the parser CSV to six decimal places for VWAP and exactly for volume and trade count. All trades in this load have positive price and size.
 
-Run from the repository root. OneTick-lite includes both interval endpoints. The upper bound is one nanosecond before the next minute or day to match the examples' exclusive ends.
+## Run on licensed OneTick
+
+These commands assume the course provides a licensed Linux OneTick environment and maps the repository's `server/` folder to `/vagrant`. Use a Python interpreter compatible with the installed OneTick build and with `pandas` installed. The scripts use the native `onetick.query` module and initialize `OneTickLib` with the configuration named by `ONE_TICK_CONFIG`. [OneTick Python setup](https://docs.cloud.onetick.com/omd_docs/resources/docs_latest/docs/python.html#environment-setup) · [OneTick Python API](https://docs.cloud.onetick.com/omd_docs/resources/docs_latest/docs/onetick.query.api.python.html#configuring-the-api)
 
 ```sh
-PYTHONPATH=server/dataloaders python3 - <<'PY'
-from contextlib import closing
-from datetime import datetime, timezone
-import onetick_lite as lite
-
-prefix = 'server/dataloaders/example_data/iex_20261103/20261103'
-day = int(datetime(2026, 11, 3, tzinfo=timezone.utc).timestamp()) * 10**9
-minute = 60 * 10**9
-with closing(lite.load_day(prefix + '_trd.csv.gz', prefix + '_prl.csv.gz')) as db:
-    end = day + 1440 * minute - 1
-    trades = lite.query_trades(db, 'AAPL', day, end)
-    levels = lite.query_prl(db, 'AAPL', day, end)
-    assert (len(trades), len(levels)) == (37_651, 75_546)
-    assert all(row['PRICE'] > 0 and row['SIZE'] > 0 for row in trades)
-    print(len(trades), trades[:2])
-    print(len(levels), levels[:2])
-    for mm, expected in [(1, (331.666884, 3853, 92)), (2, (332.087277, 5986, 136))]:
-        start = day + (15 * 60 + mm) * minute
-        result = lite.query_vwap(db, 'AAPL', start, start + minute - 1)
-        observed = round(result['vwap'], 6), result['volume'], result['trades']
-        assert observed == expected
-        print(f'15:{mm:02} UTC (VWAP, shares, trades)', observed)
-PY
+cd /vagrant
+export INSTALL_DIR=/vagrant/OMD
+export ONE_TICK_CONFIG="$INSTALL_DIR/client_data/config/one_tick_config.txt"
+onetick_bin="$INSTALL_DIR/one_market_data/one_tick/bin"
+export LD_LIBRARY_PATH="$onetick_bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export PYTHONPATH="$onetick_bin/python:$onetick_bin${PYTHONPATH:+:$PYTHONPATH}"
+python3 -c 'import onetick.query as otq; lib = otq.OneTickLib(None); print("OneTick client initialized")'
 ```
 
-- [x] Run all three queries on the full-day OneTick-lite load, confirm both full-day counts and both VWAP rows, and record the output above.
+Have the environment owner configure the `IEX` locator entry and check that it covers November 3, 2026. For a OneTick archive, `TICK_TIMESTAMP_TYPE="NANOS"` preserves the primary timestamp at nanosecond precision. The repository's loader format selects `Packet Capture Time` with `time_index=0` and points to `/vagrant/dataloaders/generic`. If the checkout is mounted elsewhere, point `config` in a copy of the format file to the corresponding `generic` file. [Project locator template](../server/dataloaders/example_locator.server) · [Project format](../server/dataloaders/format.cfg) · [OneTick locator variables](https://docs.cloud.onetick.com/omd_docs/resources/docs_latest/docs/locator_variables.html)
+
+If the day is already loaded, start with the read-back queries below. For an empty archive for this date, pass both full-day files to the ASCII daily loader together. The two files have distinct tick types, `T` and `PRL`, and use the same format. The vendor documents gzip input. If the course build needs plain CSV, decompress both files and use those paths after `-files`. [OneTick ASCII daily loader](https://docs.cloud.onetick.com/omd_docs/resources/docs_latest/docs/asciiloader.html#ascii-daily-loader) · [Project field map](../server/dataloaders/generic)
+
+```sh
+data=dataloaders/example_data/iex_20261103
+"$onetick_bin/ascii_loader_daily.exe" -dbname IEX -datadate 20261103 \
+  -format dataloaders/format.cfg \
+  -files "$data/20261103_trd.csv.gz" "$data/20261103_prl.csv.gz"
+```
+
+Run the same examples through `onetick.query` by omitting `--lite-db`.
+
+```sh
+python3 src/iex_query_examples.py trades
+python3 src/iex_query_examples.py price-levels
+python3 src/iex_query_examples.py vwap
+```
+
+The expected counts and values are the ones above. For raw ticks the script uses UTC and requests `time_as_nsec=True`. The native API returns the primary time as `Time` in its NumPy output, which the script exposes as `TIMESTAMP`. The `T` field map adds `TRADE_ID` and the `PRL` field map exposes `BUY_SELL_FLAG` (`0` bid, `1` ask), `RECORD_TYPE`, and `EVENT_FLAG`. Compare the native `ComputeEp` VWAP rows by their bucket intervals. With the documented default of end-of-bucket timestamps, `15:02` and `15:03` correspond to the SQLite rows labeled `15:01` and `15:02`. [OneTick output structure](https://docs.cloud.onetick.com/omd_docs/resources/docs_latest/docs/onetick_python_output_structs.html) · [OneTick aggregation parameters](https://docs.cloud.onetick.com/omd_docs/resources/docs_latest/docs/ep_guide/EP/AggregationParams.htm)
+
+## Validate the loaded trades
+
+The validator compares the 10:00–10:15 ET trades against the parser CSV and saves a plot and JSON result. The handoff records which checks still need the licensed build. [Validation commands and results](ONETICK_TRADE_VALIDATION.md) · [OneTick handoff and gaps](ONETICK_WEEK4_HANDOFF.md)

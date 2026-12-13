@@ -1,55 +1,48 @@
 # Validate IEX AAPL trades against the parser CSV
 
-## Full-day OneTick-lite result
+## Week 4 result on OneTick-lite
 
-Loaded Asher's committed trade and price-level files into OneTick-lite and ran the validator for **10:00–10:15 ET on November 3, 2026**. The SQLite query returned **1,745 trades**. All matched the parsed CSV by capture timestamp, size, and price. The OneTick-lite query returns those three fields. The licensed OneTick path also checks trade ID.
+The validator reopened the SQLite database loaded with the full November 3, 2026 AAPL trade and price-level files. For **10:00–10:15 ET (15:00–15:15 UTC)** it matched all **1,745 trades**, with zero rows unique to either side. Both sources total **82,746 shares** at a VWAP of **$332.660354**. [Saved overlay plot](iex_aapl_20261103_trade_validation.png) · [Saved JSON results](iex_aapl_20261103_trade_validation.json)
 
-```text
-MATCH | 1,745 matched | 0 CSV only | 0 OneTick-lite only | CSV capture clock
-```
+The SQLite comparison matches packet capture time in nanoseconds, size in shares, and price in dollars. Repeated rows count individually. The plot uses Eastern time on the horizontal axis and overlays source and database trade prices. Both series use the same capture clock. This capture is about 37 seconds ahead of IEX's event clock, so compare timestamps on the same clock. [Reference numbers and timing](../server/dataloaders/REFERENCE_NUMBERS.md)
 
-[Saved trade validation plot](iex_aapl_20261103_trade_validation.png)
+## Reproduce the SQLite run
 
-Reproduce this result from the repository root with `pandas`, `pytz`, and `matplotlib` installed:
-
-```sh
-PYTHONPATH=server/dataloaders python3 server/src/validate_iex_trades.py \
-  server/dataloaders/example_data/iex_20261103/20261103_trd.csv.gz \
-  --lite-prl server/dataloaders/example_data/iex_20261103/20261103_prl.csv.gz \
-  --start 10:00 --end 10:15 --output docs/iex_aapl_20261103_trade_validation.png
-```
-
-Both series use capture time, so they overlap. Comparing an IEX event-time series with a capture-time series will shift the trades by roughly 37 seconds. [Timestamp and reference notes](../server/dataloaders/REFERENCE_NUMBERS.md)
-
-## Run against licensed OneTick
-
-Run the validator in the licensed OneTick Python environment used for the [Week 2 examples](ONETICK_QUERY_EXAMPLES.md). It needs `onetick.query`, `pandas`, `pytz`, and `matplotlib`. Use Asher's `20261103_trd.csv` from the capture used for the database load.
-
-From the repository root, run:
-
-```sh
-python3 server/src/validate_iex_trades.py /path/to/20261103_trd.csv \
-  --start 10:00 --end 10:15 --output aapl_1000_1015.png
-```
-
-In the repository VM, use `src/validate_iex_trades.py` from `/vagrant`. The bounds are Eastern time on November 3, 2026. The start is inclusive and the end is exclusive. The script converts both bounds to UTC before querying `IEX::AAPL` tick type `T`.
-
-The PNG overlays the trades by time and price. The title and terminal show how many trades matched, appeared only in the CSV, or appeared only in OneTick. Each match requires the same timestamp in nanoseconds, trade ID, size, and price. The comparison counts repeated rows individually. A match exits with status `0`. A mismatch or two empty series exits with status `1`.
-
-## Check the load clock
-
-The [checked-in loader configuration](../server/dataloaders/format.cfg) uses `time_index=0`, so the default `--clock capture` compares OneTick's primary `TIMESTAMP` to `Packet Capture Time` in the CSV. If the load used `time_index=1`, use `--clock send`. If it used `time_index=3`, use `--clock event`.
-
-The script prints the median difference between OneTick's `TIMESTAMP` and the stored `COLLECTION_TIME` and `SEND_TIME` when those fields are returned. It skips blank clock readings and reports the offset as unavailable if the column has no valid timestamps. A capture-clock load should show about `0 s` against collection time and about `+37 s` against send time. The validator compares the original timestamps on the selected clock, with no fixed offset applied.
-
-## Smoke test with the bundled slice
-
-If the database contains the bundled five-minute slice, use its matching source file and the capture clock:
+Load the full day as described in the query guide. Use the same shell with `IEX_LITE_DB` and `PYTHONPATH` set. The validator uses `pandas`, `pytz`, and `matplotlib`. [Load instructions](ONETICK_QUERY_EXAMPLES.md#load-the-data-into-onetick-lite)
 
 ```sh
 python3 server/src/validate_iex_trades.py \
-  server/dataloaders/example_data/iex_20261103/aapl_1000_1005_trd.csv \
-  --start 10:00 --end 10:05 --output aapl_smoke.png
+  server/dataloaders/example_data/iex_20261103/20261103_trd.csv.gz \
+  --lite-db "$IEX_LITE_DB" --start 10:00 --end 10:15 \
+  --output docs/iex_aapl_20261103_trade_validation.png \
+  --results docs/iex_aapl_20261103_trade_validation.json
 ```
 
-Expect **576 matched trades** and zero unmatched rows for that slice. The full-day comparison above is verified in OneTick-lite. The licensed OneTick run is pending access to the configured environment.
+The script includes the start and excludes the end. `--results` writes the selected clock, bounds, compared fields, counts, and totals to JSON alongside the plot. Exit status `0` means all rows matched. Status `1` means the comparison found mismatches or both sources were empty.
+
+For a five-minute smoke test, `--lite-prl` loads the two small CSVs into an in-memory store in the same process. Expect **576 matches** and zero unmatched rows.
+
+```sh
+data=server/dataloaders/example_data/iex_20261103
+smoke_dir=$(mktemp -d /tmp/iex-smoke.XXXXXX)
+python3 server/src/validate_iex_trades.py "$data/aapl_1000_1005_trd.csv" \
+  --lite-prl "$data/aapl_1000_1005_prl.csv" --start 10:00 --end 10:05 \
+  --output "$smoke_dir/aapl_smoke.png" --results "$smoke_dir/aapl_smoke.json"
+```
+
+## Repeat on licensed OneTick
+
+After the query guide's licensed setup and full-day load, run the validator from `/vagrant` using the same Python interpreter and configuration as the query examples. With both SQLite options omitted, the script reads tick type `T` for `IEX::AAPL` through `onetick.query`. Use separate filenames for the licensed artifacts so both runs remain available for comparison. [Licensed setup and queries](ONETICK_QUERY_EXAMPLES.md#run-on-licensed-onetick)
+
+```sh
+output_dir=$(mktemp -d /tmp/iex-onetick.XXXXXX)
+python3 src/validate_iex_trades.py \
+  dataloaders/example_data/iex_20261103/20261103_trd.csv.gz \
+  --clock capture --start 10:00 --end 10:15 \
+  --output "$output_dir/iex_aapl_20261103_onetick.png" \
+  --results "$output_dir/iex_aapl_20261103_onetick.json"
+```
+
+The licensed comparison also requires `TRADE_ID` from the loader field map to match. With `time_index=0`, primary time and `COLLECTION_TIME` should agree, and primary time should be about 37 seconds ahead of `SEND_TIME`. The validator prints the median offsets when those fields are returned. For a load configured with `time_index=1` use `--clock send`. For `time_index=3` use `--clock event`. Those options select the matching CSV column without shifting timestamps. [Loader format](../server/dataloaders/format.cfg) · [Field map](../server/dataloaders/generic)
+
+The expected licensed result is **1,745 matches**, zero unmatched rows, and the same window totals. Save the licensed plot, JSON, and console output with the runtime details in the handoff. [OneTick handoff and gaps](ONETICK_WEEK4_HANDOFF.md)

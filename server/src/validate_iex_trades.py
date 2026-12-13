@@ -3,14 +3,17 @@
 import argparse
 import csv
 import gzip
+import json
+import sqlite3
 from collections import Counter
 from contextlib import closing
 from datetime import datetime
+from math import fsum
 from pathlib import Path
 from statistics import median
 from typing import NamedTuple, Optional
 
-from iex_query_examples import LOAD_DATE, SYMBOL, run_query
+from iex_query_examples import LOAD_DATE, SYMBOL, TICKER, run_query
 
 
 CSV_CLOCKS = {
@@ -29,12 +32,11 @@ class Trade(NamedTuple):
 
 def read_reference(path, clock, start_ns, end_ns, *, include_trade_id=True):
     time_column = CSV_CLOCKS[clock]
-    _, ticker = SYMBOL.split("::")
     trades = []
     open_csv = gzip.open if path.suffix == ".gz" else open
     with open_csv(path, "rt", newline="") as source:
         for row in csv.DictReader(source):
-            if row["Tick Type"] != "T" or row["Symbol"] != ticker:
+            if row["Tick Type"] != "T" or row["Symbol"] != TICKER:
                 continue
             time_ns = int(row[time_column])
             if start_ns <= time_ns < end_ns:
@@ -51,6 +53,10 @@ def read_onetick(otq, start_utc, end_utc):
     frame = run_query(otq, query, start_utc, end_utc)
     if frame.empty:
         return []
+
+    missing_fields = {"TIMESTAMP", "TRADE_ID", "SIZE", "PRICE"}.difference(frame.columns)
+    if missing_fields:
+        raise ValueError(f"OneTick T output is missing fields ({', '.join(sorted(missing_fields))}).")
 
     primary_times = frame["TIMESTAMP"].map(Timestamp)
     if primary_times.isna().any():
@@ -77,18 +83,20 @@ def read_onetick(otq, start_utc, end_utc):
     return trades
 
 
-def read_onetick_lite(trd_csv, prl_csv, start_ns, end_ns):
-    import onetick_lite as lite
-
-    _, ticker = SYMBOL.split("::")
-    with closing(lite.load_day(str(trd_csv), str(prl_csv))) as database:
-        # OneTick-lite's upper bound is inclusive.
-        rows = lite.query_trades(database, ticker, start_ns, end_ns - 1)
+def read_onetick_lite(lite, database, start_ns, end_ns):
+    # OneTick-lite's upper bound is inclusive.
+    rows = lite.query_trades(database, TICKER, start_ns, end_ns - 1)
     return [Trade(row["TIMESTAMP"], None, row["SIZE"], row["PRICE"]) for row in rows]
 
 
 def compare_trades(reference, actual):
     return sum((Counter(reference) & Counter(actual)).values())
+
+
+def trade_totals(trades):
+    volume = sum(trade.size for trade in trades)
+    vwap = round(fsum(trade.price * trade.size for trade in trades) / volume, 6) if volume else None
+    return {"trades": len(trades), "volume_shares": volume, "vwap_usd": vwap}
 
 
 def write_plot(reference, actual, start, end, summary, path, *, actual_label="OneTick T"):
@@ -123,10 +131,23 @@ def main():
     parser.add_argument("--start", default="10:00", help="Start of the window in ET (HH:MM)")
     parser.add_argument("--end", default="10:15", help="Exclusive end of the window in ET (HH:MM)")
     parser.add_argument("--clock", choices=CSV_CLOCKS, default="capture", help="CSV time column (default capture)")
-    parser.add_argument("--lite-prl", type=Path, metavar="PRL_CSV",
-                        help="Load both CSVs into OneTick-lite with server/dataloaders on PYTHONPATH")
+    lite_options = parser.add_mutually_exclusive_group()
+    lite_options.add_argument("--lite-db", type=Path, metavar="SQLITE_DB",
+                              help="Query an existing OneTick-lite SQLite database read-only")
+    lite_options.add_argument("--lite-prl", type=Path, metavar="PRL_CSV",
+                              help="Load both CSVs into an in-memory OneTick-lite database")
     parser.add_argument("--output", type=Path, default=Path("iex_aapl_trade_validation.png"), help="Output PNG path")
+    parser.add_argument("--results", type=Path, help="Save the validation counts and totals as JSON")
     args = parser.parse_args()
+
+    lite_mode = args.lite_db is not None or args.lite_prl is not None
+    if lite_mode and args.clock != "capture":
+        parser.error("OneTick-lite uses the capture clock. Use --clock capture.")
+
+    inputs = {path.resolve() for path in (args.csv, args.lite_db, args.lite_prl) if path is not None}
+    outputs = [path.resolve() for path in (args.output, args.results) if path is not None]
+    if inputs.intersection(outputs) or len(outputs) != len(set(outputs)):
+        parser.error("Use distinct files for the inputs, plot, and results.")
 
     from pandas import Timestamp
     from pytz import timezone
@@ -142,17 +163,28 @@ def main():
 
     start_utc, end_utc = (bound.astimezone(timezone("UTC")) for bound in (start, end))
     start_ns, end_ns = Timestamp(start_utc).value, Timestamp(end_utc).value
-    reference = read_reference(args.csv, args.clock, start_ns, end_ns, include_trade_id=args.lite_prl is None)
-    if args.lite_prl is None:
+    reference = read_reference(args.csv, args.clock, start_ns, end_ns, include_trade_id=not lite_mode)
+    if lite_mode:
+        backend = "OneTick-lite"
+        try:
+            import onetick_lite as lite
+        except ImportError as error:
+            parser.exit(2, f"OneTick-lite unavailable ({error}). Add server/dataloaders to PYTHONPATH.\n")
+        try:
+            connection = (lite.connect_read_only(args.lite_db) if args.lite_db is not None
+                          else lite.load_day(str(args.csv), str(args.lite_prl)))
+            with closing(connection) as database:
+                actual = read_onetick_lite(lite, database, start_ns, end_ns)
+        except sqlite3.Error as error:
+            parser.exit(2, f"Could not query OneTick-lite ({error}). Check the database load.\n")
+    else:
+        backend = "OneTick"
         try:
             import onetick.query as otq
         except ImportError as error:
             parser.exit(2, f"OneTick client unavailable ({error}). Run in a configured OneTick environment.\n")
-        backend = "OneTick"
         actual = read_onetick(otq, start_utc.replace(tzinfo=None), end_utc.replace(tzinfo=None))
-    else:
-        backend = "OneTick-lite"
-        actual = read_onetick_lite(args.csv, args.lite_prl, start_ns, end_ns)
+
     matched = compare_trades(reference, actual)
     if not reference and not actual:
         status = "INCONCLUSIVE (both sources empty)"
@@ -161,11 +193,39 @@ def main():
     else:
         status = "MISMATCH"
 
-    summary = (f"{status} | {matched:,} matched | {len(reference) - matched:,} CSV only | "
-               f"{len(actual) - matched:,} {backend} only | CSV {args.clock} clock")
+    csv_only = len(reference) - matched
+    database_only = len(actual) - matched
+    summary = (f"{status} | {matched:,} matched | {csv_only:,} CSV only | "
+               f"{database_only:,} {backend} only | CSV {args.clock} clock")
     write_plot(reference, actual, start, end, summary, args.output, actual_label=f"{backend} T")
     print(summary)
     print(f"Plot saved to {args.output}")
+    if args.results is not None:
+        fields = ["TIMESTAMP", "SIZE", "PRICE"] if lite_mode else ["TIMESTAMP", "TRADE_ID", "SIZE", "PRICE"]
+        report = {
+            "status": status,
+            "backend": backend,
+            "symbol": SYMBOL,
+            "tick_type": "T",
+            "clock": args.clock,
+            "window": {
+                "start_et": start.isoformat(),
+                "end_et_exclusive": end.isoformat(),
+                "start_ns": start_ns,
+                "end_ns_exclusive": end_ns,
+            },
+            "match_fields": fields,
+            "reference_csv": str(args.csv),
+            "database_file": args.lite_db.name if args.lite_db is not None else None,
+            "csv": trade_totals(reference),
+            "database": trade_totals(actual),
+            "matched": matched,
+            "csv_only": csv_only,
+            "database_only": database_only,
+            "plot_file": args.output.name,
+        }
+        args.results.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(f"Results saved to {args.results}")
     return 0 if status == "MATCH" else 1
 
 

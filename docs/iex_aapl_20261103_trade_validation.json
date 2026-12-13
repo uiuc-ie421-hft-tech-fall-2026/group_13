@@ -1,0 +1,34 @@
+{
+  "status": "MATCH",
+  "backend": "OneTick-lite",
+  "symbol": "IEX::AAPL",
+  "tick_type": "T",
+  "clock": "capture",
+  "window": {
+    "start_et": "2026-11-03T10:00:00-05:00",
+    "end_et_exclusive": "2026-11-03T10:15:00-05:00",
+    "start_ns": 1793718000000000000,
+    "end_ns_exclusive": 1793718900000000000
+  },
+  "match_fields": [
+    "TIMESTAMP",
+    "SIZE",
+    "PRICE"
+  ],
+  "reference_csv": "server/dataloaders/example_data/iex_20261103/20261103_trd.csv.gz",
+  "database_file": "iex_aapl_20261103.sqlite",
+  "csv": {
+    "trades": 1745,
+    "volume_shares": 82746,
+    "vwap_usd": 332.660354
+  },
+  "database": {
+    "trades": 1745,
+    "volume_shares": 82746,
+    "vwap_usd": 332.660354
+  },
+  "matched": 1745,
+  "csv_only": 0,
+  "database_only": 0,
+  "plot_file": "iex_aapl_20261103_trade_validation.png"
+}
