@@ -30,7 +30,12 @@ def run_query(otq, query, start, end):
         timezone="UTC",
         time_as_nsec=True,
     )
-    frame = pd.DataFrame(result.output(SYMBOL).data)
+    output = result.output(SYMBOL)
+    error = getattr(output, "error", None)
+    if error:
+        raise RuntimeError(f"OneTick query failed for {SYMBOL} ({error}).")
+
+    frame = pd.DataFrame(output.data)
     # The native API exposes the primary tick time as Time in NumPy output.
     if "TIMESTAMP" not in frame:
         frame = frame.rename(columns={"Time": "TIMESTAMP"})

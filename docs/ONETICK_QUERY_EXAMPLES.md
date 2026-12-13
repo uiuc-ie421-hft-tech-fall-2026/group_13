@@ -1,6 +1,8 @@
-# IEX AAPL query guide
+# OneTick query guide for IEX AAPL
 
-The examples use the full November 3, 2026 IEX DEEP AAPL capture. All three queries ran on OneTick-lite, the project's SQLite store. The licensed OneTick procedure is ready for the team to check once access is available. [Source files and reference numbers](../server/dataloaders/REFERENCE_NUMBERS.md)
+Native OneTick is the project's target and the default for both the query examples and the trade validator. OneTick-lite is the temporary SQLite path for developing and checking the workflow while the course license is pending. Select it explicitly with `--lite-db` or, for the in-memory validation smoke test, `--lite-prl`.
+
+Both paths use the same full-day parser output for November 3, 2026 IEX DEEP AAPL. The SQLite queries were run on those files and provide reference values for the first licensed run. [Licensed OneTick setup](#run-on-licensed-onetick) · [Interim SQLite setup](#load-the-data-into-onetick-lite) · [Dataset and reference numbers](../server/dataloaders/REFERENCE_NUMBERS.md)
 
 ## Load the data into OneTick-lite
 
@@ -100,7 +102,7 @@ data=dataloaders/example_data/iex_20261103
   -files "$data/20261103_trd.csv.gz" "$data/20261103_prl.csv.gz"
 ```
 
-Run the same examples through `onetick.query` by omitting `--lite-db`.
+Run the examples with the default native `onetick.query` backend.
 
 ```sh
 python3 src/iex_query_examples.py trades
@@ -108,7 +110,7 @@ python3 src/iex_query_examples.py price-levels
 python3 src/iex_query_examples.py vwap
 ```
 
-The expected counts and values are the ones above. For raw ticks the script uses UTC and requests `time_as_nsec=True`. The native API returns the primary time as `Time` in its NumPy output, which the script exposes as `TIMESTAMP`. The `T` field map adds `TRADE_ID` and the `PRL` field map exposes `BUY_SELL_FLAG` (`0` bid, `1` ask), `RECORD_TYPE`, and `EVENT_FLAG`. Compare the native `ComputeEp` VWAP rows by their bucket intervals. With the documented default of end-of-bucket timestamps, `15:02` and `15:03` correspond to the SQLite rows labeled `15:01` and `15:02`. [OneTick output structure](https://docs.cloud.onetick.com/omd_docs/resources/docs_latest/docs/onetick_python_output_structs.html) · [OneTick aggregation parameters](https://docs.cloud.onetick.com/omd_docs/resources/docs_latest/docs/ep_guide/EP/AggregationParams.htm)
+The expected counts and values are the ones above. For raw ticks the script uses UTC and requests `time_as_nsec=True`. The native API returns the primary time as `Time` in its NumPy output, which the script exposes as `TIMESTAMP`. It also reports any error returned for `IEX::AAPL`. The `T` field map adds `TRADE_ID` and the `PRL` field map exposes `BUY_SELL_FLAG` (`0` bid, `1` ask), `RECORD_TYPE`, and `EVENT_FLAG`. Compare the native `ComputeEp` VWAP rows by their bucket intervals. With the documented default of end-of-bucket timestamps, `15:02` and `15:03` correspond to the SQLite rows labeled `15:01` and `15:02`. [OneTick output structure](https://docs.cloud.onetick.com/omd_docs/resources/docs_latest/docs/onetick_python_output_structs.html) · [OneTick aggregation parameters](https://docs.cloud.onetick.com/omd_docs/resources/docs_latest/docs/ep_guide/EP/AggregationParams.htm)
 
 ## Validate the loaded trades
 

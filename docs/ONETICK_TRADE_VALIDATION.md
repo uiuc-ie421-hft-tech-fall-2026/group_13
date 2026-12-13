@@ -1,5 +1,7 @@
 # Validate IEX AAPL trades against the parser CSV
 
+The default validator queries native OneTick. The SQLite result below is the interim benchmark for the licensed acceptance run. [Native OneTick validation command](#repeat-on-licensed-onetick)
+
 ## Week 4 result on OneTick-lite
 
 The validator reopened the SQLite database loaded with the full November 3, 2026 AAPL trade and price-level files. For **10:00–10:15 ET (15:00–15:15 UTC)** it matched all **1,745 trades**, with zero rows unique to either side. Both sources total **82,746 shares** at a VWAP of **$332.660354**. [Saved overlay plot](iex_aapl_20261103_trade_validation.png) · [Saved JSON results](iex_aapl_20261103_trade_validation.json)
