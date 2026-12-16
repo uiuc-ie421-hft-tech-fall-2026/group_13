@@ -7,9 +7,12 @@
 //   - plat::       thread pinning and peak memory (Linux and Windows)
 //   - BoundedQueue the mutex + condvar queue (locks are taken per batch, never per message)
 //   - PcapInput    one or more input files, plain pcap or zstd-compressed (.pcap.zst),
-//                  microsecond or nanosecond pcap; .zst files are decompressed by
-//                  background threads, several files at once, so the reader isn't limited
-//                  by one core's decompression speed
+//                  microsecond or nanosecond pcap. Input threads decompress .zst files
+//                  (several files at once, or the frames of a seekable file written by
+//                  make_seekable.cpp) and read plain pcap in pieces, so the reader isn't
+//                  limited by one core. Batches point straight into the chunks they wrote
+//                  (zero-copy); --io mmap maps plain pcap
+//   - RowWriter    writes one CSV row into a string through a pointer
 //   - udp_payload  Ethernet (+VLAN) / IPv4 / UDP header walk, so the parsers don't assume a
 //                  fixed 42-byte header (the NASDAQ capture has a VLAN tag; CME doesn't)
 //   - small formatting helpers (std::to_chars: no locks, no heap allocations)
@@ -26,6 +29,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -55,7 +59,10 @@
 #  include <psapi.h>
 #else
 #  include <dirent.h>
+#  include <fcntl.h>
 #  include <sched.h>
+#  include <sys/mman.h>
+#  include <unistd.h>
 #  include <sys/resource.h>
 #  include <sys/stat.h>
 #endif
@@ -131,6 +138,107 @@ inline std::vector<std::string> list_directory(const std::string& dir) {
 #endif
     return names;
 }
+
+// Size of a regular file; false if it can't be read.
+inline bool file_size(const std::string& path, uint64_t& out) {
+#ifdef _WIN32
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &a)) return false;
+    if (a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) return false;
+    out = (uint64_t(a.nFileSizeHigh) << 32) | a.nFileSizeLow;
+    return true;
+#else
+    struct stat st;
+    if (stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) return false;
+    out = static_cast<uint64_t>(st.st_size);
+    return true;
+#endif
+}
+
+inline bool seek_to(std::FILE* f, uint64_t off) {
+#ifdef _WIN32
+    return _fseeki64(f, static_cast<__int64>(off), SEEK_SET) == 0;
+#else
+    return fseeko(f, static_cast<off_t>(off), SEEK_SET) == 0;
+#endif
+}
+
+// Read-only mapping of a whole file (ported from iex_parser_mt.cpp). Used by --io mmap: a
+// batch is then a range of the mapping, so the reader copies nothing. It is opt-in because
+// the IEX measurements showed it only wins when the file is already in the page cache; on a
+// cold file the reader takes every page fault itself (Linux, 41 GB: mmap 97.7 s vs read()
+// 40.6 s). Held through a shared_ptr, so it stays mapped until the last batch using it is done.
+class MappedFile {
+public:
+    const char* data = nullptr;
+    size_t size = 0;
+
+    bool open(const std::string& path, std::string& err) {
+#ifdef _WIN32
+        file_ = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+        if (file_ == INVALID_HANDLE_VALUE) { err = "CreateFile failed"; return false; }
+        LARGE_INTEGER sz;
+        if (!GetFileSizeEx(file_, &sz)) { err = "GetFileSizeEx failed"; return false; }
+        if (GetFileType(file_) != FILE_TYPE_DISK) { err = "not a regular file"; return false; }
+        size = static_cast<size_t>(sz.QuadPart);
+        if (size == 0) { err = "empty file"; return false; }
+        mapping_ = CreateFileMappingA(file_, nullptr, PAGE_READONLY, 0, 0, nullptr);
+        if (!mapping_) { err = "CreateFileMapping failed"; return false; }
+        data = static_cast<const char*>(MapViewOfFile(mapping_, FILE_MAP_READ, 0, 0, 0));
+        if (!data) { err = "MapViewOfFile failed"; return false; }
+        return true;
+#else
+        fd_ = ::open(path.c_str(), O_RDONLY);
+        if (fd_ < 0) { err = std::string("open: ") + std::strerror(errno); return false; }
+        struct stat st;
+        if (fstat(fd_, &st) != 0) { err = std::string("fstat: ") + std::strerror(errno); return false; }
+        if (!S_ISREG(st.st_mode)) { err = "not a regular file (pipe or device)"; return false; }
+        size = static_cast<size_t>(st.st_size);
+        if (size == 0) { err = "empty file"; return false; }
+        void* p = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd_, 0);
+        if (p == MAP_FAILED) { err = std::string("mmap: ") + std::strerror(errno); return false; }
+        data = static_cast<const char*>(p);
+        madvise(p, size, MADV_SEQUENTIAL);   // aggressive readahead; pages behind us can go early
+        return true;
+#endif
+    }
+
+    // Ask the OS to start reading [off, off+len) now. Helps only on a cold file. No-op on Windows.
+    void prefetch(size_t off, size_t len) const {
+#ifndef _WIN32
+        if (off >= size) return;
+        static const size_t page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+        const size_t a = off & ~(page - 1);
+        const size_t e = std::min(size, off + len);
+        madvise(const_cast<char*>(data) + a, e - a, MADV_WILLNEED);
+#else
+        (void)off; (void)len;
+#endif
+    }
+
+    MappedFile() = default;
+    MappedFile(const MappedFile&) = delete;
+    MappedFile& operator=(const MappedFile&) = delete;
+    ~MappedFile() {
+#ifdef _WIN32
+        if (data) UnmapViewOfFile(data);
+        if (mapping_) CloseHandle(mapping_);
+        if (file_ != INVALID_HANDLE_VALUE) CloseHandle(file_);
+#else
+        if (data) munmap(const_cast<char*>(data), size);
+        if (fd_ >= 0) ::close(fd_);
+#endif
+    }
+
+private:
+#ifdef _WIN32
+    HANDLE file_ = INVALID_HANDLE_VALUE;
+    HANDLE mapping_ = nullptr;
+#else
+    int fd_ = -1;
+#endif
+};
 
 }  // namespace plat
 
@@ -239,6 +347,46 @@ inline void append_fixed_point(std::string& out, uint64_t v, unsigned decimals) 
     for (int i = static_cast<int>(decimals) - 1; i >= 0; --i) { buf[i] = char('0' + frac % 10); frac /= 10; }
     out.append(buf, decimals);
 }
+
+// Writes one row of text into a string: makes room for `max_len` bytes once, writes
+// through a pointer, and trims the string to what was written in done(). Much cheaper than
+// a dozen append()/push_back() calls, each checking capacity.
+class RowWriter {
+public:
+    RowWriter(std::string& s, size_t max_len) : s_(s), start_(s.size()) {
+        s.resize(start_ + max_len);
+        p_ = &s[start_];
+        end_ = p_ + max_len;
+    }
+    void ch(char c) { *p_++ = c; }
+    void str(const char* d, size_t n) { std::memcpy(p_, d, n); p_ += n; }
+    void str(const char* d) { str(d, std::strlen(d)); }
+    template <class Int>
+    void num(Int v) { p_ = std::to_chars(p_, end_, v).ptr; }
+    // Same text as append_fixed_point.
+    void fixed(uint64_t v, unsigned decimals) {
+        static const uint64_t kPow10[] = {1ull, 10ull, 100ull, 1000ull, 10000ull, 100000ull, 1000000ull,
+                                          10000000ull, 100000000ull, 1000000000ull};
+        const uint64_t scale = kPow10[decimals];
+        num(v / scale);
+        if (decimals == 0) return;
+        *p_++ = '.';
+        uint64_t frac = v % scale;
+        for (int i = static_cast<int>(decimals) - 1; i >= 0; --i) { p_[i] = char('0' + frac % 10); frac /= 10; }
+        p_ += decimals;
+    }
+    size_t done() {   // returns the string's new size
+        const size_t n = start_ + static_cast<size_t>(p_ - &s_[start_]);
+        s_.resize(n);
+        return n;
+    }
+
+private:
+    std::string& s_;
+    size_t start_;
+    char* p_;
+    char* end_;
+};
 
 // Signed fixed-point integer -> exact decimal, trailing zeros removed (and the point too if
 // nothing is left after it): (5998250000000, 9) -> "5998.25", (-1500000000, 9) -> "-1.5".
@@ -372,6 +520,38 @@ inline bool expand_inputs(const std::string& arg, std::vector<std::string>& out,
     return true;
 }
 
+// How the input reaches the batches (--io):
+//   auto  default. .zst input is zero-copy: a batch points straight into the chunk its
+//         decompressor thread wrote. Plain pcap is read() into the batch buffers.
+//   read  everything is copied into the batch buffers (the original behaviour; for comparison)
+//   mmap  as auto, and plain pcap is memory-mapped: a batch is a range of the mapping.
+//         Opt-in, because it is only faster when the file is already in the page cache
+//         (see plat::MappedFile).
+enum class IoMode { Auto, Read, Mmap };
+
+inline bool parse_io_mode(const std::string& s, IoMode& out) {
+    if (s == "auto") out = IoMode::Auto;
+    else if (s == "read") out = IoMode::Read;
+    else if (s == "mmap") out = IoMode::Mmap;
+    else return false;
+    return true;
+}
+
+inline const char* io_mode_name(IoMode m) {
+    return m == IoMode::Read ? "read" : m == IoMode::Mmap ? "mmap" : "auto";
+}
+
+// One batch's input: whole pcap records. `data` points into the caller's buffer (copied) or
+// into memory that PcapInput lends out (zero-copy). `hold` keeps lent memory alive: reset it
+// as soon as the records have been decoded, so the memory can be reused. Every hold must be
+// released before the PcapInput is destroyed.
+struct BatchInput {
+    const char* data = nullptr;
+    size_t len = 0;
+    uint64_t packets = 0;
+    std::shared_ptr<const void> hold;
+};
+
 class PcapInput {
 public:
     struct FileInfo {
@@ -380,36 +560,44 @@ public:
         bool nsec = false;   // timestamps are seconds + nanoseconds (else microseconds)
     };
 
-    // decomp_threads: background zstd threads (0 = decompress in the calling thread).
-    // buffer_bytes: how far ahead each of them may decompress (default 24 MiB). A file is one
-    // zstd frame, decompressed by one thread; a bigger buffer lets the threads working on the
-    // next files run further ahead, so several files decompress at once.
-    PcapInput(std::vector<std::string> paths, unsigned decomp_threads, size_t buffer_bytes = 24u << 20)
-        : paths_(std::move(paths)), slots_(paths_.size()),
+    // input_threads: background threads that decompress .zst input and, with --io auto, read
+    //   plain pcap in parallel 4 MiB ranges (0 = everything in the calling thread, copied).
+    // buffer_bytes: how far ahead each of them may run (default 24 MiB). A bigger buffer lets
+    //   the threads working on later pieces of the input run further ahead.
+    PcapInput(std::vector<std::string> paths, unsigned input_threads, size_t buffer_bytes = 24u << 20,
+              IoMode io = IoMode::Auto)
+        : paths_(std::move(paths)), files_(paths_.size()), io_(io),
           chunks_per_thread_(std::max<size_t>(2, buffer_bytes / kChunkBytes)) {
+        bool any_background = false;
         for (size_t i = 0; i < paths_.size(); ++i) {
-            slots_[i] = std::make_unique<FileSlot>(chunks_per_thread_ + 1);
-            slots_[i]->zst = ends_with(paths_[i], ".zst");
+            files_[i].zst = ends_with(paths_[i], ".zst");
+            files_[i].background = input_threads > 0 && (files_[i].zst || io_ == IoMode::Auto);
+            any_background |= files_[i].background;
         }
-        size_t n_zst = 0;
-        for (auto& s : slots_) n_zst += s->zst;
-        unsigned k = static_cast<unsigned>(std::min<size_t>(decomp_threads, n_zst));
+        const unsigned k = any_background ? input_threads : 0;
         for (unsigned t = 0; t < k; ++t) {
-            auto d = std::make_unique<Decompressor>(chunks_per_thread_ + 1);
+            auto l = std::make_unique<Loader>(chunks_per_thread_ + 1);
             for (size_t c = 0; c < chunks_per_thread_; ++c) {
-                d->chunks.push_back(std::make_unique<Chunk>());
-                d->chunks.back()->owner = d.get();
-                d->free_q.push(d->chunks.back().get());
+                Chunk* ch = new_chunk();
+                ch->owner = l.get();
+                l->free_q.push(ch);
             }
-            decomps_.push_back(std::move(d));
+            loaders_.push_back(std::move(l));
         }
-        for (auto& d : decomps_) {
-            Decompressor* dp = d.get();
-            dp->thread = std::thread([this, dp] { decompress_loop(*dp); });
+        for (auto& l : loaders_) {
+            Loader* lp = l.get();
+            lp->thread = std::thread([this, lp] { loader_loop(*lp); });
         }
     }
 
-    ~PcapInput() { shutdown(); }
+    ~PcapInput() {
+        shutdown();
+        // Keep the chunks for the next PcapInput of this process (CME's definition scan is
+        // followed by the main pass): their pages are already mapped and touched.
+        ChunkPool& pool = chunk_pool();
+        std::lock_guard<std::mutex> lk(pool.m);
+        for (auto& c : chunk_store_) pool.chunks.push_back(std::move(c));
+    }
 
     PcapInput(const PcapInput&) = delete;
     PcapInput& operator=(const PcapInput&) = delete;
@@ -420,23 +608,38 @@ public:
         close_current();
         if (next_index_ >= paths_.size()) return false;
         cur_ = next_index_++;
-        FileSlot& s = *slots_[cur_];
-        if (s.zst && decomps_.empty()) {
-#if MT_HAVE_ZSTD
-            inline_z_ = std::make_unique<ZReader>();
-            if (!inline_z_->open(paths_[cur_])) throw std::runtime_error("cannot open " + paths_[cur_]);
-#else
-            throw std::runtime_error(paths_[cur_] + " is zstd-compressed but this build has no zstd support "
-                                     "(rebuild with libzstd, or decompress it first: zstd -d)");
-#endif
-        } else if (!s.zst) {
-            plain_ = std::fopen(paths_[cur_].c_str(), "rb");
-            if (!plain_) throw std::runtime_error("cannot open " + paths_[cur_]);
-            std::setvbuf(plain_, nullptr, _IONBF, 0);   // we always read big chunks
-        }
+        const FileState& f = files_[cur_];
         unsigned char gh[kPcapGlobalHeaderLen];
-        if (read_exact(reinterpret_cast<char*>(gh), sizeof(gh)) != sizeof(gh))
-            throw std::runtime_error(paths_[cur_] + " is too short to be a pcap file");
+        if (!f.zst && io_ == IoMode::Mmap) {
+            auto m = std::make_shared<plat::MappedFile>();
+            std::string why;
+            if (!m->open(paths_[cur_], why)) throw std::runtime_error("cannot memory-map " + paths_[cur_] + ": " + why);
+            if (m->size < kPcapGlobalHeaderLen) throw std::runtime_error(paths_[cur_] + " is too short to be a pcap file");
+            std::memcpy(gh, m->data, sizeof(gh));
+            mapped_ = std::move(m);
+            map_off_ = kPcapGlobalHeaderLen;
+            mode_ = Mode::Mapped;
+        } else {
+            if (f.background) {
+                mode_ = io_ == IoMode::Read ? Mode::Copied : Mode::Chunks;
+            } else if (f.zst) {
+#if MT_HAVE_ZSTD
+                inline_z_ = std::make_unique<ZReader>();
+                if (!inline_z_->open(paths_[cur_])) throw std::runtime_error("cannot open " + paths_[cur_]);
+                mode_ = Mode::Copied;
+#else
+                throw std::runtime_error(paths_[cur_] + " is zstd-compressed but this build has no zstd support "
+                                         "(rebuild with libzstd, or decompress it first: zstd -d)");
+#endif
+            } else {
+                plain_ = std::fopen(paths_[cur_].c_str(), "rb");
+                if (!plain_) throw std::runtime_error("cannot open " + paths_[cur_]);
+                std::setvbuf(plain_, nullptr, _IONBF, 0);   // we always read big chunks
+                mode_ = Mode::Copied;
+            }
+            if (read_exact(reinterpret_cast<char*>(gh), sizeof(gh)) != sizeof(gh))
+                throw std::runtime_error(paths_[cur_] + " is too short to be a pcap file");
+        }
         const uint32_t magic = load_le<uint32_t>(reinterpret_cast<const char*>(gh));
         info.path = paths_[cur_];
         info.index = cur_;
@@ -453,60 +656,167 @@ public:
         return true;
     }
 
-    // Reads up to n bytes of the current file. Returns 0 at its end.
-    size_t read(char* dst, size_t n) {
-        size_t got = 0;
-        if (plain_) {
-            got = std::fread(dst, 1, n, plain_);
-            if (got < n && std::ferror(plain_)) throw std::runtime_error("read error on " + paths_[cur_]);
+    // The next batch of the current file: whole pcap records, ending at the first record
+    // boundary at or past max_bytes (or earlier, at the end of a chunk). It is zero-copy when
+    // the current file allows it (see IoMode), else copied into `buf`. Returns false at the
+    // end of the file; truncated_bytes() then gives the size of an incomplete last record,
+    // which is dropped.
+    bool next_batch(BatchInput& out, std::vector<char>& buf, size_t max_bytes) {
+        out.hold.reset();
+        out.data = nullptr;
+        out.len = 0;
+        out.packets = 0;
+        if (file_done_) return false;
+        bool got = false;
+        switch (mode_) {
+            case Mode::Mapped: got = next_mapped(out, max_bytes); break;
+            case Mode::Chunks: got = next_from_chunk(out, buf, max_bytes); break;
+            case Mode::Copied: got = next_copied(out, buf, max_bytes); break;
+            case Mode::None: break;
         }
-#if MT_HAVE_ZSTD
-        else if (inline_z_) {
-            got = inline_z_->read(dst, n);
-        }
-#endif
-        else if (cur_ < slots_.size() && slots_[cur_]->zst) {
-            got = read_from_chunks(dst, n);
-        }
-        bytes_out_ += got;
+        if (!got) file_done_ = true;
         return got;
     }
 
+    // Bytes of an incomplete last record in the current file (valid once next_batch() has
+    // returned false).
+    uint64_t truncated_bytes() const { return trunc_; }
+    // The current file's batches point into lent memory (mmap or background chunks).
+    bool zero_copy() const { return mode_ == Mode::Mapped || mode_ == Mode::Chunks; }
+
     uint64_t bytes_out() const { return bytes_out_; }   // pcap bytes delivered (after decompression)
     size_t file_count() const { return paths_.size(); }
-    unsigned decomp_threads() const { return static_cast<unsigned>(decomps_.size()); }
+    unsigned input_threads() const { return static_cast<unsigned>(loaders_.size()); }
+    unsigned decomp_threads() const { return input_threads(); }
+    IoMode io_mode() const { return io_; }
 
-    // Stop the decompressors first (closing their queues wakes them), then release the
-    // current file. close_current() must not wait for more chunks once stop_ is set.
+    // Stop the loaders first (closing their queues wakes them), then release the current
+    // file. close_current() must not wait for more chunks once stop_ is set.
     void shutdown() {
         if (shut_) return;
         shut_ = true;
         stop_.store(true);
-        for (auto& s : slots_) s->q.close();
-        for (auto& d : decomps_) d->free_q.close();
-        for (auto& d : decomps_) if (d->thread.joinable()) d->thread.join();
+        {
+            std::lock_guard<std::mutex> lk(claim_m_);
+            for (auto& u : units_) u->q.close();
+        }
+        unit_cv_.notify_all();
+        for (auto& l : loaders_) l->free_q.close();
+        for (auto& l : loaders_) if (l->thread.joinable()) l->thread.join();
         close_current();
     }
 
 private:
     static constexpr size_t kChunkBytes = 4u << 20;
+    static constexpr size_t kWalkStep = 256u << 10;   // seekable frames: decompress, then walk, this much at a time
+    // Free space in front of each chunk's data. Chunks don't end on a record boundary, so
+    // the reader moves the start of the record that runs past the end of one chunk into the
+    // headroom of the next, where it joins up with the rest of the record. 64 KiB holds any
+    // Ethernet frame, jumbo frames included; a longer record makes the reader copy the rest
+    // of that file instead (correct, just not zero-copy).
+    static constexpr size_t kHeadroom = (64u << 10) + kPcapRecordHeaderLen;
 
-    struct Decompressor;
+    enum class Mode { None, Copied, Chunks, Mapped };
+
+    struct Loader;
     struct Chunk {
         std::vector<char> data;
-        size_t len = 0;
-        bool eof = false;        // last chunk of its file (may be empty)
-        std::string error;       // non-empty: decompression failed
-        Decompressor* owner = nullptr;
+        size_t begin = 0, len = 0;   // the file's bytes are data[begin, len); begin <= kHeadroom
+        bool eof = false;        // end of its unit (an empty chunk)
+        std::string error;       // non-empty: reading or decompression failed
+        Loader* owner = nullptr; // nullptr while lent to batches
+        // Record boundaries found by the loader (seekable frames only, see RecordWalk), as
+        // offsets into data, ascending: where the reader starts in this chunk (it may lie in
+        // the headroom, where the reader joins a record from the chunk before), then the end
+        // of every whole record after it. Lets the reader cut batches without walking them.
+        std::vector<uint32_t> marks;
     };
-    struct FileSlot {
-        bool zst = false;
-        explicit FileSlot(size_t depth) : q(depth) {}
+
+    // Walks the pcap records of a unit as its loader writes them, while they are in cache,
+    // filling each chunk's marks. It starts at a guessed record boundary: the unit's start
+    // (frames from make_seekable end on record boundaries), or after the global header. A
+    // wrong guess costs nothing but the walk: the reader uses a chunk's marks only from a
+    // mark equal to its own position, and from a true boundary the walk is the true one.
+    struct RecordWalk {
+        static constexpr uint64_t kNone = UINT64_MAX;
+        uint64_t next = 0;       // stream offset of the next record
+        uint64_t pend = kNone;   // its end, once its header has been read
+        uint64_t pos0 = 0;       // stream offset of the current chunk's first byte
+        char tail[16] = {};      // the 16 stream bytes before pos0 (for a header split over chunks)
+
+        void start(uint64_t first) { next = first; pend = kNone; pos0 = 0; }
+        void begin_chunk(Chunk& c, uint64_t chunk_pos0) {
+            pos0 = chunk_pos0;
+            c.marks.clear();
+            if (next + kHeadroom >= pos0) c.marks.push_back(static_cast<uint32_t>(kHeadroom + next - pos0));
+        }
+        // The chunk now holds stream bytes [pos0, pos1) from data[kHeadroom].
+        void advance(Chunk& c, uint64_t pos1) {
+            const char* d = c.data.data() + kHeadroom;
+            for (;;) {
+                if (pend == kNone) {
+                    if (next + kPcapRecordHeaderLen > pos1) return;
+                    uint32_t incl;
+                    if (next + 8 >= pos0) {
+                        incl = load_le<uint32_t>(d + (next + 8 - pos0));
+                    } else {   // header split: next > pos0 - 16 (it didn't fit in the chunk before)
+                        char h[4];
+                        for (int i = 0; i < 4; ++i) {
+                            const uint64_t k = next + 8 + i;
+                            h[i] = k >= pos0 ? d[k - pos0] : tail[16 - (pos0 - k)];
+                        }
+                        incl = load_le<uint32_t>(h);
+                    }
+                    pend = next + kPcapRecordHeaderLen + incl;
+                }
+                if (pend > pos1) return;
+                next = pend;
+                pend = kNone;
+                c.marks.push_back(static_cast<uint32_t>(kHeadroom + next - pos0));
+            }
+        }
+        void end_chunk(const Chunk& c, uint64_t pos1) {
+            const char* d = c.data.data() + kHeadroom;
+            const size_t n = static_cast<size_t>(pos1 - pos0);
+            if (n >= 16) {
+                std::memcpy(tail, d + n - 16, 16);
+            } else {
+                std::memmove(tail, tail + n, 16 - n);
+                std::memcpy(tail + 16 - n, d, n);
+            }
+        }
+    };
+
+    // A unit is a consecutive piece of one file's (decompressed) bytes that one loader thread
+    // produces, in chunks, into the unit's queue, ending with an eof chunk:
+    //   ZstStream  a whole .zst file, streamed (a single frame can't be split)
+    //   ZstFrame   one frame of a seekable .zst file (see read_seek_table)
+    //   PlainRange 4 MiB of a plain pcap file (--io auto)
+    // Units are claimed in file order and read in the same order, so a loader that runs out
+    // of chunks is always waiting for the reader, never the other way round: no deadlock.
+    enum class UnitKind { ZstStream, ZstFrame, PlainRange };
+    struct Unit {
+        explicit Unit(size_t depth) : q(depth) {}
+        size_t file = 0;
+        UnitKind kind = UnitKind::ZstStream;
+        uint64_t off = 0, len = 0;   // compressed frame or plain range
+        bool last = true;            // the file's last unit
         BoundedQueue<Chunk*> q;
+        // Set by the loader once it no longer touches the unit. Its last push() may still be
+        // signalling the queue after the reader has popped the eof chunk, so the reader frees
+        // a unit only after this (see finish_unit).
+        std::atomic<bool> loader_done{false};
     };
-    struct Decompressor {
-        std::vector<std::unique_ptr<Chunk>> chunks;
-        explicit Decompressor(size_t depth) : free_q(depth) {}
+    struct FileState {
+        bool zst = false;
+        bool background = false;     // read by the loaders (else by the reader itself)
+        bool planned = false;
+        std::vector<std::pair<uint64_t, uint64_t>> pieces;   // (offset, length) per unit
+        size_t next_piece = 0;
+        UnitKind kind = UnitKind::ZstStream;
+    };
+    struct Loader {
+        explicit Loader(size_t depth) : free_q(depth) {}
         BoundedQueue<Chunk*> free_q;
         std::thread thread;
     };
@@ -559,76 +869,471 @@ private:
     };
 #endif
 
-    // Each decompressor thread takes the next .zst file (in list order) and streams it into
-    // that file's queue. A thread only ever uses its own chunks, so a file that is ahead of
-    // the reader can never starve the file the reader is waiting on (no deadlock), and the
-    // memory is bounded by threads x buffer_bytes.
-    void decompress_loop(Decompressor& d) {
-        for (;;) {
-            size_t idx;
-            {
-                std::lock_guard<std::mutex> lk(claim_m_);
-                while (claim_next_ < slots_.size() && !slots_[claim_next_]->zst) ++claim_next_;
-                if (claim_next_ >= slots_.size()) return;
-                idx = claim_next_++;
+    // The zstd seekable format (zstd's contrib/seekable_format): a skippable frame at the end
+    // of the file lists each frame's compressed and decompressed size, so the frames can be
+    // found without reading the data and decompressed on several threads. `zstd -d` and every
+    // other decoder ignore the table. Files without one are decompressed as a single stream.
+    static bool read_seek_table(const std::string& path, std::vector<std::pair<uint64_t, uint64_t>>& frames) {
+        uint64_t size = 0;
+        if (!plat::file_size(path, size) || size < 17) return false;
+        std::FILE* f = std::fopen(path.c_str(), "rb");
+        if (!f) return false;
+        bool ok = false;
+        char foot[9];
+        if (plat::seek_to(f, size - 9) && std::fread(foot, 1, 9, f) == 9 &&
+            load_le<uint32_t>(foot + 5) == 0x8F92EAB1u) {
+            const uint32_t n = load_le<uint32_t>(foot);
+            const uint8_t desc = static_cast<uint8_t>(foot[4]);
+            const uint64_t es = (desc & 0x80) ? 12 : 8;
+            const uint64_t table = uint64_t(n) * es + 9;    // skippable frame content
+            if ((desc & 0x7C) == 0 && n > 0 && 8 + table <= size) {
+                const uint64_t start = size - 8 - table;
+                std::vector<char> t(static_cast<size_t>(8 + table));
+                if (plat::seek_to(f, start) && std::fread(t.data(), 1, t.size(), f) == t.size() &&
+                    load_le<uint32_t>(t.data()) == 0x184D2A5Eu && load_le<uint32_t>(t.data() + 4) == table) {
+                    uint64_t off = 0;
+                    frames.clear();
+                    for (uint32_t i = 0; i < n; ++i) {
+                        const uint64_t c = load_le<uint32_t>(t.data() + 8 + i * es);
+                        frames.emplace_back(off, c);
+                        off += c;
+                    }
+                    ok = off == start;   // the frames must fill the file up to the table
+                }
             }
-            FileSlot& s = *slots_[idx];
+        }
+        std::fclose(f);
+        if (!ok) frames.clear();
+        return ok;
+    }
+
+    // Lists a file's units the first time a loader reaches it (under claim_m_).
+    void plan(size_t idx) {
+        FileState& f = files_[idx];
+        f.planned = true;
+        if (f.zst) {
+            std::vector<std::pair<uint64_t, uint64_t>> frames;
+            if (read_seek_table(paths_[idx], frames) && frames.size() > 1) {
+                f.kind = UnitKind::ZstFrame;
+                f.pieces = std::move(frames);
+            } else {
+                f.kind = UnitKind::ZstStream;
+                f.pieces.assign(1, {0, 0});
+            }
+        } else {
+            f.kind = UnitKind::PlainRange;
+            uint64_t size = 0;
+            if (!plat::file_size(paths_[idx], size)) size = 0;   // the loader reports the error
+            for (uint64_t off = 0; off < size; off += kChunkBytes)
+                f.pieces.emplace_back(off, std::min<uint64_t>(kChunkBytes, size - off));
+            if (f.pieces.empty()) f.pieces.assign(1, {0, 0});
+        }
+    }
+
+    // The next unit to produce, in input order; nullptr when there are none left.
+    Unit* claim() {
+        std::lock_guard<std::mutex> lk(claim_m_);
+        if (stop_.load()) return nullptr;
+        while (claim_file_ < files_.size()) {
+            FileState& f = files_[claim_file_];
+            if (!f.background) { ++claim_file_; continue; }
+            if (!f.planned) plan(claim_file_);
+            if (f.next_piece >= f.pieces.size()) { ++claim_file_; continue; }
+            auto u = std::make_unique<Unit>(chunks_per_thread_ + 1);
+            u->file = claim_file_;
+            u->kind = f.kind;
+            u->off = f.pieces[f.next_piece].first;
+            u->len = f.pieces[f.next_piece].second;
+            ++f.next_piece;
+            u->last = f.next_piece == f.pieces.size();
+            Unit* p = u.get();
+            units_.push_back(std::move(u));
+            unit_cv_.notify_all();
+            return p;
+        }
+        return nullptr;
+    }
+
+    // Each loader takes the next unit and produces it into the unit's queue, using only
+    // chunks from its own free queue; memory is bounded by threads x buffer_bytes, plus the
+    // chunks lent to batches in flight.
+    void loader_loop(Loader& l) {
+        std::FILE* fh = nullptr;
+        size_t fh_file = static_cast<size_t>(-1);
 #if MT_HAVE_ZSTD
-            ZReader z;
-            bool ok = z.open(paths_[idx]);
-            for (;;) {
+        ZSTD_DCtx* dctx = ZSTD_createDCtx();
+        std::vector<char> cbuf;
+        RecordWalk walk;
+#endif
+        for (;;) {
+            Unit* u = claim();
+            if (!u) break;
+            const std::string& path = paths_[u->file];
+            auto take = [&]() -> Chunk* {
                 Chunk* c = nullptr;
-                if (!d.free_q.pop(c)) return;   // shutting down
-                c->len = 0; c->eof = false; c->error.clear();
-                if (c->data.size() < kChunkBytes) c->data.resize(kChunkBytes);
-                if (!ok) { c->error = "cannot open " + paths_[idx]; c->eof = true; }
-                else {
-                    try {
-                        c->len = z.read(c->data.data(), kChunkBytes);
-                        c->eof = c->len == 0;
-                    } catch (const std::exception& e) {
-                        c->error = paths_[idx] + ": " + e.what();
-                        c->eof = true;
+                if (!l.free_q.pop(c)) return nullptr;   // shutting down
+                c->begin = c->len = kHeadroom; c->eof = false; c->error.clear(); c->marks.clear();
+                if (c->data.size() < kHeadroom + kChunkBytes) c->data.resize(kHeadroom + kChunkBytes);
+                return c;
+            };
+            bool alive = true;
+            Chunk* c = take();
+            if (!c) { u->loader_done.store(true, std::memory_order_release); break; }
+            try {
+                if (u->kind == UnitKind::PlainRange) {
+                    if (fh_file != u->file) {
+                        if (fh) std::fclose(fh);
+                        fh = std::fopen(path.c_str(), "rb");
+                        fh_file = u->file;
+                        if (fh) std::setvbuf(fh, nullptr, _IONBF, 0);
+                    }
+                    if (!fh) throw std::runtime_error("cannot open");
+                    if (!plat::seek_to(fh, u->off)) throw std::runtime_error("seek failed");
+                    const size_t n = std::fread(c->data.data() + kHeadroom, 1, static_cast<size_t>(u->len), fh);
+                    if (n != u->len) throw std::runtime_error("read error (file changed while reading?)");
+                    c->len = kHeadroom + n;
+                    if (n > 0) { alive = u->q.push(c); c = alive ? take() : nullptr; }
+                }
+#if MT_HAVE_ZSTD
+                else if (u->kind == UnitKind::ZstStream) {
+                    ZReader z;
+                    if (!z.open(path)) throw std::runtime_error("cannot open");
+                    for (;;) {
+                        const size_t n = z.read(c->data.data() + kHeadroom, kChunkBytes);
+                        if (n == 0) break;
+                        c->len = kHeadroom + n;
+                        alive = u->q.push(c);
+                        c = alive && !stop_.load() ? take() : nullptr;
+                        if (!c) break;
+                    }
+                } else {   // ZstFrame
+                    if (fh_file != u->file) {
+                        if (fh) std::fclose(fh);
+                        fh = std::fopen(path.c_str(), "rb");
+                        fh_file = u->file;
+                        if (fh) std::setvbuf(fh, nullptr, _IONBF, 0);
+                    }
+                    if (!fh || !dctx) throw std::runtime_error("cannot open");
+                    cbuf.resize(static_cast<size_t>(u->len));
+                    if (!plat::seek_to(fh, u->off) || std::fread(cbuf.data(), 1, cbuf.size(), fh) != cbuf.size())
+                        throw std::runtime_error("read error");
+                    ZSTD_DCtx_reset(dctx, ZSTD_reset_session_only);
+                    ZSTD_inBuffer in{cbuf.data(), cbuf.size(), 0};
+                    walk.start(u->off == 0 ? kPcapGlobalHeaderLen : 0);
+                    uint64_t pos0 = 0;
+                    size_t r = 1;
+                    while (r != 0) {
+                        ZSTD_outBuffer out{c->data.data() + kHeadroom, 0, 0};
+                        walk.begin_chunk(*c, pos0);
+                        while (out.pos < kChunkBytes && r != 0) {
+                            // Decompress in steps and walk each step while it is in cache.
+                            out.size = std::min(kChunkBytes, out.pos + kWalkStep);
+                            const size_t in_before = in.pos, out_before = out.pos;
+                            r = ZSTD_decompressStream(dctx, &out, &in);
+                            if (ZSTD_isError(r)) throw std::runtime_error(std::string("zstd: ") + ZSTD_getErrorName(r));
+                            if (r != 0 && in.pos == in.size && out.pos == out_before && in.pos == in_before)
+                                throw std::runtime_error("zstd: frame ends early (corrupt seek table?)");
+                            walk.advance(*c, pos0 + out.pos);
+                        }
+                        if (r == 0 && in.pos != in.size)
+                            throw std::runtime_error("zstd: frame shorter than the seek table says");
+                        if (out.pos == 0) { c->marks.clear(); break; }
+                        walk.end_chunk(*c, pos0 + out.pos);
+                        pos0 += out.pos;
+                        c->len = kHeadroom + out.pos;
+                        alive = u->q.push(c);
+                        c = alive && !stop_.load() ? take() : nullptr;
+                        if (!c) break;
                     }
                 }
-                const bool last = c->eof;
-                if (!s.q.push(c)) return;
-                if (last || stop_.load()) break;
-            }
-#else
-            (void)d; (void)s;
-            return;
 #endif
+                if (c) { c->len = c->begin; c->eof = true; alive = u->q.push(c); }
+            } catch (const std::exception& e) {
+                if (c) {   // same messages as the single-threaded reader
+                    const std::string m = e.what();
+                    c->error = m == "cannot open" ? "cannot open " + path : path + ": " + m;
+                    c->eof = true;
+                    alive = u->q.push(c);
+                }
+            }
+            u->loader_done.store(true, std::memory_order_release);
+            if (!alive || stop_.load()) break;
         }
+        if (fh) std::fclose(fh);
+#if MT_HAVE_ZSTD
+        if (dctx) ZSTD_freeDCtx(dctx);
+#endif
+    }
+
+    // ---- Chunk memory: every chunk is owned here; queues and batches hold plain pointers ----
+    struct ChunkPool {
+        std::mutex m;
+        std::vector<std::unique_ptr<Chunk>> chunks;
+    };
+    static ChunkPool& chunk_pool() { static ChunkPool p; return p; }
+
+    Chunk* new_chunk() {
+        std::lock_guard<std::mutex> lk(spare_m_);
+        if (!spares_.empty()) { Chunk* c = spares_.back(); spares_.pop_back(); return c; }
+        std::unique_ptr<Chunk> c;
+        {
+            ChunkPool& pool = chunk_pool();
+            std::lock_guard<std::mutex> plk(pool.m);
+            if (!pool.chunks.empty()) { c = std::move(pool.chunks.back()); pool.chunks.pop_back(); }
+        }
+        if (!c) c = std::make_unique<Chunk>();
+        c->owner = nullptr;
+        chunk_store_.push_back(std::move(c));
+        return chunk_store_.back().get();
+    }
+    void return_spare(Chunk* c) {
+        std::lock_guard<std::mutex> lk(spare_m_);
+        spares_.push_back(c);
+    }
+    void recycle(Chunk* c) { c->owner->free_q.push(c); }
+
+    // Lend a chunk to batches. Its loader gets a spare in its place right away, so it keeps
+    // working while the batches are in flight. The chunk becomes a spare once the last batch
+    // using it lets go.
+    std::shared_ptr<const void> lend(Chunk* c) {
+        Chunk* r = new_chunk();
+        r->owner = c->owner;
+        c->owner->free_q.push(r);
+        c->owner = nullptr;
+        return std::shared_ptr<const Chunk>(c, [this](const Chunk* p) { return_spare(const_cast<Chunk*>(p)); });
+    }
+
+    // The reader's next unit (they are read in the order they were claimed).
+    Unit* wait_unit() {
+        std::unique_lock<std::mutex> lk(claim_m_);
+        unit_cv_.wait(lk, [&] { return stop_.load() || !units_.empty(); });
+        if (units_.empty()) throw std::runtime_error("input pipeline closed");
+        return units_.front().get();
+    }
+    void finish_unit() {
+        std::lock_guard<std::mutex> lk(claim_m_);
+        retired_.push_back(std::move(units_.front()));
+        units_.pop_front();
+        rd_unit_ = nullptr;
+        retired_.erase(std::remove_if(retired_.begin(), retired_.end(),
+                                      [](const std::unique_ptr<Unit>& u) { return u->loader_done.load(std::memory_order_acquire); }),
+                       retired_.end());
+    }
+
+    // Next chunk of the current background file; nullptr at the end of the file.
+    Chunk* pop_chunk() {
+        for (;;) {
+            if (cur_eof_) return nullptr;
+            if (!rd_unit_) rd_unit_ = wait_unit();
+            Chunk* c = nullptr;
+            if (!rd_unit_->q.pop(c)) throw std::runtime_error("input pipeline closed");
+            if (!c->error.empty()) {
+                std::string e = c->error;
+                recycle(c);
+                cur_eof_ = true;
+                throw std::runtime_error(e);
+            }
+            if (c->eof) {
+                recycle(c);
+                const bool last = rd_unit_->last;
+                finish_unit();
+                if (last) { cur_eof_ = true; return nullptr; }
+                continue;
+            }
+            return c;
+        }
+    }
+
+    // Whole records from [base+off, base+end), up to the first boundary at or past max_bytes.
+    static size_t cut_records(const char* base, size_t off, size_t end, size_t max_bytes, uint64_t& packets) {
+        const size_t target = off + max_bytes;
+        packets = 0;
+        while (off + kPcapRecordHeaderLen <= end) {
+            const size_t rec_end = off + kPcapRecordHeaderLen + load_le<uint32_t>(base + off + 8);
+            if (rec_end > end) break;
+            off = rec_end;
+            ++packets;
+            if (off >= target) break;
+        }
+        return off;
+    }
+
+    // cut_records on a chunk, using the loader's marks when it found the reader's position.
+    // Same result: the first boundary at or past pos + max_bytes, or the last whole record.
+    static size_t cut_chunk(const Chunk& c, size_t pos, size_t max_bytes, uint64_t& packets) {
+        const std::vector<uint32_t>& m = c.marks;
+        const auto first = std::lower_bound(m.begin(), m.end(), pos);
+        if (first == m.end() || *first != pos)
+            return cut_records(c.data.data(), pos, c.len, max_bytes, packets);
+        const size_t target = max_bytes > c.len - pos ? c.len : pos + max_bytes;
+        auto last = std::lower_bound(first + 1, m.end(), target);
+        if (last == m.end()) --last;
+        packets = static_cast<uint64_t>(last - first);
+        return *last;
+    }
+
+    // --io mmap, plain pcap: a batch is a range of the mapping.
+    bool next_mapped(BatchInput& out, size_t max_bytes) {
+        const size_t fsize = mapped_->size;
+        if (map_off_ >= fsize) return false;
+        mapped_->prefetch(map_off_ + 8 * max_bytes, max_bytes);   // readahead window for cold files
+        uint64_t packets = 0;
+        const size_t end = cut_records(mapped_->data, map_off_, fsize, max_bytes, packets);
+        if (packets == 0) {   // an incomplete last record
+            trunc_ = fsize - map_off_;
+            bytes_out_ += trunc_;
+            map_off_ = fsize;
+            return false;
+        }
+        out.data = mapped_->data + map_off_;
+        out.len = end - map_off_;
+        out.packets = packets;
+        out.hold = mapped_;
+        bytes_out_ += out.len;
+        map_off_ = end;
+        return true;
+    }
+
+    // Background input (zstd, or plain pcap read in ranges): a batch is a range of a chunk.
+    bool next_from_chunk(BatchInput& out, std::vector<char>& buf, size_t max_bytes) {
+        for (;;) {
+            if (!lent_) {
+                Chunk* c;
+                size_t pos;
+                if (chunk_) {   // the first chunk, partly read by next_file() (the global header)
+                    c = chunk_;
+                    pos = chunk_pos_;
+                    chunk_ = nullptr;
+                    chunk_pos_ = 0;
+                } else {
+                    c = pop_chunk();
+                    if (!c) return false;
+                    pos = c->begin;
+                }
+                lent_hold_ = lend(c);
+                lent_ = c;
+                lent_pos_ = pos;
+            }
+            uint64_t packets = 0;
+            const char* base = lent_->data.data();
+            const size_t end = cut_chunk(*lent_, lent_pos_, max_bytes, packets);
+            if (packets > 0) {
+                out.data = base + lent_pos_;
+                out.len = end - lent_pos_;
+                out.packets = packets;
+                out.hold = lent_hold_;
+                bytes_out_ += out.len;
+                lent_pos_ = end;
+                return true;
+            }
+            // What is left of this chunk is the start of a record that continues in the next.
+            const size_t rest = lent_->len - lent_pos_;
+            const char* rest_ptr = base + lent_pos_;
+            Chunk* c = pop_chunk();
+            if (!c) {   // end of file: an incomplete last record
+                trunc_ = rest;
+                bytes_out_ += rest;
+                lent_ = nullptr;
+                lent_hold_.reset();
+                return false;
+            }
+            if (rest <= c->begin) {   // join it up in front of the next chunk's data
+                c->begin -= rest;
+                std::memcpy(c->data.data() + c->begin, rest_ptr, rest);
+                lent_ = nullptr;
+                lent_hold_.reset();
+                lent_hold_ = lend(c);
+                lent_ = c;
+                lent_pos_ = c->begin;
+                continue;
+            }
+            // A record longer than the headroom (or a corrupt length): copy the rest of this
+            // file, as --io read does.
+            carry_.assign(rest_ptr, rest_ptr + rest);
+            bytes_out_ += rest;
+            lent_ = nullptr;
+            lent_hold_.reset();
+            chunk_ = c;
+            chunk_pos_ = c->begin;
+            mode_ = Mode::Copied;
+            return next_copied(out, buf, max_bytes);
+        }
+    }
+
+    // Copied into the caller's buffer (plain read(), --io read, or inline zstd). The
+    // incomplete record at the end of a batch is carried into the next one.
+    bool next_copied(BatchInput& out, std::vector<char>& buf, size_t max_bytes) {
+        if (copy_eof_) return false;
+        size_t len = carry_.size();
+        if (buf.size() < len + max_bytes) buf.resize(len + max_bytes);
+        if (len) std::memcpy(buf.data(), carry_.data(), len);
+        carry_.clear();
+        size_t cut = 0;
+        uint64_t packets = 0;
+        bool eof = false;
+        for (;;) {
+            while (len < buf.size()) {   // fill the buffer (chunks hand out up to 4 MiB at a time)
+                const size_t r = read(buf.data() + len, buf.size() - len);
+                if (r == 0) { eof = true; break; }
+                len += r;
+            }
+            uint64_t n = 0;
+            cut = cut_records(buf.data(), 0, len, SIZE_MAX, n);
+            packets = n;
+            if (cut > 0 || eof) break;
+            // One record is bigger than the buffer: grow it and read more.
+            const size_t need = kPcapRecordHeaderLen + (len >= kPcapRecordHeaderLen ? load_le<uint32_t>(buf.data() + 8) : 0);
+            buf.resize(std::max(need, len + max_bytes));
+        }
+        if (cut < len) carry_.assign(buf.data() + cut, buf.data() + len);
+        if (eof) {   // whatever is left can never become a whole record
+            trunc_ = carry_.size();
+            carry_.clear();
+            copy_eof_ = true;
+        }
+        if (cut == 0) return false;
+        out.data = buf.data();
+        out.len = cut;
+        out.packets = packets;
+        return true;
+    }
+
+    // Reads up to n bytes of the current file. Returns 0 at its end.
+    size_t read(char* dst, size_t n) {
+        size_t got = 0;
+        if (plain_) {
+            got = std::fread(dst, 1, n, plain_);
+            if (got < n && std::ferror(plain_)) throw std::runtime_error("read error on " + paths_[cur_]);
+        }
+#if MT_HAVE_ZSTD
+        else if (inline_z_) {
+            got = inline_z_->read(dst, n);
+        }
+#endif
+        else if (cur_ < files_.size() && files_[cur_].background) {
+            got = read_from_chunks(dst, n);
+        }
+        bytes_out_ += got;
+        return got;
     }
 
     size_t read_from_chunks(char* dst, size_t n) {
         size_t got = 0;
-        FileSlot& s = *slots_[cur_];
-        while (got < n && !cur_eof_) {
+        while (got < n) {
             if (!chunk_ || chunk_pos_ == chunk_->len) {
                 if (chunk_) { recycle(chunk_); chunk_ = nullptr; }
-                Chunk* c = nullptr;
-                if (!s.q.pop(c)) throw std::runtime_error("input pipeline closed");
-                if (!c->error.empty()) {
-                    std::string e = c->error;
-                    recycle(c);
-                    cur_eof_ = true;   // the decompressor has stopped on this file: nothing to drain
-                    throw std::runtime_error(e);
-                }
-                if (c->eof) { recycle(c); cur_eof_ = true; break; }
+                Chunk* c = pop_chunk();
+                if (!c) break;
                 chunk_ = c;
-                chunk_pos_ = 0;
+                chunk_pos_ = c->begin;
             }
-            size_t take = std::min(n - got, chunk_->len - chunk_pos_);
+            const size_t take = std::min(n - got, chunk_->len - chunk_pos_);
             std::memcpy(dst + got, chunk_->data.data() + chunk_pos_, take);
             chunk_pos_ += take;
             got += take;
         }
         return got;
     }
-
-    void recycle(Chunk* c) { c->owner->free_q.push(c); }
 
     size_t read_exact(char* dst, size_t n) {
         size_t got = 0;
@@ -647,36 +1352,62 @@ private:
         inline_z_.reset();
 #endif
         if (chunk_) { recycle(chunk_); chunk_ = nullptr; }
-        // Drain the rest of an abandoned .zst file so its decompressor can move on.
-        if (cur_ < slots_.size() && slots_[cur_]->zst && !decomps_.empty() && !cur_eof_ && !stop_.load()) {
-            Chunk* c = nullptr;
-            while (slots_[cur_]->q.pop(c)) {
-                bool last = c->eof;
-                recycle(c);
-                if (last) break;
-            }
+        lent_hold_.reset();   // batches still in flight keep their own references
+        lent_ = nullptr;
+        lent_pos_ = 0;
+        mapped_.reset();
+        map_off_ = 0;
+        // Drain the rest of an abandoned background file so its loaders can move on.
+        if (cur_ < files_.size() && files_[cur_].background && !cur_eof_ && !stop_.load()) {
+            try {
+                while (Chunk* c = pop_chunk()) recycle(c);
+            } catch (...) {}
         }
         cur_eof_ = false;
         chunk_pos_ = 0;
+        carry_.clear();
+        trunc_ = 0;
+        file_done_ = false;
+        copy_eof_ = false;
+        mode_ = Mode::None;
     }
 
     std::vector<std::string> paths_;
-    std::vector<std::unique_ptr<FileSlot>> slots_;
-    std::vector<std::unique_ptr<Decompressor>> decomps_;
+    std::vector<FileState> files_;
+    IoMode io_;
+    std::vector<std::unique_ptr<Loader>> loaders_;
     size_t chunks_per_thread_;
-    std::mutex claim_m_;
-    size_t claim_next_ = 0;
+    std::mutex claim_m_;                       // guards files_ planning, units_, claim_file_
+    std::condition_variable unit_cv_;
+    std::deque<std::unique_ptr<Unit>> units_;  // claimed and not yet read to the end
+    std::vector<std::unique_ptr<Unit>> retired_;   // read to the end; freed once their loader is done
+    size_t claim_file_ = 0;
     std::atomic<bool> stop_{false};
     bool shut_ = false;
 
+    std::mutex spare_m_;
+    std::vector<std::unique_ptr<Chunk>> chunk_store_;
+    std::vector<Chunk*> spares_;
+
     size_t next_index_ = 0;
     size_t cur_ = static_cast<size_t>(-1);
+    Mode mode_ = Mode::None;
     std::FILE* plain_ = nullptr;
 #if MT_HAVE_ZSTD
     std::unique_ptr<ZReader> inline_z_;
 #endif
-    Chunk* chunk_ = nullptr;
+    Unit* rd_unit_ = nullptr;         // the unit the reader is reading
+    Chunk* chunk_ = nullptr;          // copied reading: the chunk being read
     size_t chunk_pos_ = 0;
+    Chunk* lent_ = nullptr;           // zero-copy: the chunk batches are being cut from
+    std::shared_ptr<const void> lent_hold_;
+    size_t lent_pos_ = 0;
+    std::shared_ptr<plat::MappedFile> mapped_;
+    size_t map_off_ = 0;
+    std::vector<char> carry_;
+    uint64_t trunc_ = 0;
+    bool file_done_ = false;          // next_batch() has returned false for this file
+    bool copy_eof_ = false;           // copied reading reached the end of the file
     bool cur_eof_ = false;
     uint64_t bytes_out_ = 0;
 };
@@ -686,45 +1417,6 @@ inline int64_t record_time_ns(const char* rec_hdr, bool nsec) {
     const uint32_t sec = load_le<uint32_t>(rec_hdr);
     const uint32_t frac = load_le<uint32_t>(rec_hdr + 4);
     return static_cast<int64_t>(sec) * 1000000000LL + static_cast<int64_t>(frac) * (nsec ? 1 : 1000);
-}
-
-// ---------------------------------------------------------------------------------------
-// Batch cutting, shared by both parsers' readers. Fills `buf` (from `carry`, then fresh
-// input) and returns the end of the last complete pcap record. Whatever follows goes back
-// into `carry`. `packets` counts the records. `eof` is set when the current file has ended.
-// ---------------------------------------------------------------------------------------
-inline size_t fill_batch(PcapInput& in, std::vector<char>& buf, std::vector<char>& carry,
-                         size_t batch_bytes, uint64_t& packets, bool& eof, size_t& len_out) {
-    size_t len = carry.size();
-    if (buf.size() < len + batch_bytes) buf.resize(len + batch_bytes);
-    if (len) std::memcpy(buf.data(), carry.data(), len);
-    carry.clear();
-    size_t cut = 0;
-    packets = 0;
-    for (;;) {
-        size_t got = 0;
-        while (len < buf.size()) {   // fill the buffer (zstd hands out up to 4 MiB at a time)
-            size_t r = in.read(buf.data() + len, buf.size() - len);
-            if (r == 0) { eof = true; break; }
-            len += r;
-            got += r;
-        }
-        while (cut + kPcapRecordHeaderLen <= len) {
-            const uint32_t incl = load_le<uint32_t>(buf.data() + cut + 8);
-            const size_t rec_end = cut + kPcapRecordHeaderLen + incl;
-            if (rec_end > len) break;
-            cut = rec_end;
-            ++packets;
-        }
-        if (cut > 0 || eof) break;
-        // One record is bigger than the buffer: grow it and read more.
-        size_t need = kPcapRecordHeaderLen + (len >= kPcapRecordHeaderLen ? load_le<uint32_t>(buf.data() + 8) : 0);
-        buf.resize(std::max(need, len + batch_bytes));
-        (void)got;
-    }
-    if (cut < len) carry.assign(buf.data() + cut, buf.data() + len);
-    len_out = cut;
-    return cut;
 }
 
 }  // namespace mt

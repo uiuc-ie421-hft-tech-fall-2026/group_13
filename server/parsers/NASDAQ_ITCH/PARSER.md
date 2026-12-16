@@ -23,6 +23,16 @@ make                 # Linux;  Windows (MSYS2 UCRT64 on PATH): mingw32-make
 
 The parser reads the compressed `.pcap.zst` files directly. The March 4, 2025 day is 28 GB compressed and 103 GiB once decompressed, so this saves unpacking it first.
 
+**Seekable `.zst` (faster).** A normal `.zst` file is one zstd frame, which only one thread can decompress, at about 1 GB/s. `make seekable` builds `make_seekable` (source: [`../common/make_seekable.cpp`](../common/make_seekable.cpp)), which rewrites a capture as many 16 MB frames plus a seek table:
+```
+./make_seekable.out in.pcap.zst out.pcap.zst      # or in.pcap; options: --frame-mb 16 --level 3 --threads N
+```
+- The parser then decompresses each file on `--zstd-threads` threads.
+- The output is still a normal `.zst` file: `zstd -d` gives back the original bytes.
+- The files are about the same size: 6.5 GB instead of 6.7 GB for the six busiest files.
+- Frames end on pcap record boundaries, so the decompressing threads also find the records, and the reader only has to hand out batches.
+- On the busiest hour with a 5-symbol file, it runs 5.3× faster with `--zstd-threads 8` and 6.8× with 16. The full March 4 session takes 21 s instead of 115 s with a 5-symbol file, and 107 s instead of 189 s with ALL (see [results](../MULTI_EXCHANGE_RESULTS.md#faster-input-workers-and-output)).
+
 **Start at the session's first file.** Books are rebuilt from the session start, which also sends the stock directory. For the March 4 data, that's `...T080000.pcap.zst` (3:00 AM ET). The `T000000`–`T010000` files are the last hour of the March 3 session.
 
 - **Starting mid-session:** executions and cancels of orders added earlier can't be matched. The parser counts them as "unknown order refs" and writes no rows for them.
@@ -32,11 +42,13 @@ The parser reads the compressed `.pcap.zst` files directly. The March 4, 2025 da
 |---|---|---|
 | `--threads N` | min(8, cores) | book-building workers |
 | `--mergers M` | 2 | threads that merge the workers' rows back into feed order |
+| `--indexers K` | N/2 | threads that parse each batch once into a per-message index, so a worker touches only its own stocks' messages; 0 = every worker parses every packet (the old way) |
 | `--rebalance-batches R` | 16 | move stocks between workers by recent load every R batches; 0 = fixed split |
-| `--zstd-threads K` | 4 | background decompression; files are decompressed in parallel |
+| `--zstd-threads K` | 4 | input threads: they decompress `.zst` files (several files, or the frames of a seekable file, at once) and read plain pcap in 4 MiB pieces. Use 8–16 for seekable files |
 | `--zstd-buffer-mb M` | 24 | how far ahead each zstd thread may decompress. `2048` lets the next files decompress while the current one is read: 2× faster on the full NASDAQ day, at about 9 GB of memory |
 | `--batch-bytes B` | 4 MiB | input per batch |
 | `--pool P` | 2N+8 | batches in flight |
+| `--io MODE` | auto | `auto`: batches point straight into the data the input threads decompressed or read (no copy). `read`: the reader copies everything (the old way; plain pcap on one thread). `mmap`: as `auto`, and memory-map plain pcap. Faster only when the file is already in the page cache; on Windows it is slower (see [results](../MULTI_EXCHANGE_RESULTS.md#zero-copy-input-and-worker-side-message-numbering)) |
 | `--cpus LIST` | | pin reader, writer, then workers |
 
 ## Output
@@ -77,7 +89,13 @@ An execution, cancel, delete or replace names its order only by reference number
 - Every ITCH message carries its stock locate code. Locate *L* belongs to virtual shard `L % 256`.
 - Each virtual shard holds its stocks' orders and price levels in its own hash tables: open addressing with backward-shift deletion, no locks.
 - At any moment exactly one worker owns each virtual shard, and only that worker touches it.
-- Each batch goes to every worker, in order. Each worker walks the whole batch and handles only the messages for shards it owns.
+- Each batch goes to every worker, in order. Each worker handles only the messages for shards it owns.
+
+**Each batch is parsed once (indexers).** Before, every worker parsed every packet of every batch to find its own messages. On the busiest hour that was 7 s per worker, even with a 5-symbol filter.
+- Indexer threads (`--indexers`) parse each batch once, several batches at a time. For each message they record its virtual shard (one byte), where it is, and its packet. They also work out the whole-feed figures (message count, gaps).
+- A worker then scans the one-byte shard IDs and handles only its own messages. With a symbol file it also skips shards that hold none of the wanted stocks.
+- Directory messages (R) still go to every worker, at their place in the feed.
+- A batch with anything unusual falls back to the full parse by every worker: a second feed address or session, a malformed block, or a short message.
 
 **Rebalancing.** Trading is very uneven: QQQ alone is 3% of the price-level rows. With a fixed `locate % N` split, the busiest of 8 workers drew 1.84× the average load and set the pace.
 - Every 16 batches (`--rebalance-batches`), all workers meet at a barrier before the batch.
@@ -92,8 +110,11 @@ An execution, cancel, delete or replace names its order only by reference number
 - The writer then writes the batches in order.
 
 ```
-[reader] --batch--> every worker's queue (in order) --last to finish--> [merger x M] --> [writer]
-   ^  zstd: K background threads decompress the next files in parallel
+                 +--> [indexer x K] (parse the batch once) --+
+[reader] --batch-+                                           v
+                 +--> every worker's queue (in order): wait for the index, handle own messages
+                       --last to finish--> [merger x M] --> [writer]
+   ^  input: --zstd-threads threads decompress files / seekable frames, or read plain pcap ranges
 ```
 
 Other details:
@@ -104,6 +125,7 @@ Other details:
 
   Stray UDP traffic therefore can't fake a session change and wipe the books.
 - **Sequence checks.** Gaps in the MoldUDP64 sequence and session changes are reported in the summary.
+- **Row text** is written through a pointer into room reserved once per row, rather than with a dozen string appends: 7% faster on the busiest hour.
 
 ## Verification
 **Pre-market, 08:00–09:30 UTC on March 4 (404 MB, 3.77M messages):**

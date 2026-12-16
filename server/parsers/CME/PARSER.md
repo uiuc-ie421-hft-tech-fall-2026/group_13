@@ -26,13 +26,16 @@ make                 # Linux;  Windows (MSYS2 UCRT64 on PATH): mingw32-make
 | `--threads N` | min(8, cores) | decode worker threads |
 | `--batch-bytes B` | 4 MiB | input per batch |
 | `--pool P` | 2N+4 | batches in flight (bounds memory) |
-| `--zstd-threads K` | 4 | background decompression for `.zst` input; files are decompressed in parallel |
-| `--zstd-buffer-mb M` | 24 | how far ahead each zstd thread may decompress. `2048` lets the next files decompress while the current one is read: 2× faster on the full NASDAQ day, at about 9 GB of memory |
+| `--zstd-threads K` | 4 | input threads: they decompress `.zst` files (several files, or the frames of a seekable file, at once) and read plain pcap in 4 MiB pieces |
+| `--zstd-buffer-mb M` | 24 | how far ahead each input thread may decompress. A bigger buffer lets the next files decompress while the current one is read; it only helps with several single-frame `.zst` files (one thread decompresses each) |
+| `--io MODE` | auto | `auto`: batches point straight into the data the input threads decompressed or read (no copy). `read`: the reader copies everything (the old way; plain pcap on one thread). `mmap`: as `auto`, and memory-map plain pcap. Faster only when the file is already in the page cache; on Windows it is slower (see [results](../MULTI_EXCHANGE_RESULTS.md#zero-copy-input-and-worker-side-message-numbering)) |
 | `--secdef FILE` | | CME `secdef.dat` (FIX tag=value; tag 48 SecurityID, 55 Symbol) for instrument names |
 | `--no-def-scan` | | skip the quick first pass that collects instrument definitions from the capture |
 | `--cpus LIST` | | pin reader, writer, then workers |
 
 `.zst` support needs libzstd at build time: `mingw-w64-ucrt-x86_64-zstd` on MSYS2, `libzstd-dev` on Debian/Ubuntu. The Makefile detects it; `make ZSTD=0` builds without it.
+
+**Seekable `.zst`.** `make seekable` builds `make_seekable`, which rewrites a capture as 16 MB zstd frames plus a seek table (`./make_seekable.out in.pcap out.pcap.zst`). The parser then decompresses one file on several threads: the 1 GB capture takes 0.66 s instead of 1.87 s as a single-frame `.zst`. `zstd -d` still reads the file. See [`../NASDAQ_ITCH/PARSER.md`](../NASDAQ_ITCH/PARSER.md#build-and-run).
 
 ## Output
 `<prefix>_trd.csv` has one row per trade entry of `MDIncrementalRefreshTradeSummary48`:
@@ -78,8 +81,9 @@ Every MDP book message carries the level's total size, so messages can be decode
 ```
 [reader] --work_q--> [worker x N] --done_q--> [writer, batches in file order] --free_q--> reader
 ```
-- **Reader:** cuts the input into 4 MiB batches of whole pcap records and counts each packet's messages, to number them.
-- **Workers:** decode whole batches into their own buffers.
+- **Definition scan:** a first pass over the input collects instrument definitions (last one wins). The reader hands batches to N scanner threads; each batch's definitions are applied in feed order at the end. Its input buffers are kept for the main pass, whose input then starts with memory that's already mapped.
+- **Reader:** cuts the input into 4 MiB batches of whole pcap records. A batch points into the data the input threads decompressed or read, so nothing is copied. For seekable files the input threads also find the record boundaries, so the reader just picks them.
+- **Workers:** count the messages in their batch, take the batch's first Message ID in batch order, then decode the batch into their own buffers. Message IDs number every message from the start of the input, so a batch's first ID is the count of all messages before it. Each worker waits only for the batch before it to take its IDs, a short wait because counting is much quicker than decoding. Batches leave the work queue in order, so that batch is always with a worker already counting it: no deadlock. The reader used to do this counting.
 - **Writer:** writes the batches in order.
 - **Packet validation:** a packet counts as MDP only if its whole message chain is valid. Each message size must be at least 10 bytes, lie inside the payload, and the chain must end exactly at the payload end. Other UDP traffic in the capture (DHCP broadcasts, for example) is skipped and counted.
 - **Gap check:** each channel's packet sequence (`MsgSeqNum`) is checked for gaps across batches.

@@ -12,6 +12,9 @@
 // Every MDP message can be decoded on its own (the book messages carry the level's total
 // size), so this uses the IEX pipeline unchanged:
 //   [reader] --work_q--> [worker x N] --done_q--> [writer, in file order] --free_q--> reader
+// The reader only cuts batches of whole pcap records (zero-copy for .zst input, see
+// PcapInput). Message IDs count every message from the start of the input; each worker
+// counts its own batch's messages and takes its first ID in batch order (MsgNumbering).
 //
 // Symbols: MDP messages carry a numeric SecurityID. Names come from instrument definitions
 // (templates 54-58, 63): a quick first pass collects any found in the capture, and
@@ -45,12 +48,14 @@ struct ChanSeq {            // per multicast channel (destination IP and port), 
 
 struct alignas(64) Batch {
     uint64_t seq = 0;
-    std::vector<char> raw;
+    std::vector<char> raw;                 // the records, when they are copied (see PcapInput)
+    const char* data = nullptr;            // the records: into raw, or into memory held by `hold`
     size_t len = 0;
+    std::shared_ptr<const void> hold;      // zero-copy input; the worker releases it after decoding
     uint64_t n_packets = 0;
     bool nsec = false;
-    uint64_t first_msg_id = 0, expect_msgs = 0;   // set by the reader
     // Written by the worker:
+    uint64_t first_msg_id = 0, expect_msgs = 0;   // messages before this batch, and in it
     std::string trd, prl;
     uint64_t n_msgs = 0, mdp_msgs = 0, other_schema_msgs = 0;
     uint64_t trd_rows = 0, prl_rows = 0;
@@ -72,8 +77,8 @@ struct SharedCtx {
 // at least 10 and inside the payload, ending exactly at the end of the payload); a packet
 // that fails is not MDP (e.g. the DHCP broadcasts in the capture), sets `malformed` and
 // yields no messages. Otherwise calls f(msg, size) for each message and returns how many
-// there were. The reader (counting) and the workers (decoding) use this same walk, so their
-// message counts always agree.
+// there were. Counting (count_messages) and decoding use this same walk, so their message
+// counts always agree.
 template <class F>
 inline uint64_t walk_messages(const UdpPayload& u, bool& malformed, F&& f) {
     malformed = true;
@@ -249,7 +254,7 @@ void decode_batch(Batch& b, const SharedCtx& ctx) {
     b.trd.clear(); b.prl.clear(); b.chans.clear();
     b.n_msgs = b.mdp_msgs = b.other_schema_msgs = b.trd_rows = b.prl_rows = b.non_udp = b.malformed = 0;
     size_t hint = 0;
-    const char* p = b.raw.data();
+    const char* p = b.data;
     const char* const end = p + b.len;
     while (p < end) {
         const uint32_t incl = load_le<uint32_t>(p + 8);
@@ -281,8 +286,53 @@ void decode_batch(Batch& b, const SharedCtx& ctx) {
     }
     if (b.n_msgs != b.expect_msgs)
         throw std::runtime_error("internal error: batch decoded " + std::to_string(b.n_msgs) +
-                                 " messages but the reader counted " + std::to_string(b.expect_msgs));
+                                 " messages but counted " + std::to_string(b.expect_msgs));
 }
+
+// Messages in a batch, by the same walk decode_batch uses.
+uint64_t count_messages(const Batch& b) {
+    uint64_t n = 0;
+    for (const char* p = b.data, *end = b.data + b.len; p < end;) {
+        const uint32_t incl = load_le<uint32_t>(p + 8);
+        n += record_msg_count(p, incl);
+        p += kPcapRecordHeaderLen + incl;
+    }
+    return n;
+}
+
+// Hands each batch its first Message ID: the number of messages in all the batches before
+// it. A worker counts its batch, then waits here until the batch before it has taken its
+// IDs, then decodes. The wait is short, because counting is much quicker than decoding.
+// This used to be the reader's job, and it made the reader the bottleneck.
+// No deadlock: batches leave work_q in order, so the batch before is always with a worker
+// that is still counting it or is already here.
+class MsgNumbering {
+public:
+    // Returns false once the run has failed.
+    bool take(uint64_t seq, uint64_t count, uint64_t& first, uint64_t& wait_ns) {
+        auto t0 = Clock::now();
+        std::unique_lock<std::mutex> lk(m_);
+        cv_.wait(lk, [&] { return broken_ || next_seq_ == seq; });
+        wait_ns += ns_since(t0);
+        if (broken_) return false;
+        first = total_;
+        total_ += count;
+        ++next_seq_;
+        lk.unlock();
+        cv_.notify_all();
+        return true;
+    }
+    void break_chain() {
+        { std::lock_guard<std::mutex> lk(m_); broken_ = true; }
+        cv_.notify_all();
+    }
+
+private:
+    std::mutex m_;
+    std::condition_variable cv_;
+    uint64_t next_seq_ = 0, total_ = 0;
+    bool broken_ = false;
+};
 
 // ---------------------------------------------------------------------------------------
 // Instrument names
@@ -297,44 +347,85 @@ std::string trim_fixed(const char* s, size_t n) {
 // Instrument definitions found in the capture itself (templates 54 future, 55 option,
 // 56 spread, 57 fixed income, 58 repo, 63 FX; Symbol at offset 35, SecurityID at 55).
 uint64_t scan_definitions(const std::vector<std::string>& files, unsigned zstd_threads, size_t batch_bytes,
-                          std::unordered_map<int32_t, std::string>& out) {
-    PcapInput in(files, zstd_threads);
-    PcapInput::FileInfo fi;
-    std::vector<char> buf, carry;
-    uint64_t found = 0;
-    while (in.next_file(fi)) {
-        carry.clear();
-        bool eof = false;
-        while (!eof) {
-            uint64_t packets = 0;
-            size_t len = 0;
-            fill_batch(in, buf, carry, batch_bytes, packets, eof, len);
-            const char* p = buf.data();
-            const char* end = p + len;
-            while (p < end) {
-                const uint32_t incl = load_le<uint32_t>(p + 8);
-                const char* frame = p + kPcapRecordHeaderLen;
-                p = frame + incl;
-                UdpPayload u;
-                if (!udp_payload(frame, incl, u)) continue;
-                bool bad;
-                walk_messages(u, bad, [&](const char* m, size_t sz) {
-                    const uint16_t bl = load_le<uint16_t>(m + 2);
-                    const uint16_t tid = load_le<uint16_t>(m + 4);
-                    const uint16_t schema = load_le<uint16_t>(m + 6);
-                    if (schema != kMdpSchemaId) return;
-                    if (tid != 54 && tid != 55 && tid != 56 && tid != 57 && tid != 58 && tid != 63) return;
-                    if (bl < 59 || kSbeHeader + 59 > sz) return;
-                    const char* body = m + kSbeHeader;
-                    const int32_t id = load_le<int32_t>(body + 55);
-                    std::string sym = trim_fixed(body + 35, 20);
-                    if (sym.empty()) return;
-                    out[id] = sym;
-                    ++found;
-                });
+                          IoMode io, unsigned threads, std::unordered_map<int32_t, std::string>& out) {
+    // This thread reads batches; `threads` scanners look for definitions in them. Each
+    // batch's definitions are kept apart and applied in feed order at the end, so a later
+    // definition of an ID still wins, as in a single pass.
+    using Defs = std::vector<std::pair<int32_t, std::string>>;
+    struct Job { BatchInput bi; std::vector<char> buf; size_t seq = 0; Defs defs; };
+    std::unique_ptr<PcapInput> input;   // outlives the scanners and the batches pointing into it
+    threads = std::max(1u, threads);
+    const size_t depth = 2 * static_cast<size_t>(threads) + 2;
+    std::vector<std::unique_ptr<Job>> jobs;
+    BoundedQueue<Job*> todo(depth), idle(depth);
+    for (size_t i = 0; i < depth; ++i) { jobs.push_back(std::make_unique<Job>()); idle.push(jobs.back().get()); }
+    std::mutex done_m;
+    std::vector<Defs> done;   // by batch
+
+    std::vector<std::thread> scanners;
+    for (unsigned t = 0; t < threads; ++t) {
+        scanners.emplace_back([&] {
+            Job* j = nullptr;
+            while (todo.pop(j)) {
+                j->defs.clear();
+                const char* p = j->bi.data;
+                const char* end = p + j->bi.len;
+                while (p < end) {
+                    const uint32_t incl = load_le<uint32_t>(p + 8);
+                    const char* frame = p + kPcapRecordHeaderLen;
+                    p = frame + incl;
+                    UdpPayload u;
+                    if (!udp_payload(frame, incl, u)) continue;
+                    bool bad;
+                    walk_messages(u, bad, [&](const char* m, size_t sz) {
+                        const uint16_t bl = load_le<uint16_t>(m + 2);
+                        const uint16_t tid = load_le<uint16_t>(m + 4);
+                        const uint16_t schema = load_le<uint16_t>(m + 6);
+                        if (schema != kMdpSchemaId) return;
+                        if (tid != 54 && tid != 55 && tid != 56 && tid != 57 && tid != 58 && tid != 63) return;
+                        if (bl < 59 || kSbeHeader + 59 > sz) return;
+                        const char* body = m + kSbeHeader;
+                        std::string sym = trim_fixed(body + 35, 20);
+                        if (sym.empty()) return;
+                        j->defs.emplace_back(load_le<int32_t>(body + 55), std::move(sym));
+                    });
+                }
+                j->bi.hold.reset();
+                {
+                    std::lock_guard<std::mutex> lk(done_m);
+                    if (done.size() <= j->seq) done.resize(j->seq + 1);
+                    done[j->seq].swap(j->defs);
+                }
+                idle.push(j);
+            }
+        });
+    }
+    std::exception_ptr err;
+    try {
+        input = std::make_unique<PcapInput>(files, zstd_threads, 24u << 20, io);
+        PcapInput& in = *input;
+        PcapInput::FileInfo fi;
+        size_t seq = 0;
+        while (in.next_file(fi)) {
+            for (;;) {
+                Job* j = nullptr;
+                idle.pop(j);
+                if (!in.next_batch(j->bi, j->buf, batch_bytes)) { idle.push(j); break; }
+                j->seq = seq++;
+                todo.push(j);
             }
         }
+    } catch (...) {
+        err = std::current_exception();
     }
+    todo.close();
+    for (auto& t : scanners) t.join();
+    for (auto& j : jobs) j->bi.hold.reset();
+    input.reset();
+    if (err) std::rethrow_exception(err);
+    uint64_t found = 0;
+    for (auto& d : done)
+        for (auto& e : d) { out[e.first] = std::move(e.second); ++found; }
     return found;
 }
 
@@ -375,6 +466,7 @@ struct Options {
     size_t batch_bytes = 4u << 20;
     size_t pool = 0;
     bool def_scan = true;
+    IoMode io = IoMode::Auto;
     std::vector<int> cpus;
 };
 
@@ -388,6 +480,10 @@ struct Options {
                  "  --pool P           batches in flight (default 2*N+4)\n"
                  "  --zstd-threads K   background decompression threads for .zst input (default 4)\n"
                  "  --zstd-buffer-mb M how far ahead each zstd thread may decompress (default 24)\n"
+                 "  --io MODE          auto (default): .zst batches point into the decompressed data,\n"
+                 "                     plain pcap is read(). read: copy everything (the old way).\n"
+                 "                     mmap: auto, and memory-map plain pcap (faster only when the\n"
+                 "                     file is already in the page cache)\n"
                  "  --secdef FILE      CME secdef.dat for SecurityID -> symbol names\n"
                  "  --no-def-scan      skip the first pass that collects instrument definitions\n"
                  "                     from the capture itself\n"
@@ -412,6 +508,7 @@ Options parse_args(int argc, char* argv[]) {
         else if (a == "--zstd-buffer-mb") o.zstd_buffer_mb = static_cast<size_t>(next_num());
         else if (a == "--secdef" && i + 1 < argc) o.secdef = argv[++i];
         else if (a == "--no-def-scan") o.def_scan = false;
+        else if (a == "--io" && i + 1 < argc) { if (!parse_io_mode(argv[++i], o.io)) usage(argv[0]); }
         else if (a == "--cpus" && i + 1 < argc) { if (!parse_cpu_list(argv[++i], o.cpus)) usage(argv[0]); }
         else usage(argv[0]);
     }
@@ -445,7 +542,7 @@ int main(int argc, char* argv[]) {
     if (opt.def_scan) {
         auto t0 = Clock::now();
         try {
-            capture_defs = scan_definitions(files, opt.zstd_threads, opt.batch_bytes, ctx.sym_by_id);
+            capture_defs = scan_definitions(files, opt.zstd_threads, opt.batch_bytes, opt.io, opt.threads, ctx.sym_by_id);
         } catch (const std::exception& e) {
             std::cerr << "Error: " << e.what() << "\n";
             return 1;
@@ -493,7 +590,8 @@ int main(int argc, char* argv[]) {
 
     std::cout << "cme_parser_mt: " << files.size() << " input file(s), " << opt.threads << " worker threads, batch "
               << opt.batch_bytes << " bytes, pool " << opt.pool << ", " << ctx.sym_by_id.size()
-              << " instrument names" << (opt.cpus.empty() ? "" : ", pinned") << std::endl;
+              << " instrument names, --io " << io_mode_name(opt.io) << (opt.cpus.empty() ? "" : ", pinned")
+              << std::endl;
 
     std::atomic<int> pin_failures{0};
     auto pin = [&](size_t slot) {
@@ -510,12 +608,18 @@ int main(int argc, char* argv[]) {
         free_q->push(pool.back().get());
     }
 
+    // Declared before the threads start and destroyed after they finish: batches may point
+    // into memory it lends out (zero-copy input).
+    std::unique_ptr<PcapInput> input;
+    MsgNumbering numbering;
+
     auto fail = [&](std::exception_ptr e, const char* where) {
         {
             std::lock_guard<std::mutex> lk(ctx.error_m);
             if (!ctx.error) { ctx.error = e; ctx.error_where = where; }
         }
         ctx.failed.store(true, std::memory_order_relaxed);
+        numbering.break_chain();   // no worker may wait for a batch that will never be numbered
         work_q->close();
         free_q->close();
     };
@@ -580,7 +684,12 @@ int main(int argc, char* argv[]) {
                 if (ctx.failed.load(std::memory_order_relaxed)) break;
                 try {
                     auto t0 = Clock::now();
+                    b->expect_msgs = count_messages(*b);
+                    st.busy_ns += ns_since(t0);
+                    if (!numbering.take(b->seq, b->expect_msgs, b->first_msg_id, st.wait_ns)) break;
+                    t0 = Clock::now();
                     decode_batch(*b, ctx);
+                    b->hold.reset();   // the input is decoded: lend its memory back
                     st.busy_ns += ns_since(t0);
                     ++st.batches;
                 } catch (...) {
@@ -599,44 +708,34 @@ int main(int argc, char* argv[]) {
     {
         ThreadStats st;
         try {
-            PcapInput in(files, opt.zstd_threads, opt.zstd_buffer_mb << 20);
+            input = std::make_unique<PcapInput>(files, opt.zstd_threads, opt.zstd_buffer_mb << 20, opt.io);
+            PcapInput& in = *input;
             PcapInput::FileInfo fi;
-            std::vector<char> carry;
-            uint64_t next_seq = 0, msgs_before = 0;
+            uint64_t next_seq = 0;
             bool stop = false;
             while (!stop && !ctx.failed.load(std::memory_order_relaxed) && in.next_file(fi)) {
-                carry.clear();
-                bool eof = false;
-                while (!eof) {
+                for (;;) {
                     Batch* b = nullptr;
                     if (!free_q->pop(b, st.wait_ns)) { stop = true; break; }
                     auto t0 = Clock::now();
-                    uint64_t packets = 0;
-                    size_t len = 0;
-                    fill_batch(in, b->raw, carry, opt.batch_bytes, packets, eof, len);
-                    uint64_t msgs = 0;
-                    for (size_t off = 0; off < len;) {
-                        const uint32_t incl = load_le<uint32_t>(b->raw.data() + off + 8);
-                        msgs += record_msg_count(b->raw.data() + off, incl);
-                        off += kPcapRecordHeaderLen + incl;
-                    }
-                    b->len = len;
-                    b->n_packets = packets;
-                    b->nsec = fi.nsec;
-                    b->first_msg_id = msgs_before;
-                    b->expect_msgs = msgs;
-                    msgs_before += msgs;
-                    total_packets += packets;
+                    BatchInput bi;
+                    const bool got = in.next_batch(bi, b->raw, opt.batch_bytes);
                     st.busy_ns += ns_since(t0);
-                    if (len == 0) { free_q->push(b, st.wait_ns); break; }
+                    if (!got) { free_q->push(b, st.wait_ns); break; }
+                    b->data = bi.data;
+                    b->len = bi.len;
+                    b->hold = std::move(bi.hold);
+                    b->n_packets = bi.packets;
+                    b->nsec = fi.nsec;
+                    total_packets += bi.packets;
                     b->seq = next_seq++;
                     ++st.batches;
                     if (!work_q->push(b, st.wait_ns)) { stop = true; break; }
                 }
-                if (eof && !carry.empty()) {
+                if (!stop && in.truncated_bytes()) {
                     ++truncated_files;
                     std::cerr << "Warning: " << fi.path << " ends in the middle of a pcap record; dropped the last "
-                              << carry.size() << " bytes (truncated capture?)\n";
+                              << in.truncated_bytes() << " bytes (truncated capture?)\n";
                 }
             }
             input_bytes = in.bytes_out();
@@ -650,6 +749,8 @@ int main(int argc, char* argv[]) {
     for (auto& t : workers) t.join();
     done_q->close();
     writer.join();
+    for (auto& b : pool) b->hold.reset();   // batches left over after a failure
+    input.reset();
     std::fclose(trd_out);
     std::fclose(prl_out);
 

@@ -16,8 +16,10 @@
 // (no sharing, no locks). Every ITCH message carries its stock locate, so each worker can
 // tell which messages are its own.
 //
-//   [reader] --batch--> worker queue 0..N-1   every worker sees every batch, in order, and
-//                                             handles only its own stocks' messages
+//   [reader] --batch--> [indexer x K]          parse the batch once: each message's shard
+//            --batch--> worker queue 0..N-1   every worker sees every batch, in order, waits
+//                                             for its index, and handles only its own
+//                                             stocks' messages
 //            last worker to finish a batch --merge_q--> [merger x M]
 //            merger: N per-worker outputs -> one, in feed (message) order --done_q--> [writer]
 //
@@ -225,14 +227,32 @@ struct alignas(64) ShardOut {
 
 struct alignas(64) Batch {
     uint64_t seq = 0;
-    std::vector<char> raw;
+    std::vector<char> raw;                 // the records, when they are copied (see PcapInput)
+    const char* data = nullptr;            // the records: into raw, or into memory held by `hold`
     size_t len = 0;
+    std::shared_ptr<const void> hold;      // zero-copy input; released by the last worker to finish
     uint64_t n_packets = 0;
     bool nsec = false;
     bool rebalance = false;                       // workers meet at the rebalance barrier first
     std::vector<std::unique_ptr<ShardOut>> out;   // one per worker
+    // Message index, built once per batch by an indexer thread (Shard::index_batch) so the
+    // workers don't each parse every packet. Used only if ix_ok: one feed address, one
+    // session, no malformed blocks or short messages. Otherwise the workers walk the packets.
+    struct IxPacket { int64_t cap_ns; uint64_t seq; uint32_t first_idx; };
+    std::vector<uint8_t> ix_vs;      // per message: virtual shard (locate % 256)
+    std::vector<uint32_t> ix_off;    // per message: offset of its length prefix in data
+    std::vector<uint32_t> ix_pkt;    // per message: its packet in ix_pkts
+    std::vector<IxPacket> ix_pkts;   // packets carrying messages (not heartbeats)
+    std::vector<uint32_t> ix_dir;    // the stock directory (R) messages, by message index
+    bool ix_ok = false;
+    bool ix_has_seq = false;         // some packet is MoldUDP64 (ix_feed_*, ix_session are set)
+    uint32_t ix_feed_ip = 0;
+    uint16_t ix_feed_port = 0;
+    char ix_session[10] = {};
+    int64_t ix_cap_lo = 0, ix_cap_hi = 0;   // capture time range of ix_pkts
+    alignas(64) std::atomic<bool> indexed{false};
     alignas(64) std::atomic<unsigned> pending{0};  // workers still to finish this batch
-    // Whole-feed figures, written by worker 0 only (every worker walks every packet):
+    // Whole-feed figures, written by the indexer, or by worker 0 when the batch isn't indexed:
     alignas(64) uint64_t n_msgs = 0;
     uint64_t non_mold = 0;         // other traffic: not UDP, not MoldUDP64, or another address
     uint64_t bad_blocks = 0;       // packets to the feed address whose message block doesn't add up
@@ -322,13 +342,170 @@ public:
     void decode(Batch& b) {
         ShardOut& out = *b.out[id_];
         out.clear();
+        if (!b.ix_ok || !decode_indexed(b, out)) decode_packets(b, out);
+        st.rows_trd += out.trd_key.size();
+        st.rows_prl += out.prl_key.size();
+        uint64_t live = 0;
+        for (unsigned v = 0; v < kVShards; ++v)
+            if (bal_.owner[v] == id_) live += bal_.vs[v]->orders.size();
+        st.peak_orders = std::max(st.peak_orders, live);
+    }
+
+    // Parses the batch once for all workers: which virtual shard each message belongs to and
+    // where it is, plus the whole-feed figures. Needs no worker state, so batches are indexed
+    // in parallel. Anything unusual (a second feed address or session, a malformed block, a
+    // short message) leaves ix_ok false and the workers walk the packets themselves.
+    static void index_batch(Batch& b) {
+        b.ix_ok = false;
+        b.ix_has_seq = false;
+        b.ix_vs.clear(); b.ix_off.clear(); b.ix_pkt.clear(); b.ix_pkts.clear(); b.ix_dir.clear();
+        if (b.len > UINT32_MAX) return;
+        uint64_t n_msgs = 0, non_mold = 0, gap_msgs = 0, expect = 0;
+        bool has_seq = false;
+        int64_t lo = INT64_MAX, hi = INT64_MIN;
+        const char* const base = b.data;
+        const char* p = base;
+        const char* const end = p + b.len;
+        while (p < end) {
+            const uint32_t incl = load_le<uint32_t>(p + 8);
+            const int64_t cap_ns = record_time_ns(p, b.nsec);
+            const char* frame = p + kPcapRecordHeaderLen;
+            p = frame + incl;
+            UdpPayload u;
+            if (!udp_payload(frame, incl, u) || u.len < kMoldHeader) { ++non_mold; continue; }
+            if (!valid_block(u)) return;
+            const char* session = u.data;
+            const uint64_t seq = load_be64(u.data + 10);
+            const uint16_t count = load_be16(u.data + 18);
+            if (!has_seq) {
+                has_seq = true;
+                b.ix_feed_ip = u.dst_ip;
+                b.ix_feed_port = u.dst_port;
+                std::memcpy(b.ix_session, session, 10);
+                b.first_seq = seq;
+            } else {
+                if (u.dst_ip != b.ix_feed_ip || u.dst_port != b.ix_feed_port || std::memcmp(session, b.ix_session, 10) != 0)
+                    return;
+                if (seq > expect) gap_msgs += seq - expect;
+            }
+            if (count == 0 || count == 0xFFFF) {
+                if (seq > expect) expect = seq;
+                continue;
+            }
+            lo = std::min(lo, cap_ns);
+            hi = std::max(hi, cap_ns);
+            const uint32_t pkt = static_cast<uint32_t>(b.ix_pkts.size());
+            const uint32_t first = static_cast<uint32_t>(b.ix_vs.size());
+            b.ix_pkts.push_back({cap_ns, seq, first});
+            size_t off = kMoldHeader;
+            for (uint16_t i = 0; i < count; ++i) {
+                const size_t mlen = load_be16(u.data + off);
+                const char* m = u.data + off + 2;
+                if (mlen < 11 || mlen < min_len(m[0])) return;
+                if (m[0] == 'R') b.ix_dir.push_back(static_cast<uint32_t>(b.ix_vs.size()));
+                b.ix_vs.push_back(static_cast<uint8_t>(load_be16(m + 1) % kVShards));
+                b.ix_off.push_back(static_cast<uint32_t>(u.data + off - base));
+                b.ix_pkt.push_back(pkt);
+                off += 2 + mlen;
+            }
+            n_msgs += count;
+            expect = seq + count;
+        }
+        b.n_msgs = n_msgs;
+        b.non_mold = non_mold;
+        b.bad_blocks = 0;
+        b.has_seq = has_seq;
+        b.ix_has_seq = has_seq;
+        if (has_seq) {
+            std::memcpy(b.first_session, b.ix_session, 10);
+            std::memcpy(b.last_session, b.ix_session, 10);
+        }
+        b.next_seq = expect;
+        b.gap_msgs = gap_msgs;
+        b.session_changes = 0;
+        b.ix_cap_lo = lo;
+        b.ix_cap_hi = hi;
+        b.ix_ok = true;
+    }
+
+    // Called once at exit, with ownership final: each virtual shard is counted by one worker.
+    void finish() {
+        for (unsigned v = 0; v < kVShards; ++v)
+            if (bal_.owner[v] == id_) { st.end_orders += bal_.vs[v]->orders.size(); st.end_levels += bal_.vs[v]->levels.size(); }
+    }
+
+private:
+    // An indexed batch: walk the per-message shard bytes and handle only messages of the
+    // virtual shards this worker owns and that hold a wanted stock. Same state changes, in
+    // the same order, as decode_packets. Returns false, having changed nothing, if the batch
+    // is on another feed address than the one this run locked on. Reads only the ix_ fields:
+    // when every worker falls back, worker 0 rewrites the whole-feed figures meanwhile.
+    bool decode_indexed(Batch& b, ShardOut& out) {
+        if (b.ix_has_seq) {
+            if (feed_locked_ && (b.ix_feed_ip != feed_ip_ || b.ix_feed_port != feed_port_)) return false;
+            if (!feed_locked_) {
+                feed_locked_ = true;
+                feed_ip_ = b.ix_feed_ip;
+                feed_port_ = b.ix_feed_port;
+            }
+            if (!have_session_ || std::memcmp(b.ix_session, session_, 10) != 0) {
+                if (have_session_) reset_books();
+                std::memcpy(session_, b.ix_session, 10);
+                have_session_ = true;
+            }
+        }
+        const Batch::IxPacket* const pk = b.ix_pkts.data();
+        const size_t npk = b.ix_pkts.size();
+        constexpr int64_t kDay = 86400000000000LL;
+        // day_lo_ moves only when a packet's time leaves the current day window; if no packet
+        // in the batch does that, skip the per-packet walk.
+        size_t day_at = (npk == 0 || (b.ix_cap_lo >= day_lo_ && b.ix_cap_hi < day_lo_ + kDay)) ? npk : 0;
+        auto day_to = [&](size_t upto) {   // packets [day_at, upto) in feed order
+            for (; day_at < upto; ++day_at) {
+                const int64_t c = pk[day_at].cap_ns;
+                if (c < day_lo_ || c >= day_lo_ + kDay) day_lo_ = eastern_midnight_utc_ns(c);
+            }
+        };
+        uint8_t act[kVShards];
+        for (unsigned v = 0; v < kVShards; ++v) act[v] = active(v);
+
+        const char* const data = b.data;
+        const uint8_t* const vs = b.ix_vs.data();
+        const uint32_t n = static_cast<uint32_t>(b.ix_vs.size());
+        auto run = [&](uint32_t i) {
+            const uint32_t off = b.ix_off[i];
+            const uint32_t pi = b.ix_pkt[i];
+            day_to(pi + 1);
+            handle(out, data + off + 2, load_be16(data + off), i, pk[pi].cap_ns, pk[pi].seq + (i - pk[pi].first_idx));
+        };
+        auto run_range = [&](uint32_t from, uint32_t to) {
+            for (uint32_t i = from; i < to; ++i)
+                if (act[vs[i]]) run(i);
+        };
+        uint32_t i = 0;
+        for (const uint32_t d : b.ix_dir) {   // directory messages go to every worker
+            run_range(i, d);
+            run(d);
+            act[vs[d]] = active(vs[d]);
+            i = d + 1;
+        }
+        run_range(i, n);
+        day_to(npk);
+        return true;
+    }
+
+    bool active(unsigned v) const { return bal_.owner[v] == id_ && (ctx_.all_symbols || wanted_in_vs_[v] > 0); }
+
+    // The full walk over the packets, for batches the indexer couldn't index (or when
+    // there are no indexer threads).
+    void decode_packets(Batch& b, ShardOut& out) {
         const bool stats_owner = id_ == 0;
         uint64_t n_msgs = 0, non_mold = 0, bad_blocks = 0, gap_msgs = 0, session_changes = 0;
         bool has_seq = false;
         uint64_t expect = 0;
         uint32_t idx = 0;   // message index within the batch: the merge key
 
-        const char* p = b.raw.data();
+        const char* p = b.data;
         const char* const end = p + b.len;
         while (p < end) {
             const uint32_t incl = load_le<uint32_t>(p + 8);
@@ -394,21 +571,8 @@ public:
             b.gap_msgs = gap_msgs;
             b.session_changes = session_changes;
         }
-        st.rows_trd += out.trd_key.size();
-        st.rows_prl += out.prl_key.size();
-        uint64_t live = 0;
-        for (unsigned v = 0; v < kVShards; ++v)
-            if (bal_.owner[v] == id_) live += bal_.vs[v]->orders.size();
-        st.peak_orders = std::max(st.peak_orders, live);
     }
 
-    // Called once at exit, with ownership final: each virtual shard is counted by one worker.
-    void finish() {
-        for (unsigned v = 0; v < kVShards; ++v)
-            if (bal_.owner[v] == id_) { st.end_orders += bal_.vs[v]->orders.size(); st.end_levels += bal_.vs[v]->levels.size(); }
-    }
-
-private:
     // The virtual shard holding this stock's book, if this worker owns it right now.
     VShard* own(uint16_t locate) const {
         const unsigned v = locate % kVShards;
@@ -437,6 +601,7 @@ private:
             if (bal_.owner[v] == id_) bal_.vs[v]->reset();
         std::fill(sym_len_.begin(), sym_len_.end(), 0);
         std::fill(wanted_.begin(), wanted_.end(), ctx_.all_symbols ? 1 : 0);
+        std::fill(wanted_in_vs_.begin(), wanted_in_vs_.end(), 0);
     }
 
     // Adds (dshares, dorders) to a price level; returns the level's new totals. The level is
@@ -456,55 +621,57 @@ private:
         return now;
     }
 
-    void append_symbol(std::string& o, uint16_t locate, const char* stock_field) {
-        if (sym_len_[locate]) o.append(syms_[locate].data(), sym_len_[locate]);
+    static constexpr size_t kMaxRow = 256;   // longest row: 4 x 20-digit numbers, a symbol, short fields
+
+    void put_symbol(RowWriter& w, uint16_t locate, const char* stock_field) {
+        if (sym_len_[locate]) w.str(syms_[locate].data(), sym_len_[locate]);
         else if (stock_field) {   // no directory message yet: use the message's own stock field
             size_t n = 8;
             while (n > 0 && stock_field[n - 1] == ' ') --n;
-            o.append(stock_field, n);
+            w.str(stock_field, n);
         }
     }
 
-    void row_prefix(std::string& o, int64_t cap_ns, uint64_t msg_id, uint64_t ts) {
-        append_int(o, cap_ns); o.push_back(',');
-        append_int(o, day_lo_ + static_cast<int64_t>(ts)); o.push_back(',');
-        append_int(o, msg_id); o.push_back(',');
-        append_int(o, ts); o.push_back(',');
+    void row_prefix(RowWriter& w, int64_t cap_ns, uint64_t msg_id, uint64_t ts) {
+        w.num(cap_ns); w.ch(',');
+        w.num(day_lo_ + static_cast<int64_t>(ts)); w.ch(',');
+        w.num(msg_id); w.ch(',');
+        w.num(ts); w.ch(',');
     }
 
     void prl_row(ShardOut& out, uint32_t idx, int64_t cap_ns, uint64_t msg_id, uint64_t ts, char type,
                  uint16_t locate, const char* stock, uint32_t price, uint8_t side, const Level& lv, char flag) {
-        std::string& o = out.prl;
-        row_prefix(o, cap_ns, msg_id, ts);
-        o.push_back(type); o.push_back(',');
-        append_symbol(o, locate, stock); o.push_back(',');
-        append_fixed_point(o, price, 4); o.push_back(',');
-        append_int(o, lv.shares); o.push_back(',');
-        o.push_back(lv.shares == 0 ? 'Z' : 'R'); o.push_back(',');
-        o.push_back(flag); o.push_back(',');
-        o.push_back(side ? '1' : '0'); o.push_back(',');
-        append_int(o, lv.orders); o.push_back('\n');
+        RowWriter w(out.prl, kMaxRow);
+        row_prefix(w, cap_ns, msg_id, ts);
+        w.ch(type); w.ch(',');
+        put_symbol(w, locate, stock); w.ch(',');
+        w.fixed(price, 4); w.ch(',');
+        w.num(lv.shares); w.ch(',');
+        w.ch(lv.shares == 0 ? 'Z' : 'R'); w.ch(',');
+        w.ch(flag); w.ch(',');
+        w.ch(side ? '1' : '0'); w.ch(',');
+        w.num(lv.orders); w.ch('\n');
         out.prl_key.push_back(idx);
-        out.prl_end.push_back(static_cast<uint32_t>(o.size()));
+        out.prl_end.push_back(static_cast<uint32_t>(w.done()));
     }
 
     void trd_row(ShardOut& out, uint32_t idx, int64_t cap_ns, uint64_t msg_id, uint64_t ts, char type,
                  uint16_t locate, const char* stock, uint64_t shares, uint32_t price, uint64_t match,
                  const char* cond, char cond2, char side) {
-        std::string& o = out.trd;
-        row_prefix(o, cap_ns, msg_id, ts);
-        o.push_back(type); o.push_back(',');
-        append_symbol(o, locate, stock); o.push_back(',');
-        append_int(o, shares); o.push_back(',');
-        append_fixed_point(o, price, 4); o.push_back(',');
-        append_int(o, match); o.push_back(',');
-        o.append(cond);
-        if (cond2) o.push_back(cond2);
-        o.push_back(',');
-        if (side) o.push_back(side);
-        o.push_back('\n');
+        RowWriter w(out.trd, kMaxRow);
+        row_prefix(w, cap_ns, msg_id, ts);
+        w.ch(type); w.ch(',');
+        put_symbol(w, locate, stock); w.ch(',');
+        w.num(shares); w.ch(',');
+        w.fixed(price, 4); w.ch(',');
+        w.num(match); w.ch(',');
+        w.str(cond);
+        if (cond2) w.ch(cond2);
+        w.ch(',');
+        if (side) w.ch(side);
+        w.ch('\n');
         out.trd_key.push_back(idx);
-        out.trd_end.push_back(static_cast<uint32_t>(o.size()));
+        out.trd_end.push_back(static_cast<uint32_t>(w.done()));
     }
 
     // Removes up to `shares` from an order (execution or cancel) and updates its level.
@@ -542,7 +709,11 @@ private:
             while (n > 0 && s[n - 1] == ' ') --n;
             std::memcpy(syms_[locate].data(), s, n);
             sym_len_[locate] = static_cast<uint8_t>(n);
-            wanted_[locate] = ctx_.all_symbols || ctx_.symbols.count(std::string(s, n)) ? 1 : 0;
+            const uint8_t want = ctx_.all_symbols || ctx_.symbols.count(std::string(s, n)) ? 1 : 0;
+            if (want != wanted_[locate]) {
+                if (want) ++wanted_in_vs_[locate % kVShards]; else --wanted_in_vs_[locate % kVShards];
+                wanted_[locate] = want;
+            }
             return;
         }
         VShard* vsp = own(locate);
@@ -661,6 +832,7 @@ private:
     std::vector<std::array<char, 8>> syms_;
     std::vector<uint8_t> sym_len_;
     std::vector<uint8_t> wanted_;
+    std::vector<uint32_t> wanted_in_vs_ = std::vector<uint32_t>(kVShards, 0);   // wanted stocks per virtual shard (symbol-file runs)
     char session_[10] = {};
     bool have_session_ = false;
     bool feed_locked_ = false;
@@ -709,9 +881,11 @@ struct Options {
     std::string input, prefix, symbols_arg;
     size_t zstd_buffer_mb = 24;
     unsigned threads = 0, mergers = 0, zstd_threads = 4;
+    int indexers = -1;
     uint64_t rebalance_batches = 16;
     size_t batch_bytes = 4u << 20;
     size_t pool = 0;
+    IoMode io = IoMode::Auto;
     std::vector<int> cpus;
 };
 
@@ -722,10 +896,17 @@ struct Options {
                  "                     so start at the file holding the session start (stock directory).\n"
                  "  --threads N        book-building worker threads (default: min(8, hardware threads))\n"
                  "  --mergers M        threads merging the workers' rows into feed order (default 2)\n"
+                 "  --indexers K       threads parsing each batch once into a per-message index, so the\n"
+                 "                     workers skip other workers' messages (default N/2; 0 = every\n"
+                 "                     worker parses every packet)\n"
                  "  --rebalance-batches R  move stocks between workers by recent load every R batches\n"
                  "                     (default 16; 0 = fixed split: locate % 256 % N)\n"
                  "  --zstd-threads K   background decompression threads for .zst input (default 4)\n"
                  "  --zstd-buffer-mb M how far ahead each zstd thread may decompress (default 24)\n"
+                 "  --io MODE          auto (default): .zst batches point into the decompressed data,\n"
+                 "                     plain pcap is read(). read: copy everything (the old way).\n"
+                 "                     mmap: auto, and memory-map plain pcap (faster only when the\n"
+                 "                     file is already in the page cache)\n"
                  "  --batch-bytes B    input bytes per batch (default 4194304)\n"
                  "  --pool P           batches in flight (default 2*N+8)\n"
                  "  --cpus LIST        pin threads: reader, writer, then workers (e.g. 2-11)\n";
@@ -744,17 +925,20 @@ Options parse_args(int argc, char* argv[]) {
         };
         if (a == "--threads" || a == "-j") o.threads = static_cast<unsigned>(next_num());
         else if (a == "--mergers") o.mergers = static_cast<unsigned>(next_num());
+        else if (a == "--indexers") o.indexers = static_cast<int>(std::min<unsigned long long>(next_num(), 4096));
         else if (a == "--rebalance-batches") o.rebalance_batches = next_num();
         else if (a == "--zstd-threads") o.zstd_threads = static_cast<unsigned>(next_num());
         else if (a == "--zstd-buffer-mb") o.zstd_buffer_mb = static_cast<size_t>(next_num());
         else if (a == "--batch-bytes") o.batch_bytes = static_cast<size_t>(next_num());
         else if (a == "--pool") o.pool = static_cast<size_t>(next_num());
+        else if (a == "--io" && i + 1 < argc) { if (!parse_io_mode(argv[++i], o.io)) usage(argv[0]); }
         else if (a == "--cpus" && i + 1 < argc) { if (!parse_cpu_list(argv[++i], o.cpus)) usage(argv[0]); }
         else usage(argv[0]);
     }
     if (o.threads == 0) o.threads = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
     if (o.threads > 4096) o.threads = 4096;
     if (o.mergers == 0) o.mergers = 2;
+    if (o.indexers < 0) o.indexers = static_cast<int>(std::max(1u, o.threads / 2));
     if (o.batch_bytes < 64) o.batch_bytes = 64;
     if (o.pool == 0) o.pool = 2 * static_cast<size_t>(o.threads) + 8;
     o.pool = std::max<size_t>(o.pool, 2);
@@ -802,8 +986,8 @@ int main(int argc, char* argv[]) {
 
     const unsigned N = opt.threads;
     std::cout << "nasdaq_parser_mt: " << files.size() << " input file(s), " << N << " worker threads, "
-              << opt.mergers << " mergers, batch " << opt.batch_bytes << " bytes, pool " << opt.pool
-              << (opt.cpus.empty() ? "" : ", pinned") << std::endl;
+              << opt.mergers << " mergers, " << opt.indexers << " indexers, batch " << opt.batch_bytes << " bytes, pool " << opt.pool
+              << ", --io " << io_mode_name(opt.io) << (opt.cpus.empty() ? "" : ", pinned") << std::endl;
 
     std::atomic<int> pin_failures{0};
     auto pin = [&](size_t slot) {
@@ -814,6 +998,10 @@ int main(int argc, char* argv[]) {
     std::vector<std::unique_ptr<Batch>> pool;
     auto free_q = std::make_unique<BoundedQueue<Batch*>>(opt.pool);
     auto merge_q = std::make_unique<BoundedQueue<Batch*>>(opt.pool);
+    auto index_q = std::make_unique<BoundedQueue<Batch*>>(opt.pool);
+    const unsigned K = static_cast<unsigned>(opt.indexers);
+    std::mutex ix_m;                // indexer -> workers: "batch b is indexed"
+    std::condition_variable ix_cv;
     auto done_q = std::make_unique<BoundedQueue<Batch*>>(opt.pool);
     std::vector<std::unique_ptr<BoundedQueue<Batch*>>> work_qs;
     for (unsigned w = 0; w < N; ++w) work_qs.push_back(std::make_unique<BoundedQueue<Batch*>>(opt.pool));
@@ -823,6 +1011,10 @@ int main(int argc, char* argv[]) {
         free_q->push(pool.back().get());
     }
 
+    // Declared before the threads start and destroyed after they finish: batches may point
+    // into memory it lends out (zero-copy input).
+    std::unique_ptr<PcapInput> input;
+
     Balance bal(N);
     auto fail = [&](std::exception_ptr e, const char* where) {
         {
@@ -831,13 +1023,16 @@ int main(int argc, char* argv[]) {
         }
         ctx.failed.store(true, std::memory_order_relaxed);
         bal.break_barrier();   // no worker may wait at a barrier the others will never reach
+        { std::lock_guard<std::mutex> lk(ix_m); }   // nor for an index that won't come
+        ix_cv.notify_all();
+        index_q->close();
         for (auto& q : work_qs) q->close();
         merge_q->close();
         free_q->close();
     };
 
-    // Slots: 0 reader, 1..N workers, N+1..N+M mergers, N+M+1 writer
-    std::vector<ThreadStats> stats(N + opt.mergers + 2);
+    // Slots: 0 reader, 1..N workers, N+1..N+M mergers, N+M+1 writer, then the indexers
+    std::vector<ThreadStats> stats(N + opt.mergers + 2 + K);
     std::vector<WorkerStats> wstats(N);
 
     // ---- Writer ----
@@ -914,6 +1109,30 @@ int main(int argc, char* argv[]) {
         });
     }
 
+    // ---- Indexers ----
+    std::vector<std::thread> indexers;
+    for (unsigned k = 0; k < K; ++k) {
+        indexers.emplace_back([&, k] {
+            pin(2 + N + opt.mergers + k);
+            ThreadStats st;
+            Batch* b = nullptr;
+            while (index_q->pop(b, st.wait_ns)) {
+                auto t0 = Clock::now();
+                try {
+                    Shard::index_batch(*b);
+                } catch (...) {
+                    fail(std::current_exception(), "indexer");
+                    break;
+                }
+                st.busy_ns += ns_since(t0);
+                ++st.batches;
+                { std::lock_guard<std::mutex> lk(ix_m); b->indexed.store(true, std::memory_order_release); }
+                ix_cv.notify_all();
+            }
+            stats[N + opt.mergers + 2 + k] = st;
+        });
+    }
+
     // ---- Workers ----
     std::vector<std::thread> workers;
     for (unsigned w = 0; w < N; ++w) {
@@ -924,6 +1143,13 @@ int main(int argc, char* argv[]) {
             Batch* b = nullptr;
             while (work_qs[w]->pop(b, st.wait_ns)) {
                 if (ctx.failed.load(std::memory_order_relaxed)) break;
+                if (K > 0 && !b->indexed.load(std::memory_order_acquire)) {
+                    auto t0 = Clock::now();
+                    std::unique_lock<std::mutex> lk(ix_m);
+                    ix_cv.wait(lk, [&] { return b->indexed.load(std::memory_order_acquire) || ctx.failed.load(); });
+                    st.wait_ns += ns_since(t0);
+                    if (!b->indexed.load(std::memory_order_acquire)) break;
+                }
                 if (b->rebalance) {   // every worker has finished the previous batch once all arrive
                     auto t0 = Clock::now();
                     const bool ok = bal.arrive();
@@ -941,7 +1167,10 @@ int main(int argc, char* argv[]) {
                 }
                 // The last worker to finish the batch passes it on. acq_rel: the other
                 // workers' writes to their ShardOut happen-before the merge.
-                if (b->pending.fetch_sub(1, std::memory_order_acq_rel) == 1) merge_q->push(b, st.wait_ns);
+                if (b->pending.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+                    b->hold.reset();   // every worker has decoded the input: lend its memory back
+                    merge_q->push(b, st.wait_ns);
+                }
             }
             shard.finish();
             stats[1 + w] = st;
@@ -956,41 +1185,43 @@ int main(int argc, char* argv[]) {
     {
         ThreadStats st;
         try {
-            PcapInput in(files, opt.zstd_threads, opt.zstd_buffer_mb << 20);
+            input = std::make_unique<PcapInput>(files, opt.zstd_threads, opt.zstd_buffer_mb << 20, opt.io);
+            PcapInput& in = *input;
             zthreads = in.decomp_threads();
             PcapInput::FileInfo fi;
-            std::vector<char> carry;
             uint64_t next_seq = 0;
             bool stop = false;
             while (!stop && !ctx.failed.load(std::memory_order_relaxed) && in.next_file(fi)) {
-                carry.clear();
-                bool eof = false;
-                while (!eof) {
+                for (;;) {
                     Batch* b = nullptr;
                     if (!free_q->pop(b, st.wait_ns)) { stop = true; break; }
                     auto t0 = Clock::now();
-                    uint64_t packets = 0;
-                    size_t len = 0;
-                    fill_batch(in, b->raw, carry, opt.batch_bytes, packets, eof, len);
-                    b->len = len;
-                    b->n_packets = packets;
-                    b->nsec = fi.nsec;
-                    total_packets += packets;
+                    BatchInput bi;
+                    const bool got = in.next_batch(bi, b->raw, opt.batch_bytes);
                     st.busy_ns += ns_since(t0);
-                    if (len == 0) { free_q->push(b, st.wait_ns); break; }
+                    if (!got) { free_q->push(b, st.wait_ns); break; }
+                    b->data = bi.data;
+                    b->len = bi.len;
+                    b->hold = std::move(bi.hold);
+                    b->n_packets = bi.packets;
+                    b->nsec = fi.nsec;
+                    total_packets += bi.packets;
                     b->seq = next_seq++;
                     b->pending.store(N, std::memory_order_relaxed);
                     b->rebalance = N > 1 && opt.rebalance_batches > 0 && b->seq > 0 &&
                                    b->seq % opt.rebalance_batches == 0;
+                    b->ix_ok = false;
+                    b->indexed.store(false, std::memory_order_relaxed);
                     ++st.batches;
+                    if (K > 0 && !index_q->push(b, st.wait_ns)) { stop = true; break; }
                     for (auto& q : work_qs)
                         if (!q->push(b, st.wait_ns)) { stop = true; break; }
                     if (stop) break;
                 }
-                if (eof && !carry.empty()) {
+                if (!stop && in.truncated_bytes()) {
                     ++truncated_files;
                     std::cerr << "Warning: " << fi.path << " ends in the middle of a pcap record; dropped the last "
-                              << carry.size() << " bytes (truncated capture?)\n";
+                              << in.truncated_bytes() << " bytes (truncated capture?)\n";
                 }
             }
             input_bytes = in.bytes_out();
@@ -1000,12 +1231,16 @@ int main(int argc, char* argv[]) {
         stats[0] = st;
     }
 
+    index_q->close();
     for (auto& q : work_qs) q->close();
     for (auto& t : workers) t.join();
+    for (auto& t : indexers) t.join();
     merge_q->close();
     for (auto& t : mergers) t.join();
     done_q->close();
     writer.join();
+    for (auto& b : pool) b->hold.reset();   // batches left over after a failure
+    input.reset();
     std::fclose(trd_out);
     std::fclose(prl_out);
 
@@ -1052,5 +1287,6 @@ int main(int argc, char* argv[]) {
     for (unsigned w = 0; w < N; ++w) { std::snprintf(name, sizeof(name), "worker%u", w); row(name, stats[1 + w]); }
     for (unsigned mi = 0; mi < opt.mergers; ++mi) { std::snprintf(name, sizeof(name), "merger%u", mi); row(name, stats[1 + N + mi]); }
     row("writer", stats[N + opt.mergers + 1]);
+    for (unsigned k = 0; k < K; ++k) { std::snprintf(name, sizeof(name), "indexer%u", k); row(name, stats[N + opt.mergers + 2 + k]); }
     return 0;
 }

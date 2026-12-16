@@ -20,6 +20,15 @@ CME (MDP 3.0):
   * another SBE schema in the same packet (counted, not decoded), a DHCP packet (ignored),
     a missing packet on one channel, two channels
   * symbol filter by name and by SecurityID
+Both, input paths (PcapInput): .pcap.zst input (zero-copy batches, the copying fallbacks)
+and --io mmap / read. The .zst files are padded with about 9 MB of non-UDP filler records,
+so records straddle the decompressor's 4 MiB chunks and get joined up by the reader, plus
+one 100 KB record, longer than the join headroom, which switches the file to copying. The
+same bytes are also written as seekable .zst (several frames plus a seek table, as
+make_seekable writes them), with frames ending on record boundaries (the loaders find the
+records) and frames cut anywhere (the reader finds them). NASDAQ also runs with no indexer
+threads and with one. The .zst checks need the zstd command (or the zstandard Python
+module); without it they skip.
 
 Usage (from the repo root, after building both parsers):
   python server/tests/test_cme_nasdaq_parsers.py
@@ -28,6 +37,7 @@ Exit code 0 = all passed.
 """
 import argparse
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -256,6 +266,79 @@ CME_TRD = "Packet Capture Time,Send Time,Message ID,Raw Timestamp,Tick Type,Symb
 CME_PRL = "Packet Capture Time,Send Time,Message ID,Raw Timestamp,Tick Type,Symbol,Price,Size,Record Type,Flag,ASK,Security ID,Price Level,Num Orders,Book,Rpt Seq"
 
 
+# ---- .zst inputs --------------------------------------------------------------------------------
+def padded_raw(src):
+    """src (a classic pcap) with non-UDP filler records (ARP, which both parsers skip) after
+    every record: about 9 MB in all, in odd sizes, so records straddle the decompressor's 4 MiB
+    chunks, plus one 100 KB record."""
+    data = Path(src).read_bytes()
+    recs, off = [], 24
+    while off + 16 <= len(data):
+        n = struct.unpack_from("<I", data, off + 8)[0]
+        recs.append(data[off:off + 16 + n])
+        off += 16 + n
+    per_gap = max(1, (9 << 20) // (1013 * len(recs)))
+    out = [data[:24]]
+    for i, r in enumerate(recs):
+        out.append(r)
+        ts = r[:8]
+        sizes = [1013 + (k * 37) % 400 for k in range(per_gap)] + ([100000] if i == 2 else [])
+        for size in sizes:
+            fr = b"\xff" * 6 + bytes(6) + b"\x08\x06" + bytes(size - 14)
+            out.append(ts + struct.pack("<II", size, size) + fr)
+    return b"".join(out)
+
+
+def zst(raw):
+    """raw as one zstd frame; None if neither the zstandard module nor the zstd command exists."""
+    try:
+        import zstandard
+        return zstandard.ZstdCompressor(level=1).compress(raw)
+    except ImportError:
+        pass
+    z = shutil.which("zstd")
+    if not z:
+        return None
+    r = subprocess.run([z, "-q", "-c", "-1"], input=raw, capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def padded_zst(src, dst):
+    """padded_raw(src) as a .pcap.zst file. False if zstd isn't available."""
+    z = zst(padded_raw(src))
+    if z is None:
+        return False
+    Path(dst).write_bytes(z)
+    return True
+
+
+def padded_seekable(src, dst, frame_bytes, aligned):
+    """padded_raw(src) as a seekable .zst: frames of about frame_bytes, ending on pcap record
+    boundaries if aligned (as make_seekable cuts them) or anywhere, then the seek table."""
+    raw = padded_raw(src)
+    cuts, start, rec = [], 0, 24
+    while start < len(raw):
+        end = min(start + frame_bytes, len(raw))
+        if aligned and end < len(raw):
+            while rec + 16 <= end and rec + 16 + struct.unpack_from("<I", raw, rec + 8)[0] <= end:
+                rec += 16 + struct.unpack_from("<I", raw, rec + 8)[0]
+            if start < rec < end:
+                end = rec
+        cuts.append((start, end))
+        start = end
+    out, table = [], []
+    for a, b in cuts:
+        z = zst(raw[a:b])
+        if z is None:
+            return False
+        out.append(z)
+        table.append(struct.pack("<II", len(z), b - a))
+    body = b"".join(table) + struct.pack("<IBI", len(cuts), 0, 0x8F92EAB1)
+    out.append(struct.pack("<II", 0x184D2A5E, len(body)) + body)
+    Path(dst).write_bytes(b"".join(out))
+    return True
+
+
 def run(exe, args, workdir, expect_trd, expect_prl, summary):
     prefix = str(workdir / "out")
     r = subprocess.run([str(exe), *args[:1], prefix, *args[1:]], capture_output=True, text=True)
@@ -315,6 +398,29 @@ def main():
                           header_t + [r for s, r in trd if s in keep], header_p + [r for s, r in prl if s in keep], []))
             check("nasdaq single file + mergers 1", run(a.nasdaq, [str(d / "itch_1.pcap"), "ALL", "--mergers", "1", "--threads", "3"], d,
                   header_t + [r for _, r in trd], header_p + [r for _, r in prl[:10]], []))
+            all_rows = (header_t + [r for _, r in trd], header_p + [r for _, r in prl])
+            for v in [["--io", "mmap"], ["--io", "mmap", "--threads", "3", "--batch-bytes", "64", "--rebalance-batches", "1"],
+                      ["--io", "read", "--threads", "2"]]:
+                check(f"nasdaq ALL {' '.join(v)}", run(a.nasdaq, ["@" + str(d / "itch.lst"), "ALL", *v], d, *all_rows, summary))
+            if padded_zst(d / "itch_1.pcap", d / "itch_1.pcap.zst") and padded_zst(d / "itch_2.pcap", d / "itch_2.pcap.zst"):
+                (d / "itch_zst.lst").write_text(f"{d / 'itch_1.pcap.zst'}\n{d / 'itch_2.pcap.zst'}\n")
+                for v in [[], ["--threads", "4", "--batch-bytes", "4096", "--rebalance-batches", "1"], ["--zstd-threads", "1", "--pool", "3"],
+                          ["--io", "read"], ["--zstd-threads", "0"]]:
+                    check(f"nasdaq .zst padded {' '.join(v) or '(defaults)'}",
+                          run(a.nasdaq, ["@" + str(d / "itch_zst.lst"), "ALL", *v], d, *all_rows, []))
+                for name, fb, al, v in [("aligned 6 MB", 6 << 20, True, []),
+                                        ("aligned 1 MB", 1 << 20, True, ["--threads", "4", "--batch-bytes", "4096", "--rebalance-batches", "1", "--zstd-threads", "3"]),
+                                        ("unaligned 700 KB", 700000, False, ["--zstd-threads", "8", "--indexers", "1"]),
+                                        ("unaligned 700 KB", 700000, False, ["--batch-bytes", "64", "--zstd-threads", "2", "--indexers", "0"])]:
+                    for k in (1, 2):
+                        padded_seekable(d / f"itch_{k}.pcap", d / f"itch_{k}s.pcap.zst", fb, al)
+                    (d / "itch_seek.lst").write_text(f"{d / 'itch_1s.pcap.zst'}\n{d / 'itch_2s.pcap.zst'}\n")
+                    check(f"nasdaq seekable .zst {name} {' '.join(v) or '(defaults)'}",
+                          run(a.nasdaq, ["@" + str(d / "itch_seek.lst"), "ALL", *v], d, *all_rows, []))
+            else:
+                print("SKIP nasdaq .zst: no zstd command or zstandard module")
+            for v in [["--indexers", "0"], ["--indexers", "1", "--threads", "5", "--batch-bytes", "64"], ["--indexers", "6", "--threads", "2"]]:
+                check(f"nasdaq ALL {' '.join(v)}", run(a.nasdaq, ["@" + str(d / "itch.lst"), "ALL", *v], d, *all_rows, summary))
         else:
             print(f"SKIP nasdaq: {a.nasdaq} not built")
 
@@ -337,6 +443,22 @@ def main():
             check("cme symbols by name and SecurityID",
                   run(a.cme, [cap, str(d / "cme_syms.txt"), "--threads", "2"], d,
                       [CME_TRD] + [r for i, r in trd if i in (2002, 3003)], [CME_PRL] + [r for i, r in prl if i in (2002, 3003)], []))
+            all_rows = ([CME_TRD] + [r for _, r in trd], [CME_PRL] + [r for _, r in prl])
+            for v in [["--io", "mmap"], ["--io", "mmap", "--threads", "4", "--batch-bytes", "64"], ["--io", "read", "--threads", "3"]]:
+                check(f"cme ALL {' '.join(v)}", run(a.cme, [cap, "ALL", *v], d, *all_rows, summary))
+            if padded_zst(d / "cme.pcap", d / "cme.pcap.zst"):
+                for v in [[], ["--threads", "4", "--batch-bytes", "4096"], ["--threads", "3", "--batch-bytes", "64", "--pool", "4"],
+                          ["--io", "read"], ["--zstd-threads", "0"]]:
+                    check(f"cme .zst padded {' '.join(v) or '(defaults)'}",
+                          run(a.cme, [str(d / "cme.pcap.zst"), "ALL", *v], d, *all_rows, []))
+                for name, fb, al, v in [("aligned 6 MB", 6 << 20, True, []),
+                                        ("aligned 1 MB", 1 << 20, True, ["--threads", "4", "--batch-bytes", "4096", "--zstd-threads", "3"]),
+                                        ("unaligned 700 KB", 700000, False, ["--batch-bytes", "64", "--zstd-threads", "8"])]:
+                    padded_seekable(d / "cme.pcap", d / "cme_s.pcap.zst", fb, al)
+                    check(f"cme seekable .zst {name} {' '.join(v) or '(defaults)'}",
+                          run(a.cme, [str(d / "cme_s.pcap.zst"), "ALL", *v], d, *all_rows, []))
+            else:
+                print("SKIP cme .zst: no zstd command or zstandard module")
         else:
             print(f"SKIP cme: {a.cme} not built")
 

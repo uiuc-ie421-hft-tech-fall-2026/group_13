@@ -6,6 +6,8 @@
 #   mt        -O2 build (default)
 #   mt-native -O3 -march=native -flto: build it ON the box that runs it
 #   tsan      ThreadSanitizer build (Linux only; MinGW has no TSan)
+#   seekable  make_seekable: rewrites a capture as a seekable .pcap.zst, which the parser
+#             decompresses on several threads (needs libzstd; see ../../common/make_seekable.cpp)
 #
 # .pcap.zst input needs libzstd (MSYS2: mingw-w64-ucrt-x86_64-zstd; Debian/Ubuntu: libzstd-dev).
 # It is detected automatically; ZSTD=0 builds without it (plain .pcap input only).
@@ -40,13 +42,15 @@ endif
 SRC    := cme_parser_mt.cpp
 MT     := cme_parser_mt$(EXT)
 NATIVE := cme_parser_mt_native$(EXT)
+SEEK   := make_seekable$(EXT)
 TSAN   := cme_parser_mt_tsan$(EXT)
 
-.PHONY: all mt mt-native tsan clean
+.PHONY: all mt mt-native tsan seekable clean
 all: mt
 mt: $(MT)
 mt-native: $(NATIVE)
 tsan: $(TSAN)
+seekable: $(SEEK)
 
 $(MT): $(SRC) $(COMMON)
 	$(CXX) $(STD) $(WARN) -O2 -pthread $(ZFLAGS) $(SRC) $(ZLIBS) $(SYS_LIBS) -o $@
@@ -57,5 +61,8 @@ $(NATIVE): $(SRC) $(COMMON)
 $(TSAN): $(SRC) $(COMMON)
 	$(CXX) $(STD) $(WARN) -O1 -g -fsanitize=thread -pthread $(ZFLAGS) $(SRC) $(ZLIBS) -o $@
 
+$(SEEK): ../../common/make_seekable.cpp
+	$(CXX) $(STD) $(WARN) -O2 -pthread ../../common/make_seekable.cpp $(ZSTD_LIB) -o $@
+
 clean:
-	-$(RM_F) $(MT) $(NATIVE) $(TSAN)
+	-$(RM_F) $(MT) $(NATIVE) $(TSAN) $(SEEK)
