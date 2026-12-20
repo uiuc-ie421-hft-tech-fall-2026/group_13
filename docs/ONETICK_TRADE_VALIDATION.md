@@ -1,16 +1,20 @@
 # Validate IEX AAPL trades against the parser CSV
 
-The default validator queries native OneTick. The SQLite result below is the interim benchmark for the licensed acceptance run. [Native OneTick validation command](#repeat-on-licensed-onetick)
+The validator checks that trades read back from the database match the original parsed file. It queries native OneTick by default. Until the course license is available, `--lite-db` runs the same comparison against OneTick-lite, the project's SQLite store. [Native OneTick validation command](#repeat-on-licensed-onetick)
 
 ## Week 4 result on OneTick-lite
 
-The validator reopened the SQLite database loaded with the full November 3, 2026 AAPL trade and price-level files. For **10:00–10:15 ET (15:00–15:15 UTC)** it matched all **1,745 trades**, with zero rows unique to either side. Both sources total **82,746 shares** at a VWAP of **$332.660354**. [Saved overlay plot](iex_aapl_20261103_trade_validation.png) · [Saved JSON results](iex_aapl_20261103_trade_validation.json)
+After the full November 3, 2026 AAPL load, the validator matched all **1,745 trades** from **10:00–10:15 EST (15:00–15:15 UTC)**. Each match required the same capture timestamp in nanoseconds, size in shares, and price in USD per share. Repeated rows counted individually. Both sources totaled **82,746 shares** at a volume-weighted average price of **$332.660354 per share**. [JSON results](iex_aapl_20261103_trade_validation.json)
 
-The SQLite comparison matches packet capture time in nanoseconds, size in shares, and price in dollars. Repeated rows count individually. The plot uses Eastern time on the horizontal axis and overlays source and database trade prices. Both series use the same capture clock. This capture is about 37 seconds ahead of IEX's event clock, so compare timestamps on the same clock. [Reference numbers and timing](../server/dataloaders/REFERENCE_NUMBERS.md)
+![IEX AAPL trade prices in USD per share from 10:00 to 10:15 EST (UTC−05:00). The SQLite open circles overlap the parsed CSV points. All 1,745 trades matched.](iex_aapl_20261103_trade_validation.png)
+
+*IEX AAPL trade validation, November 3, 2026. Filled points show prices from the parsed CSV and open circles show prices read back from OneTick-lite. The series use packet capture time displayed in Eastern Standard Time (UTC−05:00). The match count also checks trade size.*
+
+Use the same timestamp column on both sides of the comparison. In these files, the capture clock runs about 37 seconds ahead of the IEX event clock. [Reference numbers and timing](../server/dataloaders/REFERENCE_NUMBERS.md)
 
 ## Reproduce the SQLite run
 
-Load the full day as described in the query guide. Use the same shell with `IEX_LITE_DB` and `PYTHONPATH` set. The validator uses `pandas`, `pytz`, and `matplotlib`. [Load instructions](ONETICK_QUERY_EXAMPLES.md#load-the-data-into-onetick-lite)
+Load the full day using the query guide. From the repository root, run the command below in the same shell, with `IEX_LITE_DB` and `PYTHONPATH` still set. Use a Python environment with `pandas`, `pytz`, and `matplotlib`. [Load instructions](ONETICK_QUERY_EXAMPLES.md#load-the-data-into-onetick-lite)
 
 ```sh
 python3 server/src/validate_iex_trades.py \
@@ -20,9 +24,9 @@ python3 server/src/validate_iex_trades.py \
   --results docs/iex_aapl_20261103_trade_validation.json
 ```
 
-The script includes the start and excludes the end. `--results` writes the selected clock, bounds, compared fields, counts, and totals to JSON alongside the plot. Exit status `0` means all rows matched. Status `1` means the comparison found mismatches or both sources were empty.
+The window includes `10:00` and ends just before `10:15` Eastern time. `--output` saves the figure as a 300 dpi PNG and `--results` saves a JSON summary of the window, clock, fields, counts, and totals. Exit status `0` means all rows matched. Status `1` means the comparison found mismatches or both sources were empty.
 
-For a five-minute smoke test, `--lite-prl` loads the two small CSVs into an in-memory store in the same process. Expect **576 matches** and zero unmatched rows.
+For a quick five-minute check, `--lite-prl` loads the two bundled sample CSVs into a temporary in-memory store. Expect **576 matches** and zero unmatched rows.
 
 ```sh
 data=server/dataloaders/example_data/iex_20261103
