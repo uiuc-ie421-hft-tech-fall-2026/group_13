@@ -41,7 +41,7 @@ def main():
         path = data/name
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             parser.error(f"Missing or different original input: {path}")
-    with TemporaryDirectory() as tmp:
+    with TemporaryDirectory(dir=ROOT) as tmp:
         replay = Path(tmp)/"W3D"
         results = Path(tmp)/"results"
         subprocess.run([sys.executable, str(w3/"W3D_AAPL.py"),
