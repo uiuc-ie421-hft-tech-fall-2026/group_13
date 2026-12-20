@@ -108,6 +108,7 @@ sources present.
 
 ## Credits
 
-**Group 13** — **Asher Stewart** (`ast3wart`), **Evan** (`EvanCarl`), **Will**,
-and **Xinning**. Built on the Fall 2024 IE421 `group_02` project. Course: IE421 /
-FIN556 High-Frequency Trading, University of Illinois.
+**Group 13** — **Asher Stewart** (`ast3wart`), **Evan** (`EvanCarl`), **Will**
+(`landewill`), and **Xinning** (`Humphrey-007`). Built on the Fall 2024 IE421
+`group_02` project. Course: IE421 / FIN556 High-Frequency Trading, University of
+Illinois.
