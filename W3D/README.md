@@ -37,7 +37,7 @@ The audit processes the entire PRL file with the same OrderBook class used by th
 
 ## Files and reproduction
 
-The baseline directory contains fills.csv, orders.csv, inventory_pnl.csv and summary.json. order_book_checks.json records the full-file audit counts. order_book_anomalies.csv identifies affected source rows. comparison.json records input hashes, configuration and replay counts. The optional profit-target experiment and same-day restarts are reported in PnL_Comparison.md.
+The baseline directory contains fills.csv, orders.csv, inventory_pnl.csv and summary.json. See [validation summary](order_book_validation_summary.csv) for check counts and [audit details](order_book_checks.json) for scope. A header-only anomaly log means no exceptions were found. order_book_anomalies.csv identifies affected source rows. comparison.json records input hashes, configuration and replay counts. The optional profit-target experiment and same-day restarts are reported in PnL_Comparison.md.
 
 Run with Python 3.10 or later and the original trade and PRL CSVs. Choose a new output path.
 

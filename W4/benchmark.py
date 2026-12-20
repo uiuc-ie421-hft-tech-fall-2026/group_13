@@ -1,4 +1,5 @@
 """Run from the repository root with Python 3.10+ and the parsed CSV directory."""
+import argparse
 import csv, sys, json, platform, hashlib
 from bisect import bisect_right
 from collections import Counter, deque
@@ -12,9 +13,15 @@ import run
 from order_book import OrderBook
 from config import Config
 
-OUT = ROOT / "W4/results"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("data", type=Path)
+parser.add_argument("--out", type=Path, default=ROOT/"W4/results")
+args = parser.parse_args()
+if not __debug__:
+    parser.error("Run with assertions enabled")
+OUT = args.out
 OUT.mkdir(exist_ok=True)
-data = Path(sys.argv[1])
+data = args.data
 files = [data / f"20261103_{k}.csv" for k in ("trd", "prl")]
 start, end = run.TRADE_START, run.END
 horizons = (100, 1000, 5000)

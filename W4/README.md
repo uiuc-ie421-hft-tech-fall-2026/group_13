@@ -2,6 +2,12 @@
 
 The five-level strategy lost **$28.674 net** on 17 simulated fills. It stayed within the 100-share cap and ended flat. All five replays matched the 17 archived W3D fills field by field. The loss limit stopped new quotes at 10:08:35.381 ET, so the one-hour replay contains fewer than nine minutes of active trading.
 
+## Replay and order-book validation
+
+**PASS.** The replay reached 11:00 ET with zero open orders. A separate full-file audit applied all 75,546 PRL rows and compared both price-to-size maps against a second reconstruction after every row. Both used the same source feed. There was no external reference book.
+
+The 16,029 partial rows (Flag 0) updated the book without triggering a crossing check. Of 59,517 completed updates (Flag 1), 57,301 had both sides present. No completed two-sided book was locked or crossed. Price-level, best-price and depth mismatches were all zero. No batch was left open. See the [check table](../W3D/order_book_validation_summary.csv) and [audit method](../W3D/order_book_checks.json).
+
 ## Baseline results
 
 | Measure | Observed |
@@ -16,10 +22,12 @@ The five-level strategy lost **$28.674 net** on 17 simulated fills. It stayed wi
 | Lowest / highest inventory | −67 / +38 shares |
 | Maximum absolute inventory | 67 shares |
 | Inventory at 10:59:30 / 11:00 ET | 0 / 0 shares |
-| Time flat / short / long | See [time by inventory](results/inventory.csv) |
+| Time flat / short / long | 90.28% / 8.51% / 1.21% ([details](results/inventory.csv)) |
 | Mean FIFO holding time per closed share | 54.891 s |
 
 Inventory was zero for 90.28% of the hour, including the period after liquidation. At the halt the strategy was short 67 shares. With a 30-cent spread, the risk check used the recent trade and measured −$31.177 against the −$25 threshold after one second of confirmation. Mid-marked net P&L then was −$21.797. The last flatten fill arrived at 10:08:39.094 ET. Confirmation and separate flatten executions allow losses beyond the threshold. See the [original run summary](../W3D/baseline/summary.json).
+
+**Risk convention.** Week 1 describes a mid-marked loss trigger. To reproduce W3, this benchmark retains its one-second breach confirmation and uses a trade no more than 30 seconds old when the spread exceeds five ticks or the book is invalid, falling back to the latest valid midpoint. Reported P&L remains mid-marked. This choice can change the halt time and resulting fills.
 
 ## What happened after passive fills?
 
@@ -61,7 +69,7 @@ Each trial reloads both files in one Python process. Combined times are measured
 From the repository root, pass the directory containing 20261103_trd.csv and 20261103_prl.csv. Use Python 3.10+ with assertions enabled. No third-party dependencies are required.
 
 ~~~powershell
-python W4/benchmark.py "D:\UIUC\IE 421\W3\data"
+python W4/benchmark.py "data"
 ~~~
 
 The [script](benchmark.py) uses the [W3D harness](../W3D/backtester/run.py) and [Week 1 specification](../strategystudio/Week1StrategySpec.md). It processes 32,198 PRL updates and 18,386 trade prints including pre-window book construction. Trading starts at 10:00 ET, scheduled shutdown is 10:59:30 and replay ends at 11:00. Orders fill at their limits when a print reaches or passes the limit, capped by print volume and remaining size. Costs are $0.001/share. The simulation assumes zero cancel latency and does not model queue position.

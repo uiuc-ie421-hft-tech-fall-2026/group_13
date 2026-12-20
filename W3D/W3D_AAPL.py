@@ -258,6 +258,17 @@ def audit_book(prl_path, OrderBook, out):
         "counts": dict(counts),
     }
     write_json(out / "order_book_checks.json", result)
+    checks = dict(expected, applied_rows=counts["source_rows"],
+                  flag_1_rows=expected["complete_updates"])
+    checks.update({key: 0 for key in required_zero})
+    with (out / "order_book_validation_summary.csv").open("w", newline="", encoding="utf-8") as fp:
+        writer = csv.writer(fp)
+        writer.writerow(["check", "observed", "expected", "status"])
+        for key, target in checks.items():
+            observed = counts.get(key, 0)
+            writer.writerow([key, observed, target, "PASS" if observed == target else "FAIL"])
+        writer.writerow(["two_sided_complete_updates", counts["two_sided_complete_updates"], "", "INFO"])
+        writer.writerow(["overall", "", "", result["status"]])
     with (out / "order_book_anomalies.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=["line", "kind", "detail"])
         writer.writeheader()
@@ -406,7 +417,7 @@ def main():
     lines.extend([
         "", "## Files and reproduction", "",
         "The baseline directory contains fills.csv, orders.csv, inventory_pnl.csv and summary.json. "
-        "order_book_checks.json records the full-file audit counts. order_book_anomalies.csv identifies "
+        "See [validation summary](order_book_validation_summary.csv) for check counts and [audit details](order_book_checks.json) for scope. A header-only anomaly log means no exceptions were found. order_book_anomalies.csv identifies "
         "affected source rows. comparison.json records input hashes, configuration and replay counts. "
         "The optional profit-target experiment and same-day restarts are reported in PnL_Comparison.md.",
         "", "Run with Python 3.10 or later and the original trade and PRL CSVs. Choose a new output path.", "",
