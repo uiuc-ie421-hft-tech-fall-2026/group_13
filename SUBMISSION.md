@@ -13,7 +13,7 @@ On November 3, 2026, the five-level strategy recorded 17 simulated fills, lost $
 | Did the replay finish and liquidate? | [Replay checks](W3D/comparison.json), [orders](W3D/baseline/orders.csv), [fills](W3D/baseline/fills.csv), [inventory and P&L](W3D/baseline/inventory_pnl.csv) |
 | Did the book agree with the PRL stream? | [Audit](W3D/order_book_checks.json), [exceptions](W3D/order_book_anomalies.csv). The exceptions file has only a header when all checks pass. |
 | How sensitive were results to the quoting rule and depth? | [Six configurations](W4/results/metrics.csv), [signed markouts](W4/results/markouts.csv), [five timing trials](W4/results/timings.csv) |
-| What changed with a profit exit? | [Supplementary same-day experiments](W3D/PnL_Comparison.md) |
+| What changed with a profit exit? | [Profit-Target Strategy Comparison](W4/README.md#profit-target-strategy-comparison) · [Run details](W3D/PnL_Comparison.md) |
 
 ## Reproduce and verify
 

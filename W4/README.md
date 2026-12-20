@@ -52,9 +52,36 @@ The negative averages indicate unfavorable prices relative to subsequent midpoin
 | Same, N=3 | −27.562 | 12 | 18.33% | 44 |
 | Same, N=10 | −28.674 | 17 | 17.28% | 67 |
 
-Symmetric quoting lost $2.244 less than the baseline but reached the inventory cap. Adding inventory skew to five-level imbalance left net P&L unchanged. Among the four depth settings, N=3 had the smallest peak position. All six runs ended flat. The fixed benchmark remains N=5. The separate W3 profit-target experiment changes the exit rule and is excluded.
+Symmetric quoting lost $2.244 less than the baseline but reached the inventory cap. Adding inventory skew to five-level imbalance left net P&L unchanged. Among the four depth settings, N=3 had the smallest peak position. All six runs ended flat. The fixed benchmark remains N=5.
 
 Across 12,408 complete two-sided in-session updates with five levels on each side, mean distance from best to fifth was 131.18 cents on bids and 99.68 cents on asks. Medians were 122 and 66 cents. These are update-weighted distances, not bid-ask spreads.
+
+## Profit-Target Strategy Comparison
+
+With the same 10:00 ET start, adding a $5 profit target changed net P&L from **−$28.674 to +$9.874**, a **$38.548** improvement in this replay. Both runs used five-level imbalance, inventory skew, the same loss limit and the same execution and fee assumptions. The target strategy stopped quoting earlier and reached a peak position of 18 shares versus 67 for the baseline.
+
+| Strategy and start (ET) | Exit trigger | Gross USD | Fees USD | Net USD | Fills | Peak absolute shares |
+|---|---|---:|---:|---:|---:|---:|
+| Baseline, 10:00 | Loss limit | -28.390 | 0.284 | **-28.674** | 17 | 67 |
+| **$5 target, 10:00** | Target | +9.910 | 0.036 | **+9.874** | 4 | 18 |
+| $5 target, 10:20 | Loss limit | -43.730 | 0.274 | **-44.004** | 18 | 82 |
+| $5 target, 10:30 | Target | +5.580 | 0.080 | **+5.500** | 7 | 17 |
+
+### Why a $5 target produced $9.874
+
+The strategy checks what it would earn after closing the position at the opposite best quote and paying all trading costs. Once that estimate reaches $5, it cancels regular quotes, requests liquidation and stops quoting for the session. The trigger sets no ceiling on the final profit.
+
+At 10:03:12.888 ET the strategy was short 18 shares and estimated a net liquidation profit of $10.404. It had sold all 18 shares at $332.76 in two fills. It then bought back 13 at $332.19 and 5 at $332.26, returning to zero inventory at 10:03:15.053 ET. The [four simulated fills](../W3D/profit_target/fills.csv) give the following result.
+
+- Gross profit = 13 × ($332.76 − $332.19) + 5 × ($332.76 − $332.26) = $9.910.
+- Trading costs = 36 shares × $0.001 = $0.036.
+- Net profit = $9.910 − $0.036 = **$9.874**, or $0.530 below the trigger estimate.
+
+### Sensitivity to start time
+
+All four runs ended flat. The [10:20 restart](../W3D/restart_10_20/summary.json) hit the loss limit and lost $44.004. The [10:30 restart](../W3D/restart_10_30/summary.json) reached the target and earned $5.500. These same-day windows overlap and have different lengths. Only the two 10:00 runs isolate the exit-rule change. The later starts show how much the outcome varied within one day. More trading days would be needed to assess whether the improvement persists.
+
+[Exit logic](../W3D/profit_target_extension.py) · [Run settings and trigger times](../W3D/comparison.json) · [Baseline fills](../W3D/baseline/fills.csv)
 
 ## Runtime and reproduction
 
