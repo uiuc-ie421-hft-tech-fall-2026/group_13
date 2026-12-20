@@ -59,7 +59,8 @@ python3 market.pyz run --timeline 20250430 --tickers AAPL --venue NASDAQ \
 **Custom strategies:** supply a Python file defining
 `STRATEGIES = [(name, EngineClass), ...]` (or a single `STRATEGY = EngineClass`);
 the easiest path is subclassing the shipped `engine.Engine`. See
-`onetick_pipeline/STRATEGY_GUIDE.md` and `onetick_pipeline/example_strategy.py`.
+[`onetick_pipeline/STRATEGY_GUIDE.md`](onetick_pipeline/STRATEGY_GUIDE.md) and
+[`onetick_pipeline/example_strategy.py`](onetick_pipeline/example_strategy.py).
 
 **Querying the persistent DB** (read-only, from the VM; `newgrp onetick` first):
 
