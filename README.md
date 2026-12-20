@@ -1,4 +1,4 @@
-# IE421 / FIN556 HFT — Group 02: OneTick & Strategy Studio Integration
+# IE421 / FIN556 HFT — Group 13: OneTick & Strategy Studio Integration
 
 An end-to-end high-frequency market-data pipeline: parse exchange PCAP captures,
 load them into a licensed **OneTick** historical database, verify the load is
@@ -8,8 +8,8 @@ driven from a single command.
 > **Fork note.** This repository is forked from the Fall 2024 IE421 `group_02`
 > project (upstream: `gitlab.engr.illinois.edu/.../group_02_project`). Their
 > Strategy Studio server scaffolding and parser exploration remain as a
-> foundation; everything described below under "What this group built" is our
-> group's work (primary authors: Asher Stewart and Evan, git `EvanCarl`).
+> foundation; everything described below under "What this group built" is
+> **Group 13's** work (see Credits).
 
 ---
 
@@ -108,6 +108,6 @@ sources present.
 
 ## Credits
 
-Group 02: **Asher Stewart** (`ast3wart`), **Evan** (`EvanCarl`). Built on the
-Fall 2024 IE421 `group_02` project. Course: IE421 / FIN556 High-Frequency
-Trading, University of Illinois.
+**Group 13** — **Asher Stewart** (`ast3wart`), **Evan** (`EvanCarl`), **Will**,
+and **Xinning**. Built on the Fall 2024 IE421 `group_02` project. Course: IE421 /
+FIN556 High-Frequency Trading, University of Illinois.
