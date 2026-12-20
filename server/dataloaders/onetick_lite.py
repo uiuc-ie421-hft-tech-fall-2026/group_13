@@ -32,6 +32,7 @@ import gzip
 import os
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 
 
 def _open_csv(path: str):
@@ -72,6 +73,12 @@ def connect(path: str = ":memory:") -> sqlite3.Connection:
         """
     )
     return con
+
+
+def connect_read_only(path: str | os.PathLike[str]) -> sqlite3.Connection:
+    """Open a previously loaded store without creating or modifying it."""
+    uri = Path(path).resolve().as_uri()
+    return sqlite3.connect(f"{uri}?mode=ro", uri=True)
 
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
@@ -129,7 +136,7 @@ def ingest(con: sqlite3.Connection, trd_csv: str, prl_csv: str) -> tuple[int, in
 
 def query_trades(con: sqlite3.Connection, symbol: str, start, end) -> list[dict]:
     """Trades (T) in [start, end], oldest first -- Will's example query #1
-    (OneTick: TRD tick type for IEX::<symbol>)."""
+    (OneTick: T tick type for the repository's IEX::<symbol> load)."""
     rows = con.execute(
         "SELECT pct, price, size FROM trd "
         "WHERE symbol = ? AND pct BETWEEN ? AND ? ORDER BY pct, mid",
