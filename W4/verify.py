@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+from uuid import uuid4
+import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,7 +42,9 @@ def main():
         path = data/name
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             parser.error(f"Missing or different original input: {path}")
-    with TemporaryDirectory(dir=ROOT) as tmp:
+    tmp = ROOT / ("verify_" + uuid4().hex)
+    tmp.mkdir()
+    try:
         replay = Path(tmp)/"W3D"
         results = Path(tmp)/"results"
         subprocess.run([sys.executable, str(w3/"W3D_AAPL.py"),
@@ -62,6 +65,8 @@ def main():
             raise ValueError("Expected five positive runtimes")
         print("PASS: six benchmark configurations and all deterministic CSV results.")
         print("Current median load + replay (seconds):", round(sorted(times)[2], 4))
+    finally:
+        shutil.rmtree(tmp)
 
 
 if __name__ == "__main__":
