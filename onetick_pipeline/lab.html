@@ -1,0 +1,185 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Replay · Strategy lab</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#101518;color:#eff2ec;font:14px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1300px;margin:auto;padding:20px 3%}header,.flex{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding-bottom:18px}b{font-size:17px;letter-spacing:-.4px}small,label,th{color:#aabbbf;font-size:12px;font-weight:500}
+i{color:#ffba6a;font-style:normal}section,form{background:#192125;border:1px solid #303c40;border-radius:12px;padding:18px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:14px}button,input,select{border:1px solid #405054;color:inherit;background:#10171a;padding:8px;border-radius:6px;font:inherit}
+button,select,input[type=range]{cursor:pointer}button:hover,select:hover{border-color:#ffba6a}button.primary{background:#ffc278;color:#281b0b;font-weight:650;border:none}
+button:disabled{opacity:.5}label{display:flex;align-items:center;justify-content:space-between;margin:12px 0}input[type=number]{width:76px;font-size:14px;text-align:right}
+.stats{display:grid;grid-template-columns:1.25fr 1fr .85fr .6fr;gap:6px;margin:18px 0 8px}strong{display:block;font-size:clamp(17px,2vw,29px);font-weight:550;letter-spacing:-.6px}
+.up{color:#72dfb4}.down{color:#ff9287}.base{color:#94b9f8}.test{color:#ffc278}canvas{display:block;width:100%;height:245px}
+#seek{flex:1;min-width:70px;accent-color:#ffc278;padding:0}#clock{font-family:monospace}p{color:#afbec1;font-size:12px;line-height:1.5}
+table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}td,th{padding:9px 7px;border-bottom:1px solid #303b40}td:first-child,th:first-child{text-align:left}
+.lower{margin-top:14px;overflow:auto}#status{font-size:12px;color:#b9c8c8;margin:10px 0 0}#play{width:72px}#run{flex:1}
+@media(max-width:800px){.grid{grid-template-columns:1fr}form{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}form>*:not(label){grid-column:1/-1}label{margin:2px 0}.stats{grid-template-columns:1fr 1fr}}
+#book{font:12px/1.8 monospace;color:#d2dfe0;background:#10181c;padding:8px 10px;border-radius:6px;margin:8px 0;min-height:60px}
+#book span{display:inline-block;margin-right:12px}#chart{cursor:crosshair;height:288px}
+#exit{border-left:3px solid #ffc278}#exit p{font-size:14px;color:#e2eceb}
+input{accent-color:#ffc278}
+</style>
+<main>
+<header><b><i>▶▶</i> &nbsp; REPLAY &nbsp; / &nbsp; Strategy lab</b><small>HISTORICAL SIMULATION &nbsp; · &nbsp; IEX via OneTick</small><select id="day" aria-label="Session"></select></header>
+<div class="grid"><section>
+<div class="flex"><b>Risk P&amp;L <small>USD</small></b><small><input type="checkbox" id="zoom" checked> <label for="zoom" style="display:inline">Fit elapsed time</label></small><small><span class="base">━ Baseline</span> &nbsp; <span class="test">━ Your strategy</span></small></div>
+<div class="stats"><div><small>Your risk P&amp;L</small><strong id="net">—</strong></div><div><small>vs. baseline</small><strong id="edge">—</strong></div><div><small>Shares held</small><strong id="inv">—</strong></div><div><small>Fills</small><strong id="fills">—</strong></div></div>
+<div class="flex"><label><input type="checkbox" id="mid"><span style="color:#d0a5fd">Midpoint overlay</span></label><small><span class="down">━</span> Spread above 5¢ &nbsp; · &nbsp; Hover to inspect</small></div>
+<canvas id="chart" aria-label="Risk P&L with optional midpoint P&L"></canvas><div id="book"></div>
+<div class="flex"><button id="play">Play</button><span id="clock">10:00:00 ET</span><input type="range" id="seek" aria-label="Replay time" min="0" max="3600" value="0" step=".1"><select id="speed" aria-label="Replay speed"><option>1×</option><option>10×</option><option selected>60×</option><option>300×</option></select><button id="end">End</button></div>
+<div id="status" role="status">Waiting for verified sessions…</div>
+<p>The arrow tracks 30 seconds. For wide or invalid quotes, risk uses a trade up to 30 seconds old when available. A loss breach must last 1 second. The target uses estimated exit proceeds after fees, so its line is a guide.</p>
+</section>
+<form id="editor"><div class="flex"><b>Strategy settings</b><button type="reset">Reset</button></div>
+<label>Profit target ($) <input required name="target" type="number" min="0" max="500" value="5"></label>
+<label>Loss limit ($) <input required name="loss" type="number" min="1" max="1000" value="25"></label>
+<label>Quote size (shares) <input required name="size" type="number" min="1" max="500" value="20"></label>
+<label>Inventory cap (shares) <input required name="limit" type="number" min="1" max="1000" value="100"></label>
+<label>Half-spread (¢) <input required name="spread" type="number" min="1" max="10" value="1"></label>
+<label>Max inventory skew (¢) <input required name="skew" type="number" min="0" max="10" value="2"></label>
+<p>Set target to 0 to disable the exit. Skew moves quotes to reduce inventory. Each run starts flat at 10 am ET. The original baseline stays fixed.</p>
+<div class="flex"><button class="primary" id="run">Run day</button><button id="all" type="button">Run week</button></div>
+</form></div>
+<section id="exit" class="lower" hidden></section><section class="lower"><div class="flex"><b>Daily comparison</b><small id="caption">Original $5 strategy · 10–11 am ET</small></div>
+<table><thead><tr><th>Session</th><th>Baseline $</th><th>Strategy $</th><th>Δ net $</th><th>Fills B / S</th><th>Target ET</th><th>Strategy halt ET</th></tr></thead><tbody id="results"></tbody></table>
+<p id="total"></p></section>
+<section class="lower"><b>Strategy fills</b><table><thead><tr><th>Time ET</th><th>Side</th><th>Shares</th><th>Order</th><th>Fill $</th><th>Trade print $</th></tr></thead><tbody id="ledger"></tbody></table></section>
+</main>
+<script>
+const $=id=>document.getElementById(id), form=$('editor'), seek=$('seek'), ctx=$('chart').getContext('2d');
+let sessions={},custom={},active='',series=[],t=0,until=0,playing=false,busy=false,last=0,dirty=false,paramsKey='';
+const money=n=>(n<0?'−':n>0?'+':'')+Math.abs(n).toFixed(3), color=n=>n>0?'up':n<0?'down':'';
+const clock=s=>new Date(36000000+s*1000).toISOString().slice(11,19);
+const date=d=>d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6);
+const point=(a,x)=>{let lo=0,hi=a.length;while(lo<hi){let m=(lo+hi)>>1;if(a[m][0]<=x)lo=m+1;else hi=m}return a[lo-1]||[0,0,0]};
+function table(){
+ let b=0,s=0,n=0,residual=false;
+ $('results').innerHTML=Object.keys(sessions).map(d=>{
+ let row=paramsKey?custom[d]:(custom[d]||sessions[d]);
+ if(!row||row.baseline_net_pnl===undefined)return '<tr><td>'+date(d)+'</td><td colspan="6">Run to compare</td></tr>';
+ let x=+row.baseline_net_pnl,y=+row.profit_target_net_pnl;b+=x;s+=y;n++;residual ||= !!(row.baseline_final_inventory||row.profit_target_final_inventory);
+ return '<tr><td>'+date(d)+'</td><td>'+money(x)+'</td><td>'+money(y)+'</td><td class="'+color(y-x)+'">'+money(y-x)+'</td><td>'+row.baseline_fills+' / '+row.profit_target_fills+'</td><td>'+(row.trigger_et||'—').slice(0,8)+'</td><td>'+(row.profit_target_halt_et||'—').slice(0,8)+'</td></tr>'}).join('');
+ $('total').textContent=n?(n===5?'Week':'Subtotal')+' · '+n+(n===1?' session':' sessions')+'   /   Baseline $'+money(b)+'   /   Strategy $'+money(s)+'   /   Difference $'+money(s-b)+(residual?' · Includes open inventory':''):'';
+}
+let applied={target:5,loss:25},hover=null;
+function spanSeconds(){return $('zoom').checked?Math.min(3600,Math.max(60,Math.ceil(t/60)*60)):3600}
+const quote=n=>n==null?'—':(n/100).toFixed(2);
+const wide=p=>p[4]!=null&&p[5]!=null&&p[5]-p[4]>5;
+function inspect(s){
+ const p=point(series[1].points,s),box=$('book');
+ if(!p[6]){box.textContent='Waiting for first book mark';return}
+ const spread=p[4]==null||p[5]==null?'—':p[5]<=p[4]?'locked / crossed':(p[5]-p[4])+'¢';
+ box.innerHTML='<span>'+clock(s)+'.'+String(Math.floor(s*1000)%1000).padStart(3,'0')+' ET</span> <span>Bid '+quote(p[4])+' · Ask '+quote(p[5])+'</span> <span class="'+(wide(p)?'down':'')+'">'+(wide(p)?'Wide spread ':'Spread ')+spread+'</span> <span>'+p[2]+' shares</span><br>Risk $'+money(p[1])+' via '+p[6]+' @ '+p[7].toFixed(4)+' &nbsp; · &nbsp; Midpoint P&L $'+money(p[3]);
+}
+function auditExit(a){
+ const audit=a.audit[0],card=$('exit');
+ card.hidden=!audit||audit.time>t;
+ if(card.hidden)return;
+ let q=audit.quantity;
+ let title='Target triggered at '+clock(audit.time)+' ET';
+ let text='Estimated net $'+money(audit.estimate);
+ if(q)text+=' for '+Math.abs(q)+' shares at the '+(q>0?'bid':'ask')+' of $'+audit.quote.toFixed(2);
+ if(t>=audit.time+audit.delay&&(!audit.remaining||t>=3600)){
+   if(audit.closed)text+='. Filled '+audit.closed+' at an average of $'+audit.avg.toFixed(4)+' after '+audit.delay.toFixed(3)+' s ('+audit.reprices+' reprices).';
+   if(!audit.remaining)text+=' Exit price impact $'+money(audit.impact)+'. Final net $'+money(audit.final)+'.';
+   else text+=' Open shares at close: '+audit.remaining+'.';
+ }else text+='. Waiting for simulated exit fills.';
+ card.innerHTML='<b>'+title+'</b><p>'+text+'</p><small>Both estimates and final net include fees. A qualifying trade triggers the fill at the order limit, which can differ from the trade price.</small>';
+}
+function renderChart(fills){
+ const c=ctx.canvas,w=c.clientWidth,h=c.clientHeight,r=devicePixelRatio;
+ if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}
+ ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,w,h);
+ const span=spanSeconds(),overlay=$('mid').checked;
+ let low=-applied.loss,high=Math.max(1,applied.target);
+ const curves=[[series[0].points,1,'#94b9f8',3],[series[1].points,1,'#ffc278',1.8]];
+ if(overlay)curves.unshift([series[1].points,3,'#d0a5fd',1]);
+ for(const [points,k] of curves)for(const p of points){if(p[0]>t)break;low=Math.min(low,p[k]);high=Math.max(high,p[k])}
+ const margin=(high-low)*.09;low-=margin;high+=margin;
+ const x=s=>54+(w-73)*s/span,y=n=>12+(h-54)*(high-n)/(high-low);
+ ctx.font='11px monospace';ctx.textAlign='right';
+ for(let i=0;i<=4;i++){let n=low+(high-low)*i/4;ctx.fillStyle='#aebfc3';ctx.fillText(n.toFixed(1),49,y(n)+4);ctx.fillStyle='#304045';ctx.fillRect(54,y(n),w-73,1)}
+ ctx.fillStyle='#91a7ac';ctx.fillRect(54,y(0),w-73,1);ctx.textAlign='center';
+ for(let i=0;i<=4;i++){const s=i*span/4;ctx.fillText(span<240?clock(s):clock(s).slice(0,5),x(s),h-6)}
+ // A separate time strip avoids obscuring P&L when the book stays wide.
+ const points=series[1].points;
+ ctx.fillStyle='#ff927e';let start=null;
+ for(let p of points){if(p[0]>t)break;
+  if(wide(p)){if(start===null)start=p[0]}
+  else if(start!==null){ctx.fillRect(x(start),h-26,Math.max(1,x(p[0])-x(start)),4);start=null}}
+ if(start!==null)ctx.fillRect(x(start),h-26,Math.max(1,x(t)-x(start)),4);
+ for(const [level,col,label] of [[-applied.loss,'#ff9287','Loss'],[applied.target,'#72dfb4','Target']]){
+  if(!level)continue;ctx.strokeStyle=ctx.fillStyle=col;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(54,y(level));ctx.lineTo(w-19,y(level));ctx.stroke();ctx.setLineDash([]);
+  ctx.textAlign='right';ctx.fillText(label+' $'+level,w-20,y(level)-4)
+ }
+ for(const [rows,k,col,width] of curves){
+  ctx.strokeStyle=ctx.fillStyle=col;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x(0),y(0));let prev=0;
+  for(const p of rows){if(p[0]>t)break;if(p[k]!==prev){ctx.lineTo(x(p[0]),y(prev));ctx.lineTo(x(p[0]),y(p[k]));prev=p[k]}}
+  ctx.lineTo(x(t),y(prev));ctx.stroke();ctx.beginPath();ctx.arc(x(t),y(prev),width+1,0,7);ctx.fill()
+ }
+ for(let f of fills){ctx.fillStyle=f[1]=='BUY'?'#72dfb4':'#ff9287';ctx.fillRect(x(f[0])-1,h-39,3,7)}
+ for(const [i,l] of series.entries())for(const [s,kind] of l.stops){if(s>t)continue;
+  const xx=x(s),yy=y(point(l.points,s)[1]);ctx.fillStyle=i?'#ffc278':'#94b9f8';ctx.fillRect(xx,12,1,h-54);ctx.beginPath();ctx.arc(xx,yy,4,0,7);ctx.fill();
+  ctx.textAlign=xx>w-150?'right':'left';ctx.fillText((i?'Strategy ':'Baseline ')+(kind==='HALT'?'halt':'target'),xx+(xx>w-150?-6:6),i?11:h-31)}
+ const s=hover==null?t:Math.min(t,hover*span);
+ if(hover!=null){ctx.fillStyle='#fff9';ctx.fillRect(x(s),12,1,h-54)}
+ inspect(s);auditExit(series[1])
+}
+function draw(){
+ if(!series.length)return;
+ const a=series[1],v=point(a.points,t),diff=v[1]-point(series[0].points,t)[1],trend=v[1]-point(a.points,t-30)[1];
+ $('net').textContent=(trend>0?'↗ ':trend<0?'↘ ':'→ ')+money(v[1]);$('net').className=color(v[1]);
+ $('edge').textContent=money(diff);$('edge').className=color(diff);$('inv').textContent=v[2];
+ let fills=a.fills.filter(f=>f[0]<=t);$('fills').textContent=fills.length;
+ $('ledger').innerHTML=fills.slice(-100).reverse().map(f=>'<tr><td>'+clock(f[0])+'</td><td class="'+(f[1]=='BUY'?'up':'down')+'">'+f[1]+'</td><td>'+f[2]+'</td><td>'+f[4]+'</td><td>'+f[3].toFixed(2)+'</td><td>'+f[5].toFixed(4)+'</td></tr>').join('');
+ $('clock').textContent=clock(t)+' ET';seek.value=t;$('play').textContent=playing?'Pause':t>=3600?'Replay':'Play';
+ renderChart(fills);
+ let stop=a.stops.find(e=>e[0]<=t);
+ $('status').textContent=(busy?'Computing '+date(active)+' · ':'')+(stop?(stop[1]==='HALT'?'Loss halt':'Target triggered')+' at '+clock(stop[0]):t>=3600?'Session complete':'Historical replay')+' · Baseline $'+money(point(series[0].points,t)[1])+(dirty?' · Edits pending':'');
+}
+function animate(now){if(playing&&series.length&&now-last>=45){t=Math.min(until,t+(now-last)*parseInt($('speed').value)/1000);last=now;if(t>=3600)playing=false;draw()}requestAnimationFrame(animate)}
+requestAnimationFrame(animate);window.onresize=draw;$('zoom').onchange=draw;
+$('mid').onchange=draw;
+const cursor=e=>Math.max(0,Math.min(1,(e.offsetX-54)/($('chart').clientWidth-73)));
+$('chart').onmousemove=e=>{hover=cursor(e);draw()};
+$('chart').onmouseleave=()=>{hover=null;draw()};
+$('chart').onclick=e=>{t=Math.min(t,cursor(e)*spanSeconds());playing=false;hover=null;draw()};
+$('play').onclick=()=>{if(t>=3600)t=0;playing=!playing;last=performance.now();draw()};
+seek.oninput=()=>{playing=false;t=Math.min(until,+seek.value);draw()};$('end').onclick=()=>{playing=false;t=until;draw()};
+form.oninput=form.onreset=()=>{dirty=true;draw()};
+async function simulate(d,params,show){
+ const lines=[0,1].map(()=>({points:[],fills:[],stops:[],audit:[],close:[]}));
+ if(show){applied=params;series=lines;active=d;t=until=0;playing=false;draw()}
+ const response=await fetch('simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day:d,params})});
+ if(!response.ok)throw Error('Simulation unavailable');
+ const reader=response.body.getReader(),decoder=new TextDecoder();let buf='',complete=false;
+ while(true){const part=await reader.read();if(part.done)break;buf+=decoder.decode(part.value,{stream:true});let chunks=buf.split('\n');buf=chunks.pop();
+ for(let line of chunks){const data=JSON.parse(line);if(data.error)throw Error(data.error);
+ data.series.forEach((l,i)=>{for(let k in l)for(let row of l[k])lines[i][k].push(row)});
+ if(show){until=data.until;if(until===60){playing=true;last=performance.now();draw()}}
+ complete=data.until===3600}}
+ if(!complete)throw Error('Incomplete simulation');
+ const [b,s]=lines,stop=kind=>{let e=s.stops.find(v=>v[1]===kind);return e?clock(e[0]):''};
+ custom[d]={baseline_net_pnl:b.close[0],profit_target_net_pnl:s.close[0],baseline_final_inventory:b.points.at(-1)[2],profit_target_final_inventory:s.points.at(-1)[2],baseline_fills:b.fills.length,profit_target_fills:s.fills.length,trigger_et:stop('TAKE_PROFIT'),profit_target_halt_et:stop('HALT')};
+ table()
+}
+async function run(all=false,initial=false){
+ if(busy||!$('day').value||!form.reportValidity())return;
+ let params=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,+v]));
+ if(params.size>params.limit){$('status').textContent='Quote size exceeds inventory cap';return}
+ const key=JSON.stringify(params);
+ if(!initial&&paramsKey!==key){custom={};paramsKey=key;$('caption').textContent='Custom · $'+params.target+' target · $'+params.loss+' risk · '+params.size+' shares';table()}
+ busy=true;dirty=false;for(let el of [...form.elements,$('day')])el.disabled=true;
+ let d=$('day').value,err='';
+ try{await simulate(d,params,true);if(all)for(let other of Object.keys(sessions))if(other!==d){$('all').textContent=date(other);await simulate(other,params,false)}}
+ catch(e){playing=false;err=e.message}
+ finally{busy=false;for(let el of [...form.elements,$('day')])el.disabled=false;$('all').textContent='Run week';draw();if(err)$('status').textContent=err}
+}
+form.onsubmit=e=>{e.preventDefault();run()};$('all').onclick=()=>run(true);$('day').onchange=()=>run(false,!paramsKey&&!dirty);
+async function refresh(){try{let data=await (await fetch('sessions')).json();if(busy)return;let old=$('day').value;sessions=data;
+ $('all').title='Recalculate all available sessions';
+ $('day').replaceChildren(...Object.keys(data).map(d=>new Option(data[d].symbol+'  /  '+date(d),d)));
+ if(old&&data[old])$('day').value=old;table();if(!old&&$('day').value)run(false,!dirty)
+}catch(e){$('status').textContent='Dashboard disconnected. Check the terminal.'}}
+refresh();setInterval(()=>{if(!busy)refresh()},12000)
+</script></html>

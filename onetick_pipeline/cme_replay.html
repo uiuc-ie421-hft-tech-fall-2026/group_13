@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><title>ESM5 · OneTick replay</title>
+<style>
+body{background:#10171b;color:#e9f2ef;font:16px system-ui;max-width:960px;margin:6vh auto;padding:2vw}
+section{background:#192328;border:1px solid #34444b;padding:24px;border-radius:14px}
+small,p{color:#aac0c5}input,button{accent-color:#ffd08a;background:#10171b;color:white;border:1px solid #607077;padding:9px;border-radius:6px;font:inherit}
+input[type=number]{width:75px}label{display:inline-block;margin:6px}canvas{width:100%}#time{width:65%}strong{color:#ffd08a}h1{letter-spacing:-1px}
+</style>
+<small>REPLAY　 /　 CME 310IA　 /　 APR 30 2025　 /　 ONETICK</small>
+<h1>ESM5　·　One contract</h1>
+<section>
+<label>Hold (s) <input type=number id=hold min=0.1 step=0.1 value=5></label>
+<label>Fee per side ($) <input type=number id=fee min=0 step=.01 value=0></label>
+<h2 id=result></h2><canvas id=plot width=1000 height=320></canvas>
+<button id=play>Play</button> <input type=range id=time min=0 step=.001><strong id=clock></strong>
+<p id=details></p></section>
+<p>Historical simulation · Enter long at the first observed two-sided ask. Exit at the first bid at or after the holding period. The line shows estimated P&amp;L if closed at the bid, including both fees. $50 per point. Assumes immediate fills without latency. Only observed outright levels are used.</p>
+<script>
+const q=QUOTES_DATA, $=id=>document.getElementById(id), t=$('time'), c=$('plot').getContext('2d');
+t.max=q.at(-1)[0];t.value=t.max;$('hold').max=t.max;
+function draw(){
+const h=+$('hold').value,f=+$('fee').value;
+if(!(h>0&&h<=+t.max&&f>=0)){c.clearRect(0,0,1000,320);$('result').textContent='Choose a hold within the sample and nonnegative fees';$('details').textContent='';return}
+let end=q.findIndex(r=>r[0]>=h),i=q.findLastIndex(r=>r[0]<=+t.value),j=Math.min(i,end);
+let y=q.slice(0,end+1).map(r=>(r[1]-q[0][2])*50-2*f),lo=Math.min(-1,...y),hi=Math.max(1,...y);
+const cy=v=>280-250*(v-lo)/(hi-lo);
+c.clearRect(0,0,1000,320);c.font='18px monospace';
+for(let v of [lo,0,hi]){c.fillStyle='#91a9af';c.fillText('$'+v.toFixed(2),0,cy(v));c.fillStyle='#34444b';c.fillRect(108,cy(v),892,1)}
+c.beginPath();for(let k=0;k<=i;k++)c.lineTo(108+880*q[k][0]/t.max,cy(y[Math.min(k,end)]));
+c.strokeStyle='#ffd08a';c.lineWidth=3;c.stroke();
+$('result').textContent=(i>=end?'Closed':'Open')+'   ·   $'+y[j].toFixed(2);
+$('clock').textContent='+'+(+t.value).toFixed(3)+' s';
+$('details').textContent='Entry '+q[0][2]+'   ·   '+(i>=end?'Exit ':'Bid ')+q[j][1]+'   ·   '+q.length+' quotes';
+}
+let timer;
+$('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='Play';return}
+if(+t.value>=+t.max-.001)t.value=0;$('play').textContent='Pause';timer=setInterval(()=>{t.value=+t.value+.05;draw();if(+t.value>=+t.max-.001)$('play').click()},50)};
+document.oninput=draw;draw();
+</script>
