@@ -89,21 +89,21 @@ The pipeline was exercised on real captures at each stage. Record counts below c
 | Backtest, profit target variant, same day and book | **Net profit of $9.87**. 4 fills. Flattened at 10:03:15 ET. No halt, same book, different exit rule |
 | Trade validation, IEX AAPL 2026-11-03 | OneTick query results reconciled against known reference trades (see Figure 5) |
 
-*Source. `W3D/baseline/summary.json`, `W3D/profit_target/summary.json`, `W3D/comparison.json`, and `W3D/order_book_checks.json`.*
+*Source. `backtester/results/replay/baseline/summary.json`, `backtester/results/replay/profit_target/summary.json`, `backtester/results/replay/comparison.json`, and `backtester/results/replay/order_book_checks.json`.*
 
 The strategy comparison is the clearest single result. **On the identical reconstructed order book, a profit target exit turned the baseline quoter's loss of $28.67 into a profit of $9.87**, exactly the kind of apples to apples comparison the verified load discipline exists to make trustworthy.
 
-![Baseline market maker P&L and inventory, IEX AAPL 2026-11-03](W3D/baseline/backtest_AAPL_20261103.png)
+![Baseline market maker P&L and inventory, IEX AAPL 2026-11-03](backtester/results/replay/baseline/backtest_AAPL_20261103.png)
 
 *Figure 3. Baseline quoter. Inventory runs to 67 shares short and the strategy trips the $25 loss limit, ending at a net loss of $28.67.*
 
-*Source. `W3D/baseline/summary.json`.*
+*Source. `backtester/results/replay/baseline/summary.json`.*
 
-![Profit target variant P&L and inventory, IEX AAPL 2026-11-03](W3D/profit_target/backtest_AAPL_20261103.png)
+![Profit target variant P&L and inventory, IEX AAPL 2026-11-03](backtester/results/replay/profit_target/backtest_AAPL_20261103.png)
 
 *Figure 4. Profit target variant on the same book. It takes profit and flattens early (10:03:15 ET), ending at a net profit of $9.87 with four fills.*
 
-*Source. `W3D/profit_target/summary.json`.*
+*Source. `backtester/results/replay/profit_target/summary.json`.*
 
 ![OneTick trade query reconciled against reference trades, IEX AAPL 2026-11-03](docs/iex_aapl_20261103_trade_validation.png)
 
@@ -202,8 +202,8 @@ group_13/
   server/parsers/         multithreaded C++ parsers
     IEX, NASDAQ_ITCH, CME, NYSE, universal
   backtester/             lightweight backtest harness and stored results
+    results/replay/       backtest result runs (baseline, profit target, restarts)
   tools/                  feed replay and validation tools
-  W3D/                    backtest result runs (baseline, profit target, restarts)
   docs/                   validation plots and notes
   strategystudio/         inherited scaffolding, not part of this project's work
 ```
@@ -216,7 +216,7 @@ group_13/
 | `onetick_pipeline/STRATEGY_GUIDE.md` | How to add a strategy through `--strategy-file`. |
 | `server/parsers/` | Multithreaded C++ parsers for IEX, NASDAQ ITCH, and CME. |
 | `backtester/` | Lightweight backtest harness with accounting self checks. |
-| `W3D/` | Stored backtest runs with their summary files. |
+| `backtester/results/replay/` | Stored backtest runs with their summary files. |
 | `docs/` | Validation plots and supporting notes. |
 
 ## Appendix. Additional figures
@@ -228,10 +228,10 @@ group_13/
 ![Feed replay](tools/results/ss_feed_replay_AAPL_20261103.png)
 
 ### A3. Profit target restart variants (10:20 and 10:30 ET reentry)
-![Restart 10:20](W3D/restart_10_20/backtest_AAPL_20261103.png)
-![Restart 10:30](W3D/restart_10_30/backtest_AAPL_20261103.png)
+![Restart 10:20](backtester/results/replay/restart_10_20/backtest_AAPL_20261103.png)
+![Restart 10:30](backtester/results/replay/restart_10_30/backtest_AAPL_20261103.png)
 
-*Source. `W3D/restart_10_20/summary.json` and `W3D/restart_10_30/summary.json`.*
+*Source. `backtester/results/replay/restart_10_20/summary.json` and `backtester/results/replay/restart_10_30/summary.json`.*
 
 ***
 
