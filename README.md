@@ -36,19 +36,44 @@ snapshots — so "it loaded" always means "it loaded identically."
 > runs there; raw PCAP captures and the built databases live under
 > `/student_work/<user>` on the VM, **not** in this repo (they are multi-GB).
 
-Build the self-contained runner, then drive it:
+On the VM, sudo to your account, then set up the shell:
 
 ```bash
-# build (from onetick_pipeline/)
+newgrp onetick
+cd /student_work/astew24
+export TMPDIR=/student_work/astew24
+```
+
+Then run the pipeline. One command parses, loads into OneTick, verifies, and backtests:
+
+```bash
+python3 market.pyz run --timeline [YYYYMMDD] --tickers [ticker] --venue [venue] --strategy [strategy]
+```
+
+For example:
+
+```bash
+python3 market.pyz run --timeline 20250428 --tickers AAPL --venue NASDAQ --strategy group13
+```
+
+`group13` is the built-in market-maker strategy we worked on all semester (baseline vs profit-target extension). It is also the default, so `--strategy` can be left off.
+
+That timeline is just one day. For an actual span of time, `--timeline` follows this format:
+
+```
+YYYYMMDD    week:YYYYMMDD    month:YYYYMM    YYYYMMDD-YYYYMMDD
+```
+
+A few more examples:
+
+```bash
+# build the runner (from onetick_pipeline/)
 python3 build_market.py            # -> output/market.pyz
 
-# one command: parse -> OneTick load -> verify -> backtest -> aggregate
-python3 market.pyz run --timeline 20250428 --tickers AAPL --venue NASDAQ
-
-# multi-day / multi-ticker, a week at a time
+# a whole week, multiple tickers
 python3 market.pyz run --timeline 20250428-20250502 --tickers AAPL,MSFT --venue IEX
 
-# the professor's no-ASCII binary load
+# direct binary load (skips the intermediate text conversion)
 python3 market.pyz run --timeline 20250428 --tickers AAPL --venue NASDAQ --binary-load
 
 # bring your own strategy

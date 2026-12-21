@@ -4,7 +4,7 @@ One entry point to pick a *timeline*, one or more *tickers*, a *venue*, and a
 *strategy*, then load -> query OneTick -> backtest across every (day x ticker)
 combination and report the combined result.
 
-    python3 market.pyz run --timeline week:20250428 --tickers AAPL --venue NASDAQ --strategy xinning
+    python3 market.pyz run --timeline week:20250428 --tickers AAPL --venue NASDAQ --strategy group13
     python3 market.pyz run --timeline 20250428-20250502 --tickers AAPL,MSFT --venue IEX
     python3 market.pyz run --timeline 20250430 --tickers AAPL --venue NASDAQ --strategy-file my_strategy.py
     python3 market.pyz strategies
@@ -31,12 +31,12 @@ import tempfile
 
 # --- Strategy registry -------------------------------------------------------
 # A "strategy" names the engine(s) the per-day backtest runs. The per-day runner
-# (session.backtest) currently runs the two-engine Xinning set. Additional
+# (session.backtest) currently runs the two-engine Group 13 set. Additional
 # strategies register the result-column names they produce; wiring a brand-new
 # engine class is the documented extension point (see STRATEGY_INTERFACE).
 STRATEGIES = {
-    'xinning': {
-        'label': 'Xinning market-maker: baseline vs profit-target extension',
+    'group13': {
+        'label': 'Group 13 market-maker: baseline vs profit-target extension',
         'names': ('baseline', 'profit_target'),
     },
 }
@@ -246,7 +246,7 @@ def main():
                        help='YYYYMMDD | YYYY-MM-DD | day:YYYYMMDD | week:YYYYMMDD | month:YYYYMM | YYYYMMDD-YYYYMMDD')
         p.add_argument('--tickers', required=True, help='Comma/space separated, e.g. AAPL,MSFT')
         p.add_argument('--venue', type=str.upper, default='IEX', choices=VENUES)
-        p.add_argument('--strategy', default='xinning', choices=sorted(STRATEGIES))
+        p.add_argument('--strategy', default='group13', choices=sorted(STRATEGIES))
         p.add_argument('--strategy-file',
                        help='Python file defining STRATEGIES=[(name,EngineClass),...] for your own '
                             'strategy (overrides --strategy; see STRATEGY_GUIDE.md / example_strategy.py)')

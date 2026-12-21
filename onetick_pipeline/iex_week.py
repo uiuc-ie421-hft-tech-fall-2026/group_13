@@ -51,7 +51,7 @@ def read_result(path, day, symbol, venue='IEX', strategy_file=None, binary_load=
         row[name+'_halt_et'] = events.get('HALT','')
         if name == 'profit_target':
             row['trigger_et'] = events.get('TAKE_PROFIT','')
-    if 'baseline' in names and 'profit_target' in names:        # the Xinning pair -> keep the delta column
+    if 'baseline' in names and 'profit_target' in names:        # the Group 13 pair -> keep the delta column
         row['delta'] = Decimal(row['profit_target_net_pnl']) - Decimal(row['baseline_net_pnl'])
     return row
 

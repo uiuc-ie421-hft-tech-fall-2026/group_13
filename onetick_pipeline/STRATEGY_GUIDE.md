@@ -3,7 +3,7 @@
 The unified command can backtest **your own strategy** against real OneTick data.
 You write one Python file; the pipeline parses the feed, loads it into OneTick,
 replays the verified book/trade events through your strategy over the
-**10:00–11:00 ET** window, and reports P&L — the same path the built-in Xinning
+**10:00–11:00 ET** window, and reports P&L — the same path the built-in Group 13
 strategy uses.
 
 ```bash

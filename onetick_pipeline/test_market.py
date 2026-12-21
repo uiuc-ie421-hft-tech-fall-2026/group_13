@@ -95,9 +95,9 @@ def test_tickers_allow_dot_dash():
 
 
 # --- strategy registry -------------------------------------------------------
-def test_xinning_registered():
-    assert 'xinning' in market.STRATEGIES
-    assert market.STRATEGIES['xinning']['names'] == ('baseline', 'profit_target')
+def test_group13_registered():
+    assert 'group13' in market.STRATEGIES
+    assert market.STRATEGIES['group13']['names'] == ('baseline', 'profit_target')
 
 
 # --- summarize ---------------------------------------------------------------
@@ -107,7 +107,7 @@ def test_summarize_totals_and_delta():
         dict(symbol='AAPL', status='ok', baseline_net_pnl='-0.5', profit_target_net_pnl='0.5'),
         dict(symbol='MSFT', status='failed', error='no capture'),
     ]
-    s = market.summarize(rows, 'xinning')
+    s = market.summarize(rows, 'group13')
     assert s['requested'] == 3 and s['succeeded'] == 2 and s['failed'] == 1
     assert s['totals_net_pnl']['baseline'] == '1.0'
     assert s['totals_net_pnl']['profit_target'] == '2.5'
@@ -117,7 +117,7 @@ def test_summarize_totals_and_delta():
 
 def test_summarize_all_failed():
     rows = [dict(symbol='AAPL', status='failed', error='x')]
-    s = market.summarize(rows, 'xinning')
+    s = market.summarize(rows, 'group13')
     assert s['succeeded'] == 0 and s['totals_net_pnl']['baseline'] is None
     assert 'delta_net_pnl' not in s
 

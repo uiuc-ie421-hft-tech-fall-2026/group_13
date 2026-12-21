@@ -249,7 +249,7 @@ def main():
     p.add_argument('--secdef',type=Path,help='CME instrument definition file')
     p.add_argument('--pcap',type=Path,help='Override the default capture file or NASDAQ directory')
     p.add_argument('--resume',type=Path,help='Verify an already loaded job without appending')
-    p.add_argument('--strategy-file',type=Path,help='Python file with STRATEGIES=[(name,EngineClass),...] to backtest instead of the built-in Xinning set')
+    p.add_argument('--strategy-file',type=Path,help='Python file with STRATEGIES=[(name,EngineClass),...] to backtest instead of the built-in Group 13 set')
     p.add_argument('--binary-load',action='store_true',help="Skip ASCII: load the OneTick DB with the C++ archive loader (submit_tick) instead of ascii_loader_daily")
     args=p.parse_args()
     require(__debug__,'Run without -O so accounting checks are active')
