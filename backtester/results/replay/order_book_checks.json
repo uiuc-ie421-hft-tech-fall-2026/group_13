@@ -7,7 +7,7 @@
   "coverage_ok": true,
   "status": "PASS",
   "input": "20261103_prl.csv",
-  "scope": "All supplied AAPL PRL rows; same OrderBook class used by the copied W3 engine",
+  "scope": "All supplied AAPL PRL rows; same OrderBook class used by the replay engine",
   "replay_order": [
     "Raw Timestamp",
     "Message ID"

@@ -1,0 +1,16 @@
+check,observed,expected,status
+source_rows,75546,75546,PASS
+flag_0_rows,16029,16029,PASS
+complete_updates,59517,59517,PASS
+applied_rows,75546,75546,PASS
+flag_1_rows,59517,59517,PASS
+invalid_rows,0,0,PASS
+deletes_of_absent_levels,0,0,PASS
+source_to_book_mismatches,0,0,PASS
+bbo_mismatches,0,0,PASS
+depth_mismatches,0,0,PASS
+locked_complete_updates,0,0,PASS
+crossed_complete_updates,0,0,PASS
+unfinished_batches,0,0,PASS
+two_sided_complete_updates,57301,,INFO
+overall,,,PASS

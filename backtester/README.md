@@ -1,4 +1,13 @@
-# Lightweight Backtester
+# Group 13 AAPL backtester
+
+Run **python -m backtester.benchmarks.verify** from the repository root to reproduce the final AAPL experiments with the bundled data. See the [run instructions](../SUBMISSION.md) and [benchmark report](benchmarks/README.md).
+
+- [Replay](replay/validate.py) runs the baseline, the profit exit and two later starts. The [audit](results/replay/README.md) checks the full price-level file.
+- [Benchmarks](benchmarks/benchmark.py) use the same event-driven replay engine and compare fills with the [archived baseline](results/replay/baseline/fills.csv).
+- Both versions use [OrderBook](order_book.py). The original Week 2 scripts below keep their own execution and position-close rules for compatibility. Their results are not the final benchmark.
+
+## Original Week 2 harness
+
 
 A standalone Python backtester for Group 13. It replays parsed IEX data, runs
 our market-making strategy, and reports P&L / inventory — **without Strategy

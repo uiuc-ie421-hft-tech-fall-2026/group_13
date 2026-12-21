@@ -1,6 +1,6 @@
 {
   "generated_at_utc": "2026-12-10T19:34:36.974452+00:00",
-  "method": "Native Python replay using embedded original W3 source plus ProfitTargetEngine",
+  "method": "Native Python replay using the shared replay modules plus ProfitTargetEngine",
   "target_dollars": "5",
   "merged_events": 50584,
   "config": {

@@ -1,0 +1,13 @@
+{
+  "python": "3.12.7 (tags/v3.12.7:0b05ead, Oct  1 2024, 03:06:41) [MSC v.1941 64 bit (AMD64)]",
+  "os": "Windows-10-10.0.19045-SP0",
+  "cpu": "AMD64 Family 23 Model 96 Stepping 1, AuthenticAMD",
+  "events": {
+    "PRL": 32198,
+    "T": 18386
+  },
+  "sha256": {
+    "20261103_trd.csv": "d6c23ccc27282dc5bdab7b58fa558596a8cce9ff53bb14804dc3d8d7ae914f6b",
+    "20261103_prl.csv": "08e19ef88ce510913eab15aaf4a103f0d99188673961f68ca8c31eafd65e4b7f"
+  }
+}

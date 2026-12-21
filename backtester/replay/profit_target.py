@@ -1,9 +1,9 @@
 from decimal import Decimal
 import json
 
-from engine import Engine
-from strategy import Week1Strategy, Snapshot, CancelAll, Flatten, ACTIVE, HALTED
-from config import Config
+from .engine import Engine
+from .strategy import Week1Strategy, Snapshot, CancelAll, Flatten, ACTIVE, HALTED
+from .config import Config
 
 class ProfitTargetStrategy(Week1Strategy):
     """Terminal profit exit; loss rules stay unchanged until profit exit."""
