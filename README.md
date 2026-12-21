@@ -1,4 +1,4 @@
-# IE421 / FIN556 HFT — Group 13: OneTick & Strategy Studio Integration
+# IE421 Group 13: OneTick & Strategy Studio Integration
 
 An end-to-end high-frequency market-data pipeline: parse exchange PCAP captures,
 load them into a licensed **OneTick** historical database, verify the load is
